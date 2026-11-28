@@ -6,6 +6,7 @@ import { CURRICULUM, CURRICULUM_SEGMENTS, isProLesson } from '../curriculum';
 import { mascotForPalette, segmentColor, segmentPaletteName } from '../lib/segmentColors';
 import { cardArt } from '../lib/cardArt';
 import ShareSheet from './ShareSheet';
+import Mascot from './Mascot';
 import { achievementCard, toPngBlob } from '../lib/shareCards';
 import { appShareUrl, firstPersonClaim, type SharePayload } from '../lib/share';
 import { medalLabel } from '../lib/medalLabel';
@@ -195,8 +196,18 @@ export default function MasteryOverlay({ level, onClose, onContinue, next = null
           transition: reduced ? 'opacity 120ms ease' : 'transform 520ms cubic-bezier(.2,1.3,.3,1), opacity 200ms ease',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', position: 'relative' }}>
           <Medallion color={palette.bg} inkColor={palette.ink} lines={medalLabel(level.name)} />
+          {/* The same mascot as the medal's share picture, celebrating beside it. */}
+          <Mascot
+            name={mascotForPalette(segmentPaletteName(level.segmentId ?? 'purple', idx))}
+            face="happy"
+            act="correct"
+            actDelayMs={reduced ? 0 : 450}
+            size={96}
+            playOnTap
+            style={{ position: 'absolute', right: -6, bottom: -8 }}
+          />
         </div>
         <h2
           style={{

@@ -3,6 +3,7 @@ import { Check } from 'lucide-react';
 import { useBreakpoint } from '../lib/useBreakpoint';
 import { Bean, Brand, ColorPill } from '../components/primitives';
 import { phCapture } from '../lib/posthog';
+import Mascot from '../components/Mascot';
 
 export type PaywallTrigger = 'advanced-segment' | 'manual';
 export type PlanId = 'free' | 'pro';
@@ -157,22 +158,28 @@ export default function Paywall({ trigger, currentPlan, onSelect, onDismiss, not
       </div>
 
       <div style={{ padding: mobile ? '0 22px 40px' : '0 44px 60px', maxWidth: 1100, margin: '0 auto' }}>
-        <ColorPill tone="coral" style={{ marginBottom: 14 }}>
-          pricing
-        </ColorPill>
-        <h1
-          style={{
-            fontFamily: 'var(--disp)',
-            fontSize: mobile ? 30 : 48,
-            fontWeight: 600,
-            letterSpacing: -0.02,
-            lineHeight: 1.05,
-            margin: '0 0 10px',
-          }}
-        >
-          {copy.title.split(' ').slice(0, -1).join(' ')}{' '}
-          <span style={{ fontStyle: 'italic', color: 'var(--coral-ink)' }}>{copy.title.split(' ').slice(-1)}</span>
-        </h1>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: mobile ? 8 : 24 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <ColorPill tone="coral" style={{ marginBottom: 14 }}>
+              pricing
+            </ColorPill>
+            <h1
+              style={{
+                fontFamily: 'var(--disp)',
+                fontSize: mobile ? 30 : 48,
+                fontWeight: 600,
+                letterSpacing: -0.02,
+                lineHeight: 1.05,
+                margin: '0 0 10px',
+              }}
+            >
+              {copy.title.split(' ').slice(0, -1).join(' ')}{' '}
+              <span style={{ fontStyle: 'italic', color: 'var(--coral-ink)' }}>{copy.title.split(' ').slice(-1)}</span>
+            </h1>
+          </div>
+          {/* Fable, the guide: curious, never pushy. */}
+          <Mascot name="fable" face="curious" act="curious" actDelayMs={500} size={mobile ? 84 : 120} label="Fable the fox" playOnTap style={{ flexShrink: 0, marginBottom: mobile ? 6 : 10 }} />
+        </div>
         <p style={{ fontSize: 15, color: 'var(--ink-2)', margin: '0 0 30px', maxWidth: 560, lineHeight: 1.5 }}>
           {copy.sub}
         </p>

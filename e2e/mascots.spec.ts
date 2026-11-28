@@ -1,4 +1,24 @@
+import type { Page } from '@playwright/test';
 import { test, expect, openApp } from './fixtures';
+import { LETTERS, noteAtPosition, type ClefId } from '../src/notation/theory';
+
+/** The letter of the note on the staff (a Read Music question). */
+async function readAnswer(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Name this note' })).toBeVisible();
+  const staff = page.locator('svg g[data-clef]').filter({ has: page.locator('[data-note]') }).first();
+  const clef = (await staff.getAttribute('data-clef')) as ClefId;
+  const p = Number(await staff.locator('[data-note]').first().getAttribute('data-note'));
+  return LETTERS[noteAtPosition(p, clef).letter];
+}
+
+async function startReadLesson(page: Page) {
+  await openApp(page, '/?start=rd_tr_lines');
+  const next = page.getByRole('button', { name: /^next/i });
+  const go = page.getByRole('button', { name: /let's go/i });
+  await expect(next.or(go).first()).toBeVisible();
+  while (await next.isVisible()) await next.click();
+  await go.click();
+}
 
 // The mascots are animated drawings (src/components/Mascot.tsx), not pictures.
 
@@ -47,4 +67,25 @@ test('stats has Major, who keeps track, even before the first session', async ({
   const major = page.locator('[data-mascot="major"] svg');
   await expect(major).toBeVisible();
   await expect(major).toHaveClass(/anim-/, { timeout: 3000 });
+});
+
+test('in a lesson the mascot only shows after an answer, and one at a time with the medal', async ({ page }) => {
+  test.setTimeout(120_000);
+  await startReadLesson(page);
+  for (let q = 1; q <= 10; q++) {
+    const right = await readAnswer(page);
+    // Before answering there's no mascot to read a hint from.
+    await expect(page.locator('[data-mascot]')).toHaveCount(0);
+    await page.getByRole('button', { name: right, exact: true }).click();
+    if (q === 10) break;
+    await expect(page.locator('[data-mascot] svg')).toBeVisible();
+    await expect(page.getByText('nice!')).toBeHidden();
+  }
+  // The medal has its mascot; the results screen's waits behind it.
+  const medal = page.getByRole('dialog', { name: 'Mastery unlocked' });
+  await expect(medal.locator('[data-mascot] svg')).toBeVisible();
+  await expect(page.locator('[data-mascot]')).toHaveCount(1);
+  await page.getByText(/see results/i).click();
+  await expect(page.locator('[data-mascot="major"] svg')).toBeVisible();
+  await expect(page.locator('[data-mascot]')).toHaveCount(1);
 });

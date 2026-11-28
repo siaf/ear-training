@@ -29,6 +29,8 @@ interface Props {
   /** The streak this session reached, when it's a milestone: offers to share the week. */
   streakMilestone?: number | null;
   onDismissMilestone?: () => void;
+  /** The medal is showing over this screen: the mascot waits, so there's one at a time. */
+  mascotWaits?: boolean;
 }
 
 export interface MissedDrill {
@@ -89,6 +91,7 @@ export default function Results({
   missedDrill = null,
   streakMilestone = null,
   onDismissMilestone,
+  mascotWaits = false,
 }: Props) {
   const mobile = useBreakpoint() !== 'desktop';
 
@@ -102,7 +105,9 @@ export default function Results({
   // Reading and fretboard lessons are about seeing, not hearing.
   const visual = level.type === 'reading' || level.type === 'fretboard';
   // Major does summaries (brand kit): a hop for a great score, the book held up for a good one.
-  const reaction = resultsReaction(stats.accuracy);
+  // A streak milestone is Pulse's moment instead.
+  const reaction = streakMilestone ? { face: 'excited' as const, act: 'streak' } : resultsReaction(stats.accuracy);
+  const mascot = streakMilestone ? 'pulse' : 'major';
   void weakestInterval;
   void weakestDegree;
 
@@ -170,16 +175,21 @@ export default function Results({
             {stats.accuracy >= 75 ? ' is starting to click.' : '.'}
           </h1>
           </div>
+          {mascotWaits ? (
+            <div style={{ width: mobile ? 92 : 168, flexShrink: 0 }} />
+          ) : (
           <Mascot
-            name="major"
+            key={mascot}
+            name={mascot}
             face={reaction.face}
             act={reaction.act}
             actDelayMs={400}
             size={mobile ? 92 : 168}
-            label="Major the bear"
+            label={streakMilestone ? 'Pulse the rabbit' : 'Major the bear'}
             playOnTap
             style={{ flexShrink: 0, marginBottom: mobile ? 10 : 8 }}
           />
+          )}
         </div>
 
         {streakMilestone && <WeekShareCard mobile={mobile} milestone={streakMilestone} onDismiss={onDismissMilestone} />}

@@ -12,6 +12,8 @@ import RhythmTapPad from '../components/RhythmTapPad';
 import RhythmGrid from '../components/RhythmGrid';
 import MelodyInput from '../components/MelodyInput';
 import VisualPrompt from '../components/notation/VisualPrompt';
+import Mascot from '../components/Mascot';
+import { getLessonIntro } from '../lib/lessonIntro';
 import { decodeMelody, gradeMelody } from '../lib/melody';
 import { gradeGrid } from '../lib/rhythmGrader';
 import { encodeGrid } from '../lib/rhythmPatterns';
@@ -185,6 +187,9 @@ export default function Practice({
   const options = question?.visual?.choices?.map((c) => c.key) ?? (level.itemGroups ? Object.keys(level.itemGroups) : level.items);
   const highlightIdx = selectedAnswer ? options.indexOf(selectedAnswer) : -1;
   const isCorrect = question && selectedAnswer === question.correctAnswer;
+  // The lesson's own mascot (the one on its intro) reacts once an answer is in: never
+  // before, so it can't hint at the answer.
+  const mascot = getLessonIntro(level)[0]?.mascot ?? 'noir';
   const inSing = question?.responseMode === 'sing';
   const notation = degreeNotation ?? DEFAULT_DEGREE_NOTATION;
   // Read Music and Guitar lessons: something to look at instead of something to hear.
@@ -1047,6 +1052,15 @@ export default function Practice({
               {isCorrect ? <Check size={mobile ? 18 : 24} strokeWidth={3} /> : <XIcon size={mobile ? 18 : 24} strokeWidth={3} />}
               {isCorrect ? 'nice!' : 'not quite'}
             </div>
+            <Mascot
+              key={`${question.id}-${isCorrect ? 'right' : 'wrong'}`}
+              name={mascot}
+              view="bust"
+              face={isCorrect ? 'happy' : 'neutral'}
+              act={isCorrect ? 'correct' : 'wrong'}
+              size={mobile ? 40 : 64}
+              style={{ order: 99, marginLeft: 'auto', flexShrink: 0, marginTop: mobile ? -6 : -10, marginBottom: mobile ? -6 : -10 }}
+            />
             {question.acousticKind === 'sing_sequence' && question.targetNotes ? (
               <div style={{ display: 'flex', gap: mobile ? 6 : 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 {question.targetNotes.map((n, i) => {

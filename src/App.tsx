@@ -1920,6 +1920,7 @@ export default function App() {
             },
           }}
           onNavigate={(tab) => setRoute(tab)}
+          mascotWaits={!!masteryLevel}
         />
         {showFirstLessonPrompt && !masteryLevel && (
           <AuthSheet reason="first_lesson" onClose={() => setShowFirstLessonPrompt(false)} />
