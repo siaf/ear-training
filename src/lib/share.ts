@@ -49,8 +49,9 @@ export function redditShareUrl(p: SharePayload): string {
   return `https://www.reddit.com/submit?type=TEXT&selftext=true&title=${encodeURIComponent(p.title)}&text=${encodeURIComponent(body)}`;
 }
 
-export function trackShare(event: 'share_opened' | 'share_clicked' | 'share_completed', kind: ShareKind, target?: ShareTarget) {
-  phCapture(event, target ? { kind, target } : { kind });
+/** `format` is what was shared: the still picture or, for a medal, the clip. */
+export function trackShare(event: 'share_opened' | 'share_clicked' | 'share_completed', kind: ShareKind, target?: ShareTarget, format?: 'picture' | 'clip') {
+  phCapture(event, { kind, ...(target ? { target } : {}), ...(format ? { format } : {}) });
 }
 
 const CAN_VERBS = ['hear', 'identify', 'recognize', 'distinguish', 'detect', 'sing', 'place', 'listen', 'write', 'tell', 'name'];

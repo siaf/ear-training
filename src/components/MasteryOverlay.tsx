@@ -7,7 +7,8 @@ import { mascotForPalette, segmentColor, segmentPaletteName } from '../lib/segme
 import { cardArt } from '../lib/cardArt';
 import ShareSheet from './ShareSheet';
 import Mascot from './Mascot';
-import { achievementCard, toPngBlob } from '../lib/shareCards';
+import { CLIP_SECONDS, achievementCard, achievementScene, toPngBlob, type AchievementOpts } from '../lib/shareCards';
+import { recordClip } from '../lib/shareClip';
 import { appShareUrl, firstPersonClaim, type SharePayload } from '../lib/share';
 import { medalLabel } from '../lib/medalLabel';
 
@@ -157,6 +158,21 @@ export default function MasteryOverlay({ level, onClose, onContinue, next = null
     url: (target) => appShareUrl(isProLesson(level) ? null : level.id, { medium: target, campaign: 'medal' }),
   };
 
+  // What the medal's picture and clip show.
+  const cardOpts = (): AchievementOpts => {
+    const paletteName = segmentPaletteName(level.segmentId ?? 'purple', idx);
+    return {
+      name: level.name,
+      lines: medalLabel(level.name),
+      palette: paletteName,
+      claim,
+      sub: claim.startsWith('I can ') ? level.name : level.description,
+      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      facts: [accuracy !== undefined ? `${Math.round(accuracy)}% right` : '', CURRICULUM_SEGMENTS.find((sg) => sg.levels.some((l) => l.id === level.id))?.name ?? ''],
+      art: cardArt(mascotForPalette(paletteName)),
+    };
+  };
+
   return (
     <div
       ref={ref}
@@ -291,19 +307,8 @@ export default function MasteryOverlay({ level, onClose, onContinue, next = null
           heading="Share your medal"
           payload={share}
           fileName={`fifths-${level.id}-medal`}
-          makeImage={() => {
-            const paletteName = segmentPaletteName(level.segmentId ?? 'purple', idx);
-            return achievementCard({
-              name: level.name,
-              lines: medalLabel(level.name),
-              palette: paletteName,
-              claim,
-              sub: claim.startsWith('I can ') ? level.name : level.description,
-              date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-              facts: [accuracy !== undefined ? `${Math.round(accuracy)}% right` : '', CURRICULUM_SEGMENTS.find((sg) => sg.levels.some((l) => l.id === level.id))?.name ?? ''],
-              art: cardArt(mascotForPalette(paletteName)),
-            }).then(toPngBlob);
-          }}
+          makeImage={() => achievementCard(cardOpts()).then(toPngBlob)}
+          makeClip={() => achievementScene(cardOpts()).then((draw) => recordClip(draw, CLIP_SECONDS))}
           onClose={() => setSharing(false)}
         />
       )}

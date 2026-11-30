@@ -86,6 +86,48 @@ test('a mastered lesson can be shared as a picture, on X, on Reddit as a text po
   await expect(mastered).toBeVisible();
 });
 
+// The clip is recorded with MediaRecorder; headless Chromium can, so it's tested there.
+test('a medal can also be shared as a short clip, made only when asked for', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'recording is tested in Chromium');
+  test.setTimeout(90_000);
+  await catchOpens(page);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await passHigherOrLower(page);
+  await page.getByRole('dialog', { name: /mastery/i }).getByRole('button', { name: /share your medal/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share your medal' });
+
+  // The picture is the default; no clip is made until it's picked.
+  await expect(sheet.getByRole('radio', { name: 'Picture' })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByAltText("The picture you'll share")).toBeVisible();
+  await expect(sheet.getByLabel("The clip you'll share")).toHaveCount(0);
+
+  await sheet.getByRole('radio', { name: 'Clip' }).click();
+  await expect(sheet.getByText('Making your clip…')).toBeVisible();
+  const video = sheet.getByLabel("The clip you'll share");
+  await expect(video).toBeVisible({ timeout: 15_000 });
+  const clip = await video.evaluate(async (v: HTMLVideoElement) => {
+    const b = await (await fetch(v.src)).blob();
+    return { size: b.size, type: b.type };
+  });
+  expect(clip.type).toMatch(/^video\/(mp4|webm)$/);
+  expect(clip.size).toBeGreaterThan(20_000);
+  expect(clip.size).toBeLessThan(1_500_000);
+
+  // Saving saves the clip, and the share counts say it was the clip.
+  const download = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Save clip' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^fifths-found_higher_lower-medal\.(mp4|webm)$/);
+  const events = await page.evaluate(() => (window as unknown as { __fifthsEvents: Record<string, unknown>[] }).__fifthsEvents);
+  const saved = events.filter((e) => e.event === 'share_completed');
+  expect(saved.at(-1)).toMatchObject({ kind: 'medal', target: 'image', format: 'clip' });
+
+  // And back to the picture, which still saves as a PNG.
+  await sheet.getByRole('radio', { name: 'Picture' }).click();
+  const png = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Save picture' }).click();
+  expect((await png).suggestedFilename()).toBe('fifths-found_higher_lower-medal.png');
+});
+
 test('the stats screen shares your week, leading with what improved', async ({ page }) => {
   await catchOpens(page);
   await seedSessions(page, [

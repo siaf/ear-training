@@ -396,12 +396,7 @@ export async function lessonCard(opts: {
   return c;
 }
 
-/**
- * A learner's own medal: about them first. "I can hear two notes and tell which is higher."
- * with the date, their score and the lesson, and only a quiet mention of Fifths underneath,
- * so it reads as their achievement rather than an advert.
- */
-export async function achievementCard(opts: {
+export interface AchievementOpts {
   name: string;
   lines: string[];
   palette: PaletteName;
@@ -413,10 +408,37 @@ export async function achievementCard(opts: {
   date: string;
   facts?: string[];
   art?: CardArt;
-}): Promise<HTMLCanvasElement> {
+}
+
+/** How long the medal clip lasts, in seconds. Its last second holds still on the finished picture. */
+export const CLIP_SECONDS = 3.6;
+
+/**
+ * A learner's own medal: about them first. "I can hear two notes and tell which is higher."
+ * with the date, their score and the lesson, and only a quiet mention of Fifths underneath,
+ * so it reads as their achievement rather than an advert.
+ */
+export async function achievementCard(opts: AchievementOpts): Promise<HTMLCanvasElement> {
+  const draw = await achievementScene(opts);
+  const { c, ctx } = canvas();
+  draw(ctx);
+  return c;
+}
+
+/**
+ * The medal picture as a scene: draw(ctx) draws the still picture, and draw(ctx, t) the clip
+ * at t seconds: the medal pops in, confetti bursts and falls, the mascot pops up and hops
+ * twice, and from about CLIP_SECONDS - 0.8 on the frame is the still picture.
+ */
+export async function achievementScene(opts: AchievementOpts): Promise<(ctx: CanvasRenderingContext2D, t?: number) => void> {
   await fontsReady();
   const [mascot, logo] = await Promise.all([loadImage(opts.art?.mascot), loadImage(opts.art?.logo)]);
-  const { c, ctx } = canvas();
+  return (ctx, t) => drawAchievement(ctx, opts, mascot, logo, t);
+}
+
+function drawAchievement(ctx: CanvasRenderingContext2D, opts: AchievementOpts, mascot: HTMLImageElement | null, logo: HTMLImageElement | null, t?: number) {
+  ctx.fillStyle = PAGE;
+  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   const p = PALETTES[opts.palette];
   blob(ctx, 1170, 20, 150, p.soft);
   blob(ctx, 640, 640, 120, PALETTES.lav.soft);
@@ -430,10 +452,30 @@ export async function achievementCard(opts: {
   rounded(ctx, PANEL.x + 2, PANEL.y + 2, PANEL.w - 4, PANEL.h - 4, PANEL.r - 2);
   ctx.clip();
   blob(ctx, cx, cy + 20, 215, p.soft);
-  confetti(ctx, cx, cy - 10, 190);
-  ribbons(ctx, cx, cy, r, p);
-  awardMedal(ctx, cx, cy, r, p, short.charAt(0).toUpperCase() + short.slice(1), 'MASTERED');
-  if (mascot) ctx.drawImage(mascot, cx + 112, cy + 92, 170, 170);
+  if (t === undefined) {
+    confetti(ctx, cx, cy - 10, 190);
+  } else {
+    burst(ctx, cx, cy, t);
+    ctx.save();
+    ctx.globalAlpha = ease((t - 1.2) / 0.6);
+    confetti(ctx, cx, cy - 10, 190);
+    ctx.restore();
+  }
+  // The medal and its ribbons pop in, from nothing to a little too big and back.
+  const pop = t === undefined ? 1 : t < 0.1 ? 0 : backOut((t - 0.1) / 0.45);
+  if (pop > 0) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pop, pop);
+    ctx.translate(-cx, -cy);
+    ribbons(ctx, cx, cy, r, p);
+    awardMedal(ctx, cx, cy, r, p, short.charAt(0).toUpperCase() + short.slice(1), 'MASTERED');
+    ctx.restore();
+  }
+  if (mascot) {
+    if (t === undefined) ctx.drawImage(mascot, cx + 112, cy + 92, 170, 170);
+    else hoppingMascot(ctx, mascot, cx + 112, cy + 92, 170, t);
+  }
   ctx.restore();
 
   // The claim is the headline, in the learner's voice.
@@ -485,7 +527,79 @@ export async function achievementCard(opts: {
   ctx.fillStyle = INK_2;
   ctx.font = `500 24px ${SANS}`;
   ctx.fillText('ear training on fifths.io', PANEL.x + PANEL.w - 8, FOOT_Y + 40);
-  return c;
+}
+
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+/** Smooth 0 → 1. */
+const ease = (x: number) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
+/** 0 → 1 with a little overshoot, like the app's pop-ins. */
+function backOut(x: number) {
+  const u = clamp01(x) - 1;
+  return 1 + 2.70158 * u * u * u + 1.70158 * u * u;
+}
+/** The same "random" numbers every time, so every clip of a medal looks the same. */
+const rand = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+
+/** Confetti thrown up from the medal as it lands, fallen away by about 2.8 s. */
+function burst(ctx: CanvasRenderingContext2D, cx: number, cy: number, t: number) {
+  const colors = [PALETTES.mint.bg, PALETTES.coral.bg, PALETTES.butter.bg, PALETTES.lav.bg, PALETTES.sky.bg];
+  const age = t - 0.35;
+  if (age <= 0 || age > 2.6) return;
+  // Kept to the medal's side, clear of the sentence.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 580, CARD_HEIGHT);
+  ctx.clip();
+  for (let i = 0; i < 28; i++) {
+    const angle = (-155 + rand(i, 1) * 130) * (Math.PI / 180);
+    const speed = 280 + rand(i, 2) * 300;
+    const x = cx + Math.cos(angle) * speed * age;
+    const y = cy - 20 + Math.sin(angle) * speed * age + 0.5 * 1100 * age * age;
+    ctx.save();
+    ctx.globalAlpha = 1 - ease((age - 1.6) / 1);
+    ctx.translate(x, y);
+    ctx.rotate(rand(i, 3) * 6 + age * (4 + rand(i, 4) * 6));
+    ctx.fillStyle = colors[i % colors.length];
+    if (i % 3) ctx.fillRect(-8, -4.5, 16, 9);
+    else { ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// The mascot's hop: [time 0–1, lift in px, width, height], squashing before take-off and on landing.
+const HOP: [number, number, number, number][] = [
+  [0, 0, 1, 1], [0.15, 0, 1.12, 0.86], [0.45, -46, 0.92, 1.1], [0.6, -50, 1, 1],
+  [0.82, 0, 1.12, 0.86], [0.92, 0, 0.97, 1.04], [1, 0, 1, 1],
+];
+function hopAt(u: number): [number, number, number] {
+  for (let k = 1; k < HOP.length; k++) {
+    if (u <= HOP[k][0]) {
+      const [u0, a0, a1, a2] = HOP[k - 1];
+      const [u1, b0, b1, b2] = HOP[k];
+      const f = ease((u - u0) / (u1 - u0));
+      return [a0 + (b0 - a0) * f, a1 + (b1 - a1) * f, a2 + (b2 - a2) * f];
+    }
+  }
+  return [0, 1, 1];
+}
+
+/** The mascot pops up beside the medal at 0.55 s, then hops twice and settles. */
+function hoppingMascot(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, size: number, t: number) {
+  if (t < 0.55) return;
+  const grow = backOut((t - 0.55) / 0.35);
+  let lift = 0;
+  let sx = 1;
+  let sy = 1;
+  for (const start of [1.0, 1.85]) {
+    if (t >= start && t < start + 0.75) [lift, sx, sy] = hopAt((t - start) / 0.75);
+  }
+  // Squash and stretch from the feet.
+  ctx.save();
+  ctx.translate(x + size / 2, y + size + lift);
+  ctx.scale(sx * grow, sy * grow);
+  ctx.drawImage(img, -size / 2, -size, size, size);
+  ctx.restore();
 }
 
 const barColor = (accuracy: number) => (accuracy >= 80 ? PALETTES.mint.bg : accuracy >= 60 ? PALETTES.butter.bg : PALETTES.coral.bg);

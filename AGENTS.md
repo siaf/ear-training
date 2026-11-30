@@ -135,7 +135,8 @@ Learners can share a medal (the "mastered" screen), their week (the stats screen
 - Nothing personal goes in a shared link or picture: no name, email or account id.
 - Reddit gets a text post with the picture saved for the learner to add, never a bare link, and they pick the community. Reddit flags domains that many accounts drop links to, and removes posts that read like ads.
 - Never reward sharing (Pro days, streak freezes): it breaks Reddit's spam rules and makes the posts look bought.
-- PostHog: `share_opened`, `share_clicked` and `share_completed` with `kind` (medal, week, streak) and `target`; `blog_quiz_shared` on the site.
+- PostHog: `share_opened`, `share_clicked` and `share_completed` with `kind` (medal, week, streak), `target` and `format` (picture or clip); `blog_quiz_shared` on the site.
+- A medal can also be shared as a 3.6-second clip (the medal pops in, confetti, the mascot hops), recorded in the browser from the same drawing (`achievementScene` in `shareCards.ts`, `src/lib/shareClip.ts`): MP4 where the browser can record it, WebM otherwise, and not offered where it can't record at all. It's only made when the learner picks it.
 
 ## Deleting accounts
 
