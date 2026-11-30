@@ -104,16 +104,19 @@
        Pulse adds ear tips that lag behind, so the ears read as soft ───── */
 
     /* keep time (shared beat) + a bigger toe tap and lagging ear tips */
-    .mascot.pulse.anim-beat #foot-right { animation: pulseTap .6s ease-in-out 4; }
-    .mascot.pulse.anim-beat .ear-tip-l  { animation: pulseBeatTip .6s ease-in-out 4; animation-delay: .08s; }
-    .mascot.pulse.anim-beat .ear-tip-r  { animation: pulseBeatTip .6s ease-in-out 4; animation-delay: .08s; }
+    .mascot.pulse.anim-beat #foot-right { animation: pulseTap var(--beat, .6s) ease-in-out 4; }
+    .mascot.pulse.anim-beat .ear-tip-l  { animation: pulseBeatTip var(--beat, .6s) ease-in-out 4; animation-delay: .08s; }
+    .mascot.pulse.anim-beat .ear-tip-r  { animation: pulseBeatTip var(--beat, .6s) ease-in-out 4; animation-delay: .08s; }
+    /* one beat of it, on each click the app sounds (see .tick in mascot.css) */
+    .mascot.pulse.tick #foot-right { animation: pulseTap var(--beat, .6s) ease-in-out 1; }
+    .mascot.pulse.tick .ear-tip-l, .mascot.pulse.tick .ear-tip-r { animation: pulseBeatTip var(--beat, .6s) ease-in-out 1; animation-delay: .06s; }
     @keyframes pulseTap { 0%,12%,85%,100%{transform:rotate(0)} 55%{transform:rotate(-16deg)} }
     @keyframes pulseBeatTip { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-16deg)} 60%{transform:rotate(5deg)} }
 
     /* metronome (shared sway) + ears swinging the other way, tips last */
-    .mascot.pulse.anim-metronome #ear-left, .mascot.pulse.anim-metronome #ear-right { animation: pulseMetroEar 1.2s ease-in-out 2; animation-delay: .08s; }
-    .mascot.pulse.anim-metronome .ear-tip-l, .mascot.pulse.anim-metronome .ear-tip-r { animation: pulseMetroTip 1.2s ease-in-out 2; animation-delay: .16s; }
-    .mascot.pulse.anim-metronome #foot-right { animation: pulseTap .6s ease-in-out 4; }
+    .mascot.pulse.anim-metronome #ear-left, .mascot.pulse.anim-metronome #ear-right { animation: pulseMetroEar calc(var(--beat, .6s) * 2) ease-in-out 2; animation-delay: .08s; }
+    .mascot.pulse.anim-metronome .ear-tip-l, .mascot.pulse.anim-metronome .ear-tip-r { animation: pulseMetroTip calc(var(--beat, .6s) * 2) ease-in-out 2; animation-delay: .16s; }
+    .mascot.pulse.anim-metronome #foot-right { animation: pulseTap var(--beat, .6s) ease-in-out 4; }
     @keyframes pulseMetroEar { 0%,50%,100%{transform:rotate(0)} 25%{transform:rotate(7deg)} 75%{transform:rotate(-7deg)} }
     @keyframes pulseMetroTip { 0%,50%,100%{transform:rotate(0)} 25%{transform:rotate(12deg)} 75%{transform:rotate(-12deg)} }
 

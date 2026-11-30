@@ -11,14 +11,29 @@ async function readAnswer(page: Page) {
   return LETTERS[noteAtPosition(p, clef).letter];
 }
 
-async function startReadLesson(page: Page) {
-  await openApp(page, '/?start=rd_tr_lines');
+async function pastIntro(page: Page) {
   const next = page.getByRole('button', { name: /^next/i });
   const go = page.getByRole('button', { name: /let's go/i });
   await expect(next.or(go).first()).toBeVisible();
   while (await next.isVisible()) await next.click();
-  await go.click();
+  // Under load a click can land while the intro is still sliding in.
+  await expect(async () => {
+    if (await go.isVisible()) await go.click();
+    await expect(go).toBeHidden({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 }
+
+async function startReadLesson(page: Page) {
+  await openApp(page, '/?start=rd_tr_lines');
+  await pastIntro(page);
+}
+
+/** When Pulse moved (Mascot logs each beat it moves on), and when each sound started. */
+const timings = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __mascotTicks: number[]; __soundTimes: number[] };
+    return { ticks: [...w.__mascotTicks], sounds: [...w.__soundTimes] };
+  });
 
 // The mascots are animated drawings (src/components/Mascot.tsx), not pictures.
 
@@ -88,4 +103,77 @@ test('in a lesson the mascot only shows after an answer, and one at a time with 
   await page.getByText(/see results/i).click();
   await expect(page.locator('[data-mascot="major"] svg')).toBeVisible();
   await expect(page.locator('[data-mascot]')).toHaveCount(1);
+});
+
+// Rhythm lessons: Pulse keeps time on the clicks the app plays, at the lesson's tempo.
+// "Tap Quarters and Halves" is 72 bpm, with four count-in clicks and the clicks going on
+// through the bar. The rhythm is never played first, and Pulse never shows it.
+test('in a rhythm lesson Pulse moves on each click, at the lesson\'s tempo, and only then', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => { (window as unknown as { __mascotTicks: number[] }).__mascotTicks = []; });
+  await openApp(page, '/?start=ry_tap_quarters');
+  await pastIntro(page);
+  const pulse = page.locator('[data-mascot="pulse"] svg');
+  await expect(pulse).toBeVisible();
+  // Nothing plays yet, so Pulse rests. Its moves are set to the lesson's tempo: a beat at 72 bpm.
+  await page.waitForTimeout(1500);
+  expect((await timings(page)).ticks).toHaveLength(0);
+  expect(await pulse.evaluate((el) => getComputedStyle(el).getPropertyValue('--beat').trim())).toBe(`${60 / 72}s`);
+
+  await page.evaluate(() => { (window as unknown as { __soundTimes: number[] }).__soundTimes = []; });
+  await page.getByRole('button', { name: 'Start' }).dispatchEvent('pointerdown');
+  // Count-in and bar: 8 clicks, a beat apart (60/72 s), and one move on each.
+  await expect.poll(async () => (await timings(page)).ticks.length, { timeout: 15_000 }).toBe(8);
+  const { ticks, sounds } = await timings(page);
+  const beatMs = 60000 / 72;
+  for (let i = 1; i < ticks.length; i++) expect(Math.abs(ticks[i] - ticks[i - 1] - beatMs), `beat ${i}`).toBeLessThan(80);
+  // Each move lands on a click heard (the browser may also start a silent sound to wake audio).
+  for (const [i, t] of ticks.entries()) {
+    expect(Math.min(...sounds.map((s) => Math.abs(s - t))), `click ${i}`).toBeLessThan(80);
+  }
+});
+
+test('Pulse never moves to a rhythm: tap-back plays its rhythm with no clicks, and Pulse rests', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => { (window as unknown as { __mascotTicks: number[] }).__mascotTicks = []; });
+  await openApp(page, '/?start=rhy_tap_back', ['found_higher_lower', 'rhy_same_diff']);
+  await pastIntro(page);
+  await expect(page.locator('[data-mascot="pulse"] svg')).toBeVisible();
+  // The rhythm has played by the time the pad offers to start.
+  await expect(page.getByRole('button', { name: 'Start tap-back' })).toBeEnabled({ timeout: 20_000 });
+  expect((await timings(page)).sounds.length).toBeGreaterThan(2);
+  expect((await timings(page)).ticks).toHaveLength(0);
+});
+
+// Higher or Lower: after the answer (never before) the mascot moves the way the sound went,
+// whether the answer was right or not.
+test('after a higher-or-lower answer the mascot moves the way the sound went', async ({ page }) => {
+  test.setTimeout(60_000);
+  // Every action any mascot plays, as it starts (the feedback can move on before we look).
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { __mascotAnims: string[] }).__mascotAnims = seen;
+    new MutationObserver((records) => {
+      for (const r of records) {
+        const el = r.target as Element;
+        if (r.attributeName !== 'class' || !el.closest?.('[data-mascot]')) continue;
+        for (const c of el.classList) if (c.startsWith('anim-') && !seen.includes(c)) seen.push(c);
+      }
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
+  await openApp(page, '/?start=found_higher_lower');
+  await pastIntro(page);
+  const higher = page.getByRole('button', { name: /^higher/i });
+  await expect(higher).toBeEnabled({ timeout: 20_000 });
+  await expect(page.locator('[data-mascot]')).toHaveCount(0);
+  // Forget the intro's greeting: from here, the only move should be the answer's.
+  await page.evaluate(() => { (window as unknown as { __mascotAnims: string[] }).__mascotAnims.length = 0; });
+  await higher.click();
+  // Still nothing: picking isn't answering.
+  await expect(page.locator('[data-mascot]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'submit' }).click();
+  const right = page.getByText('nice!');
+  await expect(right.or(page.getByText('not quite'))).toBeVisible();
+  const way = (await right.isVisible()) ? 'up' : 'down';
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __mascotAnims: string[] }).__mascotAnims)).toEqual([`anim-pitch-${way}`]);
 });

@@ -112,17 +112,29 @@
 @keyframes chuckleBody { 0%,100%{transform:scale(1,1)} 50%{transform:scale(1.01,1.02)} }
 
 
-/* ───────── MUSIC (100 bpm: a beat is .6s, a 4/4 bar 2.4s) ───────── */
+/* ───────── MUSIC (100 bpm: a beat is .6s, a 4/4 bar 2.4s) ─────────
+   --beat (set by the Mascot component's tempo) stretches the beat-timed ones, beat and
+   metronome, to another tempo. Without it they run at 100 bpm. */
 /* beat: keep time */
-.mascot.anim-beat #head      { animation: beatHead .6s ease-in-out 4; }
-.mascot.anim-beat #body      { animation: beatBody .6s ease-in-out 4; }
-.mascot.anim-beat #foot-right{ animation: beatTap .6s ease-in-out 4; }
-.mascot.anim-beat #ear-left  { animation: beatEarL .6s ease-in-out 4; animation-delay: .06s; }
-.mascot.anim-beat #ear-right { animation: beatEarR .6s ease-in-out 4; animation-delay: .06s; }
-.mascot.anim-beat #tail      { animation: tailBeat .6s ease-in-out 4; }
-.mascot.anim-beat #neckwear  { animation: beatWiggle .6s ease-in-out 4; }
-.mascot.anim-beat .note      { animation: float 1.2s ease-out 2; }
-.mascot.anim-beat .n2        { animation-delay: .6s; }
+.mascot.anim-beat #head      { animation: beatHead var(--beat, .6s) ease-in-out 4; }
+.mascot.anim-beat #body      { animation: beatBody var(--beat, .6s) ease-in-out 4; }
+.mascot.anim-beat #foot-right{ animation: beatTap var(--beat, .6s) ease-in-out 4; }
+.mascot.anim-beat #ear-left  { animation: beatEarL var(--beat, .6s) ease-in-out 4; animation-delay: .06s; }
+.mascot.anim-beat #ear-right { animation: beatEarR var(--beat, .6s) ease-in-out 4; animation-delay: .06s; }
+.mascot.anim-beat #tail      { animation: tailBeat var(--beat, .6s) ease-in-out 4; }
+.mascot.anim-beat #neckwear  { animation: beatWiggle var(--beat, .6s) ease-in-out 4; }
+.mascot.anim-beat .note      { animation: float calc(var(--beat, .6s) * 2) ease-out 2; }
+.mascot.anim-beat .n2        { animation-delay: var(--beat, .6s); }
+
+/* tick: one beat of keeping time, played on each click the app sounds (Mascot's `clicks`),
+   so the mascot moves with the metronome, never with a rhythm. Lasts one beat. */
+.mascot.tick #head      { animation: beatHead var(--beat, .6s) ease-in-out 1; }
+.mascot.tick #body      { animation: beatBody var(--beat, .6s) ease-in-out 1; }
+.mascot.tick #foot-right{ animation: beatTap var(--beat, .6s) ease-in-out 1; }
+.mascot.tick #ear-left  { animation: beatEarL var(--beat, .6s) ease-in-out 1; animation-delay: .04s; }
+.mascot.tick #ear-right { animation: beatEarR var(--beat, .6s) ease-in-out 1; animation-delay: .04s; }
+.mascot.tick #tail      { animation: tailBeat var(--beat, .6s) ease-in-out 1; }
+.mascot.tick #neckwear  { animation: beatWiggle var(--beat, .6s) ease-in-out 1; }
 @keyframes beatHead { 0%,100%{transform:none} 18%{transform:translateY(7px)} 50%{transform:translateY(-1px)} }
 @keyframes beatBody { 0%,100%{transform:scale(1,1)} 18%{transform:scale(1.015,.975)} }
 @keyframes beatTap  { 0%,12%,85%,100%{transform:rotate(0)} 55%{transform:rotate(-14deg)} }
@@ -169,9 +181,9 @@
 @keyframes pitchDownHead { 0%,100%{transform:none} 30%,75%{transform:translateY(8px) rotate(2deg)} }
 
 /* metronome: sway from the feet, a tick per beat */
-.mascot.anim-metronome #figure { animation: metronome 1.2s ease-in-out 2; }
-.mascot.anim-metronome #head   { animation: metroHead 1.2s ease-in-out 2; }
-.mascot.anim-metronome .note   { animation: float 1.2s ease-out 2; }
+.mascot.anim-metronome #figure { animation: metronome calc(var(--beat, .6s) * 2) ease-in-out 2; }
+.mascot.anim-metronome #head   { animation: metroHead calc(var(--beat, .6s) * 2) ease-in-out 2; }
+.mascot.anim-metronome .note   { animation: float calc(var(--beat, .6s) * 2) ease-out 2; }
 @keyframes metronome { 0%,50%,100%{transform:rotate(0)} 25%{transform:rotate(-6deg)} 75%{transform:rotate(6deg)} }
 @keyframes metroHead { 0%,50%,100%{transform:rotate(0)} 25%{transform:rotate(3deg)} 75%{transform:rotate(-3deg)} }
 

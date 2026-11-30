@@ -152,6 +152,13 @@ const SAMPLER_CONFIGS: Partial<Record<SynthType, SamplerConfig>> = {
   },
 };
 
+/** A run of steady clicks the app is about to sound: when the first is heard, and how many. */
+export interface ClickRun {
+  firstClickMs: number; // performance.now() time the first click is heard
+  bpm: number;
+  clicks: number; // one per beat, back to back
+}
+
 class AudioEngine {
   // Built at start-up when possible. Null if that failed: Tone has thrown while the browser's
   // audio context was still coming up (a slow WebKit), which used to stop the whole app
@@ -245,6 +252,18 @@ class AudioEngine {
       : (voice.get() as { envelope?: { release?: unknown } }).envelope?.release;
     const sec = typeof raw === 'number' ? raw : Number(raw);
     return Number.isFinite(sec) ? Math.min(Math.max(sec, 0.3), 2) : 1.5;
+  }
+
+  private clickListeners = new Set<(run: ClickRun) => void>();
+
+  /**
+   * Hear about the steady clicks the app plays (count-ins, and the metronome through a bar),
+   * so a picture can move on the beat. Only clicks: never the rhythm itself, which some
+   * questions ask the learner to find. Returns a function that stops listening.
+   */
+  onClicks(listener: (run: ClickRun) => void): () => void {
+    this.clickListeners.add(listener);
+    return () => { this.clickListeners.delete(listener); };
   }
 
   isPlaybackActive(): boolean {
@@ -1355,8 +1374,7 @@ class AudioEngine {
     const lastBeat = Math.max(0, ...beats);
     const duration = (lastBeat + 0.5) * beatSec; // tail
     this.percBusyUntil = now + lastBeat * beatSec + 0.5; // last hit plus its release
-    this.markPlayback(duration);
-    return { duration, onsetTimesMs, bpm };
+    this.markPlayback(duration);    return { duration, onsetTimesMs, bpm };
   }
 
   /**
@@ -1468,6 +1486,12 @@ class AudioEngine {
       hit.dispose();
     }, duration * 1000 + 600);
     this.markPlayback(duration);
+    // The clicks run back to back from the first beat: the count-in, then the bar's when the
+    // metronome is on.
+    if (clickBeats.length) {
+      const run: ClickRun = { firstClickMs: nowMs, bpm, clicks: clickBeats.length };
+      this.clickListeners.forEach((l) => l(run));
+    }
     const startMs = nowMs + countIn * beatSec * 1000;
     return { startMs, onsetTimesMs: unique.map((o) => startMs + o * beatSec * 1000), duration };
   }

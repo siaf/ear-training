@@ -9,7 +9,7 @@ import fable from './fable.json';
 import noir from './noir.json';
 import major from './major.json';
 import pulse from './pulse.json';
-import type { Mascot, MascotExpression } from '../types';
+import type { Mascot, MascotExpression, Question } from '../types';
 
 /** The faces every mascot has (design/STYLE.md), each meaning the same thing on all four. */
 export type MascotFace =
@@ -78,4 +78,63 @@ export function resultsReaction(accuracy: number): { face: MascotFace; act: stri
   if (accuracy >= 90) return { face: 'happy', act: 'correct' };
   if (accuracy >= 75) return { face: 'content', act: 'proud' };
   return { face: 'neutral', act: 'track' };
+}
+
+// --- Tempo -------------------------------------------------------------------
+// The shared animations were drawn at 100 bpm, a beat of 0.6 s. A mascot keeping someone
+// else's time sets the CSS variable --beat; the beat-based animations stretch to match.
+
+/** One beat, in seconds. */
+export function beatSeconds(bpm: number): number {
+  return 60 / Math.max(20, Math.min(300, bpm));
+}
+
+/** When each of `count` beats lands, from the first, on the page's clock (ms). */
+export function beatTimes(firstMs: number, bpm: number, count: number): number[] {
+  const ms = beatSeconds(bpm) * 1000;
+  return Array.from({ length: Math.max(0, count) }, (_, i) => firstMs + i * ms);
+}
+
+/** The animations timed in beats (they use --beat in mascot.css), so a tempo stretches them. */
+export const TEMPO_ANIMS = new Set(['beat', 'metronome']);
+
+/** How long an action runs at a tempo: beat-timed ones stretch, the rest keep their length. */
+export function actMs(anim: string, ms: number, bpm?: number): number {
+  if (!bpm || !TEMPO_ANIMS.has(anim)) return ms;
+  return Math.round((ms * beatSeconds(bpm)) / 0.6);
+}
+
+// --- Higher or lower -------------------------------------------------------------
+
+/**
+ * Which way the sound moved, in a question where that's the point: "higher or lower", and
+ * melodic intervals in lessons set to go up or down. Null when direction isn't the point
+ * (harmonic intervals, chords, rhythm). Only ever used after the answer.
+ */
+export function pitchDirection(
+  q: Pick<Question, 'acousticKind' | 'correctAnswer' | 'intervalDirection' | 'intervalPresentation'>,
+): 'up' | 'down' | null {
+  if (q.acousticKind === 'higher_lower') {
+    if (q.correctAnswer === 'higher') return 'up';
+    if (q.correctAnswer === 'lower') return 'down';
+    return null;
+  }
+  if (q.intervalDirection && q.intervalPresentation !== 'harmonic') {
+    return q.intervalDirection === 'ascending' ? 'up' : 'down';
+  }
+  return null;
+}
+
+/**
+ * The lesson mascot's reaction once an answer is in. Where direction is the point, it moves
+ * the way the sound went either way: cheerful when right, plainly (no celebration) when wrong.
+ */
+export function answerReaction(
+  q: Parameters<typeof pitchDirection>[0],
+  isCorrect: boolean,
+): { act: string; actFace?: MascotFace; face: MascotFace } {
+  const dir = pitchDirection(q);
+  const face: MascotFace = isCorrect ? 'happy' : 'neutral';
+  if (dir) return { act: dir === 'up' ? 'pitch-up' : 'pitch-down', actFace: face, face };
+  return { act: isCorrect ? 'correct' : 'wrong', face };
 }
