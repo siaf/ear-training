@@ -158,6 +158,13 @@ const Mascot = forwardRef<MascotHandle, Props>(function Mascot(
     if (!svg || !a || busy.current) return false;
     const ms = actMs(a.anim, a.ms, bpm);
     busy.current = true;
+    // How many moves it has played, and the last: lets tests check a move happened
+    // without racing to catch the animation mid-flight.
+    const hostEl = host.current;
+    if (hostEl) {
+      hostEl.dataset.plays = String(Number(hostEl.dataset.plays ?? 0) + 1);
+      hostEl.dataset.lastPlay = a.anim;
+    }
     applyFace(svg, def, wearFace ?? a.face, a.fx);
     flash(`anim-${a.anim}`, ms);
     later(() => {

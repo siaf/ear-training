@@ -47,12 +47,14 @@ test('a lesson intro shows its mascot, which greets and plays a move when tapped
   // 92% of the 160 or 220 px circle, give or take the idle breathing.
   expect(box!.width).toBeGreaterThan(144);
   expect(Math.abs(box!.width - box!.height)).toBeLessThan(4);
-  // It greets once the entrance has finished.
-  await expect(mascot).toHaveClass(/anim-/, { timeout: 3000 });
+  // It greets once the entrance has finished. (Counted, not caught mid-move: a busy
+  // machine can be slower than the greeting.)
+  const host = page.locator('[data-mascot]');
+  await expect(host).toHaveAttribute('data-plays', '1', { timeout: 10_000 });
   await page.screenshot({ path: info.outputPath('intro.png') });
   await expect(mascot).not.toHaveClass(/anim-/, { timeout: 5000 });
-  await page.locator('[data-mascot]').click();
-  await expect(mascot).toHaveClass(/anim-/);
+  await host.click();
+  await expect(host).toHaveAttribute('data-plays', '2');
 });
 
 test('the path screen draws the small mascots at their size', async ({ page }, info) => {
@@ -75,13 +77,14 @@ test('mascots keep still for people who ask for reduced motion', async ({ page }
   await expect(mascot).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(mascot).not.toHaveClass(/anim-/);
+  await expect(page.locator('[data-mascot]')).not.toHaveAttribute('data-plays', /.+/);
 });
 
 test('stats has Major, who keeps track, even before the first session', async ({ page }) => {
   await openApp(page, '/stats');
   const major = page.locator('[data-mascot="major"] svg');
   await expect(major).toBeVisible();
-  await expect(major).toHaveClass(/anim-/, { timeout: 3000 });
+  await expect(page.locator('[data-mascot="major"]')).toHaveAttribute('data-plays', /^[1-9]/, { timeout: 10_000 });
 });
 
 test('in a lesson the mascot only shows after an answer, and one at a time with the medal', async ({ page }) => {
