@@ -151,8 +151,11 @@
     <!-- BODY -->
     <g id="body">
       <path id="torso" d="M140,232 C126,250 121,278 121,304 C121,334 146,346 215,346 C284,346 309,334 309,304 C309,278 304,250 290,232 Z" fill="#2f3141"/>
-      <!-- shoulders for the bust view -->
-      <path class="bust-only" d="M140,232 C122,254 116,284 116,312 Q215,328 314,312 C314,284 308,254 290,232 Z" fill="#2f3141"/>
+      <!-- shoulders for the bust view (design/STYLE.md, "Bust view") -->
+      <g class="bust-only bust-chest">
+        <path d="M158,214 C121,219 97,242 97,285 L90,372 L340,372 L333,285 C333,242 309,219 272,214 Z" fill="#2f3141"/>
+        <ellipse cx="215" cy="229" rx="52" ry="8" fill="#272938"/>
+      </g>
       <g id="arm-left">
         <path d="M134,262 C120,262 112,280 112,300 C112,316 120,324 130,324 C142,324 146,314 146,300 L146,276 Z" fill="#363849"/>
         <path d="M146,282 L146,300 C146,312 142,320 134,323" fill="none" stroke="#272938" stroke-width="2.5"/>

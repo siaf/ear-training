@@ -77,7 +77,14 @@ Hide them all and show the one asked for: `.fx { display:none }` and `[data-fx="
 
 ## Bust view (`data-view="bust"`)
 
-Head, shoulders and neckwear, cut off below the chest: no arms, no paws, no legs, no tail, no shadow. Major shows the top of the book held against the chest. Frame the bust square, with the head (cheek to cheek) about 70% of the frame's width, centred on the face, and the eye line about 48% down. If the ears don't fit (Pulse), shrink the head until there's at least a 3% margin above them.
+Head, shoulders and neckwear, cut off by the bottom edge of the frame: no arms, no paws, no legs, no tail, no shadow. All four follow the same rule, so they look alike side by side. Measure everything in head widths (W, cheek to cheek).
+
+- **Frame:** square. The head is 64% of the frame's width and centred on the face, with the eye line 46% down. So the frame is W / 0.64 wide, starting at (face centre − frame/2, eye line − 0.46 × frame). The `bust` viewBox in each mascot's JSON is exactly that.
+- **Chest** (`.bust-chest`): one shape in the body's base colour. It starts at the neck, 0.48 W wide, just under the chin, and slopes out to round shoulders 1.0 W wide, 0.30 W below the chin. Its sides flare a little, to 1.06 W, and run off the bottom of the frame, so no chest ends in mid-air. A soft ellipse in the shadow tone, 0.44 W × 0.07 W, sits just under the chin.
+- **Neckwear** sits at the neck, over the chest: Fable's wrapped scarf, Noir's and Pulse's bow ties. Major has none. Instead the top of the book is held against the chest.
+- **Ears that don't fit:** the face never shrinks. In the bust, Pulse's ears are scaled to 92% × 75% from their base (as in the expression pictures), and Pulse's effects move down with them. Every ear tip must stay at least 3% inside the top of the frame.
+
+The numbers live in each SVG's `.bust-chest` and each JSON's `bust` viewBox. Change them for all four together.
 
 ## Rig
 

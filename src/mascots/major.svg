@@ -43,7 +43,10 @@
 
     /* Bust view: head, shoulders, and the top of the book held against the chest */
     .major[data-view="bust"] #legs, .major[data-view="bust"] #shadow,
-    .major[data-view="bust"] #arm-left, .major[data-view="bust"] #arm-right { display: none; }
+    .major[data-view="bust"] #arm-left, .major[data-view="bust"] #arm-right,
+    .major[data-view="bust"] #torso { display: none; }
+    .major .bust-only { display: none; }
+    .major[data-view="bust"] .bust-only { display: inline; }
     .major[data-view="bust"] .book-seat { transform: translateY(34px); }
 
     /* ── Major's own animations: the paws stay on the book ── */
@@ -128,6 +131,11 @@
 
     <!-- BODY: torso, head, then the book held in front -->
     <g id="body">
+      <!-- shoulders for the bust view (design/STYLE.md, "Bust view") -->
+      <g class="bust-only bust-chest">
+        <path d="M164,198 C128,203 105,225 105,266 L98,343 L338,343 L331,266 C331,225 308,203 272,198 Z" fill="#f9c454"/>
+        <ellipse cx="218" cy="213" rx="50" ry="8" fill="#f0ab45"/>
+      </g>
       <g id="torso">
         <path d="M152,206 L284,206 C306,212 314,236 312,272 C310,310 296,334 218,336 C140,334 126,310 124,272 C122,236 130,212 152,206 Z" fill="#f9c454"/>
         <path d="M126,292 C134,322 156,334 218,336 C280,334 302,322 310,292 C300,316 270,326 218,326 C166,326 136,316 126,292 Z" fill="#f0ab45"/>

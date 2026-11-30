@@ -2,7 +2,7 @@
   "name": "Fable",
   "animal": "fox",
   "role": "Coral · guide. Warm, guiding, slightly clever.",
-  "viewBox": { "full": "0 0 430 430", "bust": "33 -20 391 391" },
+  "viewBox": { "full": "0 0 430 430", "bust": "14 -29 428 428" },
   "blinkEyes": ["open", "wide"],
   "faces": {
     "neutral":      { "eyes": "open",       "mouth": "smile",  "ref": "portrait.original.png", "label": "Neutral (portrait)" },

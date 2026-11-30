@@ -135,11 +135,10 @@
     </g>
 
     <!-- BUST VIEW ONLY: shoulders, and the scarf as a wrapped band -->
-    <g id="bust-chest" class="bust-only">
-      <path d="M84,400 C88,322 124,276 176,262 L280,262 C332,276 368,322 372,400 Z" fill="#f68a24"/>
-      <path d="M84,400 C88,322 124,276 176,262 L192,262 C156,292 140,340 138,400 Z" fill="#e86a1a"/>
-      <path d="M228,286 C266,290 296,312 300,350 C302,376 296,392 290,400 L228,400 Z" fill="#f8e0b6"/>
-    </g>
+    <g id="bust-chest" class="bust-only bust-chest">
+        <path d="M162,217 C118,222 91,250 91,299 L83,411 L373,411 L365,299 C365,250 338,222 294,217 Z" fill="#f68a24"/>
+        <ellipse cx="228" cy="232" rx="60" ry="10" fill="#e86a1a"/>
+      </g>
     <g id="bust-scarf" class="bust-only">
       <path d="M148,226 L308,226 L306,280 Q228,290 151,283 Z" fill="#e85c48"/>
       <path d="M148,226 L214,226 L214,288 Q178,287 151,283 Z" fill="#d9503f"/>
