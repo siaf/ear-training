@@ -74,7 +74,7 @@ For each template:
 
 ### Daily reminders (Loop workflows, live from `functions/api/daily-nudges.js`)
 
-The daily job (AGENTS.md, "Reminder emails") sends these events. Each gets its own workflow: trigger **Event received** with the event name, then one **Send email** step with the zip uploaded as code. All four use `{EVENT_PROPERTY:*}` and `{unsubscribe_link}`, and only promise what the app does. Button links are written into each template (tagged `utm_campaign=<event>`), so the only property an email needs is `lessonsDone`: add it to each event in Loops (a number) before uploading, or Loops warns it doesn't exist.
+The daily job (AGENTS.md, "Reminder emails") sends these events. Each gets its own workflow: trigger **Event received** with the event name, then one **Send email** step with the zip uploaded as code. All four use `{unsubscribe_link}`, and only promise what the app does. Button links are written into each template (tagged `utm_campaign=<event>`), and none of them uses an event property. Keep it that way: Loops doesn't send a workflow email when a property it uses is missing, and properties not defined on the event in Loops (Settings → Events) count as missing even when the event carries them. That's why the first run on 2026-11-29 sent nothing. To use one, define it on the event and give it a fallback in the editor first.
 
 | Zip | Event | Subject | Mascot | Event properties used |
 |---|---|---|---|---|

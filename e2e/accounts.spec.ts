@@ -386,3 +386,32 @@ for (const browser of ['old Safari', 'a current browser']) {
     await expect(page).toHaveURL(/localhost:5199\/auth\/v1\/authorize\?provider=google/);
   });
 }
+
+// Brave on Linux (India) and Chrome on Android (South Africa) couldn't fetch the health check
+// at all, and were told sign-in was unavailable (2026-11-29). Going to Google may still work.
+test('Google sign-in still starts when the health check gets no answer', async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await page.route(/^http:\/\/localhost:5199\//, (route) => {
+    const url = route.request().url();
+    if (url.includes('/auth/v1/health')) return route.abort('blockedbyclient');
+    if (url.includes('/auth/v1/authorize')) return route.fulfill({ contentType: 'text/html', body: '<title>Google</title>' });
+    return route.fulfill({ status: 401, json: {} });
+  });
+  await openApp(page, `${ACCOUNTS_APP}/path`);
+  await page.getByRole('button', { name: 'sign in', exact: true }).click();
+  await page.getByRole('button', { name: /continue with google/i }).click();
+  await expect(page).toHaveURL(/localhost:5199\/auth\/v1\/authorize\?provider=google/);
+});
+
+test('Google sign-in stops with a message when Supabase answers that it is down', async ({ page }) => {
+  await page.route(/^http:\/\/localhost:5199\//, (route) => {
+    const url = route.request().url();
+    if (url.includes('/auth/v1/health')) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({ status: 401, json: {} });
+  });
+  await openApp(page, `${ACCOUNTS_APP}/path`);
+  await page.getByRole('button', { name: 'sign in', exact: true }).click();
+  await page.getByRole('button', { name: /continue with google/i }).click();
+  await expect(page.getByText(/temporarily unavailable/i)).toBeVisible();
+  expect(page.url()).not.toContain('/auth/v1/authorize');
+});

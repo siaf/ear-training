@@ -364,8 +364,17 @@ async function assertAuthReachable(): Promise<void> {
   } finally {
     clearTimeout(timer);
   }
+  // No answer at all is usually this browser or network blocking the request (an ad
+  // blocker, Brave's shields, some ISPs), not Supabase being down. A page visit often
+  // still gets through where a fetch doesn't, so carry on to Google rather than stop
+  // people who could sign in (2026-11-29: India, South Africa). Supabase answering with
+  // an error does mean it's down or paused, so that still stops here.
+  if (status === 0) {
+    phCapture('auth_health_unreachable', { provider: 'google' });
+    return;
+  }
   if (status !== 200) {
-    throw new Error(`Sign-in is temporarily unavailable (auth health ${status || 'unreachable'}). Please try again in a few minutes.`);
+    throw new Error(`Sign-in is temporarily unavailable (auth health ${status}). Please try again in a few minutes.`);
   }
 }
 

@@ -8,8 +8,9 @@ import { initNative } from './lib/native'
 import { startBillingWithoutAccount } from './lib/billing'
 import { migrateBrandStorage } from './lib/migrateStorage'
 import { captureAttribution, getStoredAttribution } from './lib/attribution'
-import { initPostHog, phRegister } from './lib/posthog'
+import { initPostHog, phCapture, phRegister } from './lib/posthog'
 import { redactAuthDeep } from './lib/redactAuth'
+import { installTranslateSafeDom } from './lib/translateSafeDom'
 
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined
 if (sentryDsn) {
@@ -38,6 +39,8 @@ if (sentryDsn) {
   })
 }
 
+// Before React touches the page: browser translation otherwise breaks it (FIFTHS-WEB-20/21/24).
+installTranslateSafeDom(() => phCapture('page_translated_dom_conflict', { lang: document.documentElement.lang }))
 migrateBrandStorage()
 initPostHog()
 captureAttribution()

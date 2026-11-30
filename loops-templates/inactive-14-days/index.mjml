@@ -31,7 +31,7 @@
           <mj-column width="65%">
             <mj-text padding="0 0 10px"><span class="pill">14 days away</span></mj-text>
             <mj-text padding="0 0 12px"><span class="h1">Your progress is <span class="accent">still here</span>.</span></mj-text>
-            <mj-text padding="0 0 12px">You've finished <strong>{EVENT_PROPERTY:lessonsDone} lessons</strong>, and all of it is saved to your account, on any device you sign in on.</mj-text>
+            <mj-text padding="0 0 12px">Every lesson you've finished is saved to your account, on any device you sign in on.</mj-text>
             <mj-text padding="0">Tap <strong>continue</strong> and Fifths picks up at the next lesson in your path.</mj-text>
           </mj-column>
           <mj-column width="35%">

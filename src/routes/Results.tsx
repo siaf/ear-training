@@ -31,6 +31,8 @@ interface Props {
   onDismissMilestone?: () => void;
   /** The medal is showing over this screen: the mascot waits, so there's one at a time. */
   mascotWaits?: boolean;
+  /** Once a day, after a free learner's third session: what Pro adds. Null otherwise. */
+  proOffer?: { onOpen: () => void; onDismiss: () => void } | null;
 }
 
 export interface MissedDrill {
@@ -92,6 +94,7 @@ export default function Results({
   streakMilestone = null,
   onDismissMilestone,
   mascotWaits = false,
+  proOffer = null,
 }: Props) {
   const mobile = useBreakpoint() !== 'desktop';
 
@@ -461,6 +464,35 @@ export default function Results({
               ))}
             </div>
           </div>
+        )}
+
+        {proOffer && (
+          <section
+            aria-label="What Pro adds"
+            style={{
+              background: 'var(--lav)',
+              borderRadius: 24,
+              padding: mobile ? '18px 18px' : '22px 24px',
+              border: '2px solid var(--ink-1)',
+              boxShadow: '0 4px 0 var(--lav-ink)',
+              marginBottom: 24,
+            }}
+          >
+            <div style={{ fontSize: 11, color: 'var(--lav-ink)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.4 }}>
+              fifths pro
+            </div>
+            <div style={{ fontFamily: 'var(--disp)', fontStyle: 'italic', fontWeight: 600, fontSize: mobile ? 20 : 24, lineHeight: 1.15, margin: '6px 0 8px' }}>
+              A good day for your ear. Here's where it goes next.
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--ink-2)', lineHeight: 1.5 }}>
+              Free trains your ear for notes, intervals, keys and major and minor chords. Pro adds seventh chords,
+              progressions, modes, melodic dictation and drills of what you just missed.
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+              <Bean tone="coral" size="md" onClick={proOffer.onOpen}>see what pro adds →</Bean>
+              <Bean tone="soft" size="md" onClick={proOffer.onDismiss}>not now</Bean>
+            </div>
+          </section>
         )}
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingBottom: 32 }}>

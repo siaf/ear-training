@@ -55,3 +55,15 @@ One entry per check, newest last. Aggregates only: no names, emails or account i
 - Worst quits: Higher or Lower (4 quits, 3 people, 7 of 11 finished), old Harmonic 4ths & 5ths (0 of 6 finished, 2 quits). Consonance 22 of 23 finished; Match the Pitch 10 of 19 finished with 1 quit.
 - Sentry: FIFTHS-WEB-22 new: Google sign-in fails at once on iOS 15 Safari ("auth health unreachable", 8 tries by one learner in Indonesia). `assertAuthReachable` uses `AbortSignal.timeout`, which Safari before 16 lacks, so the check always throws there. That learner then used email, signed in in another browser context (likely the mail app's in-app browser), stayed signed out in Safari, and reopened the used link 3 times (FIFTHS-WEB-1Y, now 12 events, 2 people): the same pattern as 27 Nov, which the held sign-in-code change addresses. FIFTHS-WEB-20/21: React insertBefore NotFoundError on /practice in the Google app on iOS 16 with a Ukrainian locale, most likely page translation. Noise.
 - App deploys still on hold (sign-in emails not yet carrying a code).
+
+## 2026-11-30 ~00:30 UTC (window since 2026-11-28 15:15 UTC, ~33 h)
+
+- Sign-ups (Supabase): 7 real accounts, all Google, all confirmed (plus the owner's 3 test accounts from 28 Nov, still not deleted). 70 real accounts in total.
+- Signed-in learners: 8 synced 79 lessons (avg accuracy 75%); one new learner did 33 lessons in their first ~15 minutes, mostly Consonance.
+- Returning learners: none (fourth check in a row).
+- Traffic (PostHog): 138 people on fifths.io, 42 in the app, 19 arrived straight into a lesson. 30 started a lesson, 18 finished one; 98 lessons completed.
+- Plans and purchases: 3 people saw the plans, no checkouts, no purchases. Plan views have been steady at ~1.5 people a day since 15 Nov (no drop after the 25 Nov checkout change); real checkout opens: 2 people ever (21 and 24 Nov, at $4.99), none since the price went to $9.99. The 25 Nov 22:00 iPhone checkout opens were the owner testing Apple Pay while signed out.
+- Worst quits: Higher or Lower (5 of 18 unfinished), Match the Pitch (13 of 26 finished), Same or Different (4 quits, 2 people). Too small to read much into.
+- Reminder emails: the Worker ran at 16:00 UTC 29 Nov (success) and the function made ~5 Loops calls without error, but both reminder workflows show 0 sends. 4 confirmed learners were due (3 missed_a_day, 1 inactive_14_days); one of them is unsubscribed. Cause not yet found.
+- Sign-in: the iOS 15 fix is live and no used-link errors since, but "auth health unreachable" still blocked Google sign-in for 2 people on 29 Nov (Brave on Linux in India, Chrome on Android in South Africa): the fetch to supabase.co fails outright there, so it's the network or a blocker, not the old Safari bug. No email sign-ins since the code change, so the code path is unproven with real learners.
+- Sentry: one new, FIFTHS-WEB-24 (React insertBefore on /practice, Android Chrome in Spanish; the third of these, likely page translation). 1Y, 1Z and 22 have not come back.

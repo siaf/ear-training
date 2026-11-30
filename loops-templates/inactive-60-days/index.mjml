@@ -32,7 +32,7 @@
             <mj-text padding="0 0 10px"><span class="pill">last reminder</span></mj-text>
             <mj-text padding="0 0 12px"><span class="h1">One <span class="accent">last</span> note.</span></mj-text>
             <mj-text padding="0 0 12px">This is the last reminder we'll send.</mj-text>
-            <mj-text padding="0">Your {EVENT_PROPERTY:lessonsDone} lessons are saved, so whenever you want to train your ear again, Fifths will pick up where you stopped.</mj-text>
+            <mj-text padding="0">Your lessons are saved, so whenever you want to train your ear again, Fifths will pick up where you stopped.</mj-text>
           </mj-column>
           <mj-column width="35%">
             <mj-image src="img/mascot.png" width="140px" align="right" padding="0" alt="Fable" />

@@ -29,7 +29,7 @@
       <mj-section padding="0">
         <mj-group>
           <mj-column width="65%">
-            <mj-text padding="0 0 10px"><span class="pill">{EVENT_PROPERTY:lessonsDone} lessons done</span></mj-text>
+            <mj-text padding="0 0 10px"><span class="pill">keep it going</span></mj-text>
             <mj-text padding="0 0 12px"><span class="h1">Keep your ear <span class="accent">warm</span>.</span></mj-text>
             <mj-text padding="0 0 12px">Your last lesson was about a day ago. A short one today helps what you heard stick.</mj-text>
             <mj-text padding="0">Five minutes is enough: <strong>continue</strong> takes you straight to your next lesson.</mj-text>

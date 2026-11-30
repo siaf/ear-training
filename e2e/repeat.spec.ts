@@ -112,3 +112,61 @@ test('a narrow pass offers "repeat lesson" next to "keep going", and says why', 
   await expect(page).toHaveURL(/practice/);
   await expect(page.getByText(LESSON).first()).toBeVisible();
 });
+
+/** Two sessions already finished today, so the next one is the learner's third. */
+async function twoSessionsToday(page: Page) {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    const now = Date.now();
+    const s = (i: number) => ({
+      id: `seed-${i}`, startedAt: now - (i + 1) * 120_000, endedAt: now - i * 120_000 - 60_000,
+      levelId: 'found_higher_lower', segmentId: 'foundations', totalQuestions: 10, correct: 9, accuracy: 90,
+      avgResponseMs: 900, fastestMs: 500, items: {}, confusions: [], unlocked: true,
+    });
+    localStorage.setItem('fifths.sessions.v1', JSON.stringify([s(1), s(0)]));
+  });
+}
+
+// Before this, almost no free learner saw the plans: every early lesson is free (2026-11-29).
+test('after the third session of the day, free learners are shown what Pro adds', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await twoSessionsToday(page);
+  await failIntervalLesson(page);
+
+  const offer = page.getByRole('region', { name: 'What Pro adds' });
+  await expect(offer).toBeVisible();
+  await expect(offer).toContainText('seventh chords');
+  await offer.getByRole('button', { name: 'not now' }).click();
+  await expect(offer).toBeHidden();
+  const names = await page.evaluate(() => (window as unknown as { __fifthsEvents: { event: string }[] }).__fifthsEvents.map((e) => e.event));
+  expect(names).toEqual(expect.arrayContaining(['pro_offer_shown', 'pro_offer_dismissed']));
+});
+
+test('the Pro offer shows once a day', async ({ page }) => {
+  test.setTimeout(120_000);
+  await twoSessionsToday(page);
+  await page.addInitScript(() => {
+    const d = new Date();
+    localStorage.setItem(`fifths.proOffer.${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`, '1');
+  });
+  await failIntervalLesson(page);
+  await expect(page.getByRole('button', { name: 'repeat lesson' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What Pro adds' })).toBeHidden();
+});
+
+test('the Pro offer leads to the plans', async ({ page }) => {
+  test.setTimeout(120_000);
+  await twoSessionsToday(page);
+  await failIntervalLesson(page);
+  await page.getByRole('region', { name: 'What Pro adds' }).getByRole('button', { name: /see what pro adds/ }).click();
+  await expect(page).toHaveURL(/paywall/);
+});
+
+test('earlier in the day, nothing about Pro interrupts the results', async ({ page }) => {
+  test.setTimeout(120_000);
+  await failIntervalLesson(page);
+  await expect(page.getByRole('button', { name: 'repeat lesson' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'What Pro adds' })).toBeHidden();
+});

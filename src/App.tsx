@@ -51,7 +51,7 @@ import { registerProInterest } from './lib/proInterest';
 import VoiceCheck from './components/VoiceCheck';
 import CustomPractice from './routes/CustomPractice';
 import { autoName, buildCustomQueue, drillFromMistakes, drillItems, recordDrillResult, variantSummary, type CustomSelection } from './lib/customPractice';
-import { clearAllSessions, getStreakDays, getTodayMinutes, hasHistory, recordSession, timeSinceLastSession } from './lib/sessionStore';
+import { clearAllSessions, getAllSessions, getStreakDays, getTodayMinutes, hasHistory, recordSession, timeSinceLastSession } from './lib/sessionStore';
 import {
   flushSoon,
   resetCloudProgress,
@@ -76,6 +76,18 @@ const SIGNUP_PROMPTED_KEY = 'fifths.signupPrompted';
  * PostHog dashboard (signin_gate_shown, fifths_signup, auth_sheet_dismissed).
  */
 export const ANON_LESSON_LIMIT = 2;
+
+/**
+ * Free learners see what Pro adds on the results screen once a day, after this many sessions
+ * that day. Before it, almost nobody saw the plans: every early lesson is free, so the plans
+ * only came up for people who tapped a "coming soon" course or a Pro drill (2026-11-29).
+ */
+export const PRO_OFFER_AFTER_SESSIONS = 3;
+
+function localDay(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
 
 /** Streaks worth celebrating with a "share your week" card on the results screen. */
 const STREAK_MILESTONES = [7, 14, 30, 50, 100, 200, 365];
@@ -797,6 +809,7 @@ export default function App() {
   // What the last finished session was, so the results screen can describe it and
   // "keep going" can repeat a custom session rather than its source lesson.
   const [streakMilestone, setStreakMilestone] = useState<number | null>(null);
+  const [showProOffer, setShowProOffer] = useState(false);
   const [lastSessionKind, setLastSessionKind] = useState<'lesson' | 'review' | 'global' | 'checkpoint' | 'custom'>('lesson');
   const lastCustomSelRef = useRef<CustomSelection | null>(null);
   // The saved drill being played: its name titles the session, and its card shows the score.
@@ -1262,6 +1275,17 @@ export default function App() {
       setStreakMilestone(streakNow);
     } else {
       setStreakMilestone(null);
+    }
+    // Once a day, after the learner's third session that day, show free learners what Pro adds.
+    const today = localDay(Date.now());
+    const sessionsToday = getAllSessions().filter((s) => localDay(s.endedAt) === today).length;
+    const offerKey = `fifths.proOffer.${today}`;
+    if (!proActive && sessionsToday >= PRO_OFFER_AFTER_SESSIONS && !readFlag(offerKey)) {
+      writeFlag(offerKey);
+      setShowProOffer(true);
+      phCapture('pro_offer_shown', { sessions_today: sessionsToday, level_id: currentLevel.id, signed_in: isSignedIn });
+    } else {
+      setShowProOffer(false);
     }
     setRoute('results');
   }, [analytics, completedLevels, currentLevel.id, currentLevel.type, sessionStartedAt, hasEverPracticed, isSignedIn, proActive, settings.synth]);
@@ -1909,6 +1933,10 @@ export default function App() {
           repeatLabel={lastSessionKind === 'lesson' ? 'repeat lesson' : lastSessionKind === 'custom' ? 'repeat drill' : 'keep going →'}
           streakMilestone={streakMilestone}
           onDismissMilestone={() => setStreakMilestone(null)}
+          proOffer={showProOffer && !proActive ? {
+            onOpen: () => { phCapture('pro_offer_clicked', { level_id: currentLevel.id }); setShowProOffer(false); setRoute('paywall'); },
+            onDismiss: () => { phCapture('pro_offer_dismissed', { level_id: currentLevel.id }); setShowProOffer(false); },
+          } : null}
           missedDrill={missedSel && {
             name: autoName(missedSel),
             detail: variantSummary(missedSel),
