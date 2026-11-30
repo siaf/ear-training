@@ -50,6 +50,12 @@
     .pulse[data-view="bust"] #torso, .pulse[data-view="bust"] #arm-left, .pulse[data-view="bust"] #arm-right,
     .pulse[data-view="bust"] #tail, .pulse[data-view="bust"] #shadow, .pulse[data-view="bust"] .shoulder { display: none; }
     .pulse[data-view="bust"] .bust-only { display: inline; }
+    /* bust: the ears are 3/4 as long, so they fit the shared framing (the face stays the same size) */
+    .pulse .ear-fit-l { transform-origin: 182px 160px; }
+    .pulse .ear-fit-r { transform-origin: 263px 160px; }
+    .pulse[data-view="bust"] .ear-fit-l, .pulse[data-view="bust"] .ear-fit-r { transform: scale(.92, .75); }
+    /* ...and the effects follow the shorter ears down, so they stay in the frame */
+    .pulse[data-view="bust"] .fx-place { transform: translate(318px, 84px); }
 
     /* ───── Pulse's own animations (the shared ones live on the audition page) ───── */
     .mascot.pulse.idle .ear-tip-l { animation: pulseTipIdleL 3.2s ease-in-out infinite; }
@@ -220,13 +226,17 @@
       </g>
       <!-- bust view: head and shoulders, cut off below the chest -->
       <g class="bust-only">
-        <path d="M170,250 L275,250 C292,266 304,296 308,334 Q222,350 137,334 C141,296 153,266 170,250 Z" fill="#b2d4e8"/>
+        <g class="bust-only bust-chest">
+        <path d="M174,245 C141,249 120,270 120,307 L114,382 L332,382 L326,307 C326,270 305,249 272,245 Z" fill="#b2d4e8"/>
+        <ellipse cx="223" cy="260" rx="45" ry="7" fill="#80b5d8"/>
+      </g>
         <path d="M168,256 Q222,272 277,256 L279,264 Q222,280 166,264 Z" fill="#80b5d8"/>
       </g>
     </g>
 
     <!-- EARS: behind the head. Each is drawn upright and tilted by its inner group, so the
          animated groups' pivots stay simple. Upper halves (.ear-tip-*) bend at 178,118. -->
+    <g class="ear-fit-l">
     <g id="ear-left">
       <g transform="rotate(-15 178 152)">
         <path d="M146,92 L151,164 L205,164 L210,92 Z" fill="#b2d4e8"/>
@@ -235,6 +245,8 @@
         <g class="ear-tip-l"><ellipse cx="182" cy="100" rx="17" ry="42" fill="#80b5d8"/></g>
       </g>
     </g>
+    </g>
+    <g class="ear-fit-r">
     <g id="ear-right">
       <g transform="translate(445 0) scale(-1 1) rotate(-15 178 152)">
         <path d="M146,92 L151,164 L205,164 L210,92 Z" fill="#b2d4e8"/>
@@ -244,6 +256,7 @@
       </g>
     </g>
 
+    </g>
     <g id="head">
       <ellipse id="skull" cx="222.5" cy="201" rx="103" ry="58" fill="#b2d4e8"/>
 
@@ -312,7 +325,7 @@
     </g>
 
     <!-- EFFECTS (design/STYLE.md, drawn the same on every mascot), beside the head on the right -->
-    <g transform="translate(332 46)">
+    <g class="fx-place" transform="translate(332 46)">
       <g class="fx fx-notes" id="notes">
         <g class="note n1"><path d="M6,26 L6,0 L28,4 L28,16" fill="none" stroke="#ef6b6b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="0" cy="28" rx="7" ry="5.5" fill="#ef6b6b"/></g>
         <g class="note n2"><path d="M32,60 L32,36 L46,42" fill="none" stroke="#4a8fe0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="26" cy="62" rx="7" ry="5.5" fill="#4a8fe0"/></g>

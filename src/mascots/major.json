@@ -2,7 +2,7 @@
   "name": "Major",
   "animal": "bear",
   "role": "Butter · progress. Friendly, grounded, supportive: the one who remembers.",
-  "viewBox": { "full": "0 0 431 431", "bust": "54 -18 329 329" },
+  "viewBox": { "full": "0 0 431 431", "bust": "41 -22 353 353" },
   "blinkEyes": ["open", "wide"],
   "faces": {
     "neutral":      { "eyes": "open",       "mouth": "smile",  "ref": "portrait.original.png", "label": "Neutral (portrait)" },
