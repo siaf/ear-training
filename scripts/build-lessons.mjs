@@ -86,6 +86,10 @@ async function drawCards(lessons) {
   }
 }
 
+// The lesson's mascot, animated (site/mascots/mascot.js): the same one its preview picture
+// shows, kept well below that picture so there's one on screen at a time.
+const MASCOT_NAMES = { fable: 'Fable the fox', noir: 'Noir the cat', major: 'Major the bear', pulse: 'Pulse the rabbit' };
+
 const appLink = (lesson, content) => {
   const utm = `utm_source=fifths.io&utm_medium=lesson-page&utm_campaign=${encodeURIComponent(lesson.slug)}&utm_content=${content}`;
   // Pro lessons can't be opened by link (the app only starts free ones), so they open the path.
@@ -182,6 +186,7 @@ ${navHeader}
       ${next}
     </div>
     <aside class="article-cta">
+      <span class="fifths-mascot lesson-mascot" data-mascot="${lesson.mascot}" data-label="${MASCOT_NAMES[lesson.mascot]}"></span>
       <p><strong>Fifths</strong> is ear training that tells you what you keep missing: short lessons in your browser, and analytics that show exactly which intervals, chords and scale degrees trip you up.</p>
       <a href="${appLink(lesson, 'bottom')}" class="btn btn-coral" data-ph-track data-ph-cta="lesson-page-bottom">${lesson.pro ? 'Open Fifths →' : 'Try it yourself →'}</a>
     </aside>
@@ -189,6 +194,7 @@ ${navHeader}
   </article>
 </main>
 ${siteFooter}
+<script defer src="/mascots/mascot.js"></script>
 </body>
 </html>`;
 }

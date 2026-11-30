@@ -44,7 +44,8 @@ python3 -m http.server 5181 --directory site # marketing site and tools
 | `npm run build:mascots` | The mascot PNGs in `public/brand/mascots/` (share pictures, lesson preview pictures, the brand page) from the drawings in `src/mascots/`. Run it after changing a mascot, then `npm run build:lessons` before the next site deploy so the preview pictures follow. Needs Playwright's Chromium. |
 | `npm run build:lessons` | A public page per ear-training lesson (`site/lessons/<slug>/`, with its preview picture), the `/lessons/` index and `site/llms.txt`, from the curriculum. Needs Playwright's Chromium for the pictures. |
 | `npm run build:blog` | Blog pages and `site/sitemap.xml` (including the lesson pages), from `content/blog/`. |
-| `npm run predeploy:site` | Brand files, lesson pages, blog and all tools. Run before every site deploy. |
+| `npm run build:site-mascots` | fifths.io's animated mascots in `site/mascots/` (each mascot's data, the shared animations, and the plain-JS runtime from `site/mascots/_src/mascot.js`), from `src/mascots/`. The output is committed, like the tool bundles; run it after changing a mascot (`src/mascots/siteMascots.test.ts` fails until you do). |
+| `npm run predeploy:site` | Brand files, site mascots, lesson pages, blog and all tools. Run before every site deploy. |
 
 Edit a tool's `_src/` or shared code, never its built `.js`, and run `npm run build:tools` afterwards. The browser tests run the built bundles.
 
@@ -78,6 +79,7 @@ Run all three before deploying. Nothing runs them for you: there's no CI for tes
 | `singing.spec.ts` | The voice check before the first singing lesson, "Find Home" never playing its answer, and the `sing_attempt` event each singing question sends. `fakeMic` in `fixtures.ts` stands in for the microphone; headless WebKit refuses a made-up mic stream, so tests that need it to hear a tone run in Chromium only |
 | `blog.spec.ts` | The best-apps post's updated date and lesson buttons, the three-question ear test (`site/ear-quiz.js`) with its score sharing, a post's top button starting a chosen lesson (`top_cta_lesson`), and counting clicks on links to other sites |
 | `feedback.spec.ts` | What a wrong answer plays: the right interval beside the one picked, and Stable or Unstable's note over the home chord, resolving |
+| `site-mascots.spec.ts` | fifths.io's animated mascots on the home page, the tools and a lesson page: one per page, its space held before it loads, loading only near the screen, greeting, a tap playing a move, and keeping still for reduced motion |
 | `lessons.spec.ts` | The public lesson pages: index, a free page that starts its lesson, a Pro page, preview pictures, the sitemap and `llms.txt` |
 | `share.spec.ts` | Sharing a medal, "your week" on the stats screen and the 7-day streak prompt: the picture, X, Reddit as a text post, and Escape |
 | `paths.spec.ts` | The course switcher, and Read Music and Guitar lessons finished by reading the staff or neck the learner sees, including chord and scale shapes |
@@ -115,7 +117,7 @@ Saved progress is stored by lesson id: the completed list (in the browser and in
 
 ## Mascots
 
-Fable, Noir, Major and Pulse are animated drawings: `src/mascots/<key>.svg` (every moving part in its own group), `<key>.json` (faces, actions, framing) and the shared animations in `mascot.css`, drawn by `src/components/Mascot.tsx` (`<Mascot name face view act />`, or `ref.play('beat')`). `design/STYLE.md` is the style guide, so they stay one cast: read it before changing or adding a face, action or mascot. `python3 design/build.py` builds an audition page (`design/mascots.html`) to try every face and action, beside the original pictures in `design/reference/`. Canvas pictures can't use the live drawing, so `npm run build:mascots` renders the PNGs from the same files. `src/mascots/mascots.test.ts` checks every face and action exists.
+Fable, Noir, Major and Pulse are animated drawings: `src/mascots/<key>.svg` (every moving part in its own group), `<key>.json` (faces, actions, framing) and the shared animations in `mascot.css`, drawn by `src/components/Mascot.tsx` (`<Mascot name face view act />`, or `ref.play('beat')`). `design/STYLE.md` is the style guide, so they stay one cast: read it before changing or adding a face, action or mascot. `python3 design/build.py` builds an audition page (`design/mascots.html`) to try every face and action, beside the original pictures in `design/reference/`. fifths.io shows them too: `<span class="fifths-mascot" data-mascot="noir" data-view="bust">` plus `/mascots/mascot.js` (sizes in `site/styles.css`, one mascot per page). Canvas pictures can't use the live drawing, so `npm run build:mascots` renders the PNGs from the same files. `src/mascots/mascots.test.ts` checks every face and action exists.
 
 ## Free and Pro copy
 
