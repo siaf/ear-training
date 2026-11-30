@@ -286,6 +286,21 @@ header.nav .nav-links { display: flex; gap: 20px; font-size: 14px; color: var(--
   100% { transform: rotate(-4deg) translateY(0) scale(1); opacity: 1; }
 }
 
+/* ─── Animated mascots (site/mascots/mascot.js) ───
+   The span holds the mascot's space from the first paint, so nothing moves when the
+   drawing arrives. One mascot per screen, per the brand kit. */
+.fifths-mascot { display: block; flex-shrink: 0; -webkit-tap-highlight-color: transparent; }
+/* Home hero: Fable, the guide, beside the phone. */
+.hero-mascot { position: absolute; left: 2%; bottom: 3%; z-index: 3; width: 150px; height: 150px; }
+@media (max-width: 900px) { .hero-mascot { width: 120px; height: 120px; left: 0; } }
+@media (max-width: 540px) { .hero-mascot { width: 96px; height: 96px; bottom: 2%; } }
+/* Free tools: a small bust beside the title. */
+.tool-mascot { float: right; width: 76px; height: 76px; margin: 0 0 6px 12px; }
+@media (max-width: 540px) { .tool-mascot { width: 60px; height: 60px; } }
+/* Lesson pages: the lesson's mascot by the closing call to action. */
+.lesson-mascot { float: right; width: 120px; height: 120px; margin: -10px -6px 4px 12px; }
+@media (max-width: 540px) { .lesson-mascot { width: 92px; height: 92px; } }
+
 /* ─── Section mascot companion (Major, Noir, Pulse in context sections) ─── */
 /* Per brand kit: "one at a time, always". Each section gets at most one. */
 .section-mascot {
