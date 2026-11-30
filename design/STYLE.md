@@ -98,5 +98,12 @@ The tempo is 100 bpm, so one beat is 0.6 s and a bar of 4/4 is 2.4 s. These are 
 | `conduct` | The right arm beats a 4/4 pattern (down, in, out, up) and the head nods on each beat. One bar, plus a lift to start. |
 | `pitch-up` / `pitch-down` | The whole figure rises and stretches, with the head lifting and ears up, or sinks with the head and ears down. For "higher" and "lower" in interval and melody drills. |
 | `metronome` | The figure sways from the feet like a pendulum, one tick per beat. One bar. |
+| `tick` | One beat of `beat`. The Mascot component plays it on each click the app sounds (`beats`), so a mascot keeps the lesson's own time. |
+
+Another tempo: the beat-timed animations (`beat`, `metronome`, `tick`) read the CSS variable `--beat` (0.6 s if unset), which the Mascot component sets from its `tempo` or `beats`. A new beat-timed animation must use `var(--beat, .6s)` too, and go in `TEMPO_ANIMS` in `src/mascots/index.ts`.
+
+Two rules for music moves in lessons:
+- **A mascot moves on the beat, never on the rhythm.** It follows only the clicks the app plays (count-ins, and the metronome through a bar), and rests while a rhythm plays on its own. A rhythm the learner has to find or tap must never be shown.
+- **A mascot reacts only after an answer.** Where the point is which way the sound moved (higher or lower, melodic intervals up or down), it shows that way with `pitch-up` or `pitch-down`, smiling if the answer was right and plain if not.
 
 Each mascot picks the music actions that suit its role and may add its own. Fable (the guide) conducts. Noir (the listener) nods calmly on the beat without tapping a foot, and turns an ear toward a sound. Major (the keeper) drums the beat on the book. Pulse (the time keeper) keeps time, metronomes and drums.

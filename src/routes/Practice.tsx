@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Flame, Music as MusicIcon, Play as PlayIcon, Settings as SettingsIcon, X as XIcon } from 'lucide-react';
 import { Bean, Blob, ColorPill, useTicker } from '../components/primitives';
-import { getDisplayName } from '../curriculum';
+import { getDisplayName, pathOfLevel } from '../curriculum';
 import { CurriculumLevel, Question, SessionStats } from '../types';
 import type { FeedbackSound } from '../lib/feedbackSounds';
 import { audioEngine } from '../audioEngine';
@@ -12,7 +12,8 @@ import RhythmTapPad from '../components/RhythmTapPad';
 import RhythmGrid from '../components/RhythmGrid';
 import MelodyInput from '../components/MelodyInput';
 import VisualPrompt from '../components/notation/VisualPrompt';
-import Mascot from '../components/Mascot';
+import Mascot, { type BeatRun } from '../components/Mascot';
+import { answerReaction } from '../mascots';
 import { getLessonIntro } from '../lib/lessonIntro';
 import { decodeMelody, gradeMelody } from '../lib/melody';
 import { gradeGrid } from '../lib/rhythmGrader';
@@ -190,6 +191,16 @@ export default function Practice({
   // The lesson's own mascot (the one on its intro) reacts once an answer is in: never
   // before, so it can't hint at the answer.
   const mascot = getLessonIntro(level)[0]?.mascot ?? 'noir';
+  // How it reacts: where the point is which way the sound moved, it moves that way too.
+  const reaction = question ? answerReaction(question, !!isCorrect) : null;
+  // Rhythm lessons have Pulse keeping time on the clicks the app plays.
+  const rhythmLesson = level.type === 'rhythm' || pathOfLevel(level.id) === 'rhythm';
+  const [beatRun, setBeatRun] = useState<BeatRun | null>(null);
+  useEffect(() => {
+    setBeatRun(null);
+    if (!rhythmLesson) return;
+    return audioEngine.onClicks((run) => setBeatRun({ firstMs: run.firstClickMs, bpm: run.bpm, count: run.clicks }));
+  }, [rhythmLesson, question?.id]);
   const inSing = question?.responseMode === 'sing';
   const notation = degreeNotation ?? DEFAULT_DEGREE_NOTATION;
   // Read Music and Guitar lessons: something to look at instead of something to hear.
@@ -502,6 +513,20 @@ export default function Practice({
         >
           <Blob size={mobile ? 140 : 260} color="var(--lav)" />
         </div>
+        {/* Rhythm lessons: Pulse keeps time on the clicks the app plays (count-ins and the
+            metronome), and rests otherwise. Never the rhythm itself. Gone once the answer is
+            in, when the feedback bar's mascot takes over. */}
+        {rhythmLesson && question && !showFeedback && !feedbackPending && (
+          <div style={{ position: 'absolute', top: mobile ? 6 : 18, right: mobile ? 10 : 28, zIndex: 1, pointerEvents: 'none' }}>
+            <Mascot
+              key={question.id}
+              name="pulse"
+              tempo={question.rhythmBpm ?? level.rhythmBpm ?? 100}
+              beats={beatRun}
+              size={mobile ? 64 : 104}
+            />
+          </div>
+        )}
 
         {isVisual ? (
           <div
@@ -1056,8 +1081,9 @@ export default function Practice({
               key={`${question.id}-${isCorrect ? 'right' : 'wrong'}`}
               name={mascot}
               view="bust"
-              face={isCorrect ? 'happy' : 'neutral'}
-              act={isCorrect ? 'correct' : 'wrong'}
+              face={reaction?.face}
+              act={reaction?.act}
+              actFace={reaction?.actFace}
               size={mobile ? 40 : 64}
               style={{ order: 99, marginLeft: 'auto', flexShrink: 0, marginTop: mobile ? -6 : -10, marginBottom: mobile ? -6 : -10 }}
             />
