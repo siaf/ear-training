@@ -1,0 +1,8 @@
+[
+  {"item": "Match the Pitch finish rate", "why": "Coaching shipped 1 Dec: starts on the hummed note, says how far off, replays the note, allowance narrows from 100¢.", "baseline": "52 of 108 starts finished (7 days to 1 Dec)", "since": "2026-12-01"},
+  {"item": "\"Ask again\" after a refused mic", "why": "Shipped 1 Dec. Do people who refused the mic get through on the second ask?", "baseline": "4 people hit a refused mic on 30 Nov–1 Dec, one 13 times", "since": "2026-12-01"},
+  {"item": "Singing allowance and headphones", "why": "How often the allowance tightens or widens, and how often headphones mode switches itself off (too eager a speaker check?).", "baseline": "New events: sing_allowance_changed, sing_headphones", "since": "2026-12-01"},
+  {"item": "Free tools on Edge and Samsung Internet", "why": "React now comes from fifths.io, not unpkg (FIFTHS-WEB-25).", "baseline": "1 Edge visitor and 1 Samsung visitor got a blank interval trainer", "since": "2026-12-01"},
+  {"item": "Stable or Unstable accuracy", "why": "Still near guessing on two choices after the 25 Nov split.", "baseline": "52% average over 27 runs (7 days to 1 Dec)", "since": "2026-11-25"},
+  {"item": "Real iPhone check of the singing changes", "why": "Replayed note and headphones mode haven't been tried on a real iPhone.", "baseline": "Ask the owner", "since": "2026-12-01"}
+]

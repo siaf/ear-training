@@ -1,0 +1,41 @@
+{
+ "rows": [
+  {
+   "issue": "FIFTHS-WEB-25",
+   "title": "ReferenceError: React is not defined",
+   "where": "/tools/interval-ear-trainer/",
+   "events": 2,
+   "people": 0,
+   "first_seen": "2026-12-01",
+   "last_seen": "2026-12-01"
+  },
+  {
+   "issue": "FIFTHS-WEB-24",
+   "title": "NotFoundError: Failed to execute 'insertBefore' on 'Node'",
+   "where": "/practice",
+   "events": 1,
+   "people": 1,
+   "first_seen": "2026-11-28",
+   "last_seen": "2026-11-28"
+  },
+  {
+   "issue": "FIFTHS-WEB-1X",
+   "title": "TypeError: Load failed (supabase.co)",
+   "where": "/paywall",
+   "events": 1,
+   "people": 1,
+   "first_seen": "2026-11-24",
+   "last_seen": "2026-11-24"
+  }
+ ],
+ "meta": [
+  {
+   "label": "Ran",
+   "value": "2026-12-01T21:35:00Z"
+  },
+  {
+   "label": "Search",
+   "value": "Sentry fifths-web: is:unresolved, seen in the last 7 days"
+  }
+ ]
+}

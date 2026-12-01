@@ -1,0 +1,140 @@
+{
+ "rows": [
+  {
+   "metric": "signups",
+   "label": "Sign-ups",
+   "this_week": 33,
+   "last_week": 18,
+   "better": "up",
+   "source": "Supabase",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "learners",
+   "label": "Signed-in learners with a lesson",
+   "this_week": 28,
+   "last_week": 20,
+   "better": "up",
+   "source": "Supabase",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "returning_learners",
+   "label": "Learners who came back",
+   "this_week": 2,
+   "last_week": 2,
+   "better": "up",
+   "source": "Supabase",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "lessons_synced",
+   "label": "Lessons by signed-in learners",
+   "this_week": 318,
+   "last_week": 217,
+   "better": "up",
+   "source": "Supabase",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "site_visitors",
+   "label": "People on fifths.io",
+   "this_week": 588,
+   "last_week": 381,
+   "better": "up",
+   "source": "PostHog",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "app_visitors",
+   "label": "People in the app",
+   "this_week": 151,
+   "last_week": 69,
+   "better": "up",
+   "source": "PostHog",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "finished_lesson",
+   "label": "People who finished a lesson",
+   "this_week": 70,
+   "last_week": 33,
+   "better": "up",
+   "source": "PostHog",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "lessons_completed",
+   "label": "Lessons finished",
+   "this_week": 411,
+   "last_week": 195,
+   "better": "up",
+   "source": "PostHog",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "saw_plans",
+   "label": "Saw the plans",
+   "this_week": 15,
+   "last_week": 6,
+   "better": "up",
+   "source": "PostHog",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "started_checkout",
+   "label": "Opened checkout",
+   "this_week": 1,
+   "last_week": 2,
+   "better": "up",
+   "source": "PostHog",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "bought",
+   "label": "Bought Pro",
+   "this_week": 0,
+   "last_week": 0,
+   "better": "up",
+   "source": "PostHog",
+   "ran_at": "2026-12-01T21:35:00Z"
+  },
+  {
+   "metric": "accounts_total",
+   "label": "Accounts in total",
+   "this_week": 81,
+   "last_week": null,
+   "better": "up",
+   "source": "Supabase",
+   "ran_at": "2026-12-01T21:35:00Z"
+  }
+ ],
+ "meta": [
+  {
+   "label": "Ran",
+   "value": "2026-12-01T21:35:00Z"
+  },
+  {
+   "label": "Leaves out",
+   "value": "The owner's own account (matched by its Supabase id)."
+  },
+  {
+   "label": "queries/posthog_weekly.sql",
+   "value": "-- PostHog, the last 7×24 hours (\"this\") against the 7×24 hours before (\"last\"). Distinct people.\nSELECT\n  uniqIf(person_id, properties.$host = 'fifths.io' AND timestamp >= now() - INTERVAL 7 DAY) AS site_visitors_this,\n  uniqIf(person_id, properties.$host = 'fifths.io' AND timestamp < now() - INTERVAL 7 DAY) AS site_visitors_last,\n  uniqIf(person_id, properties.$host = 'app.fifths.io' AND timestamp >= now() - INTERVAL 7 DAY) AS app_visitors_this,\n  uniqIf(person_id, properties.$host = 'app.fifths.io' AND timestamp < now() - INTERVAL 7 DAY) AS app_visitors_last,\n  uniqIf(person_id, event = 'session_completed' AND timestamp >= now() - INTERVAL 7 DAY) AS finished_lesson_this,\n  uniqIf(person_id, event = 'session_completed' AND timestamp < now() - INTERVAL 7 DAY) AS finished_lesson_last,\n  countIf(event = 'session_completed' AND timestamp >= now() - INTERVAL 7 DAY) AS lessons_completed_this,\n  countIf(event = 'session_completed' AND timestamp < now() - INTERVAL 7 DAY) AS lessons_completed_last,\n  uniqIf(person_id, event = 'paywall_viewed' AND timestamp >= now() - INTERVAL 7 DAY) AS saw_plans_this,\n  uniqIf(person_id, event = 'paywall_viewed' AND timestamp < now() - INTERVAL 7 DAY) AS saw_plans_last,\n  uniqIf(person_id, event = 'purchase_started' AND timestamp >= now() - INTERVAL 7 DAY) AS started_checkout_this,\n  uniqIf(person_id, event = 'purchase_started' AND timestamp < now() - INTERVAL 7 DAY) AS started_checkout_last,\n  uniqIf(person_id, event = 'fifths_purchase' AND timestamp >= now() - INTERVAL 7 DAY) AS bought_this,\n  uniqIf(person_id, event = 'fifths_purchase' AND timestamp < now() - INTERVAL 7 DAY) AS bought_last\nFROM events\nWHERE timestamp >= now() - INTERVAL 14 DAY\n  AND person_id NOT IN (SELECT person_id FROM person_distinct_ids WHERE distinct_id = '31e003ab-f32e-4cd0-b45a-5e355d10aa5a')\n",
+   "type": "code",
+   "lang": "sql"
+  },
+  {
+   "label": "queries/supabase_weekly.sql",
+   "value": "-- Supabase, the last 7×24 hours against the 7×24 hours before. A returning learner did a lesson\n-- in the window and signed up before it started.\nselect\n  (select count(*) from auth.users where created_at >= now() - interval '7 days' and id <> '31e003ab-f32e-4cd0-b45a-5e355d10aa5a') as signups_this,\n  (select count(*) from auth.users where created_at >= now() - interval '14 days' and created_at < now() - interval '7 days' and id <> '31e003ab-f32e-4cd0-b45a-5e355d10aa5a') as signups_last,\n  (select count(distinct user_id) from public.sessions where started_at >= now() - interval '7 days' and user_id <> '31e003ab-f32e-4cd0-b45a-5e355d10aa5a') as learners_this,\n  (select count(distinct user_id) from public.sessions where started_at >= now() - interval '14 days' and started_at < now() - interval '7 days' and user_id <> '31e003ab-f32e-4cd0-b45a-5e355d10aa5a') as learners_last,\n  (select count(*) from public.sessions where started_at >= now() - interval '7 days' and user_id <> '31e003ab-f32e-4cd0-b45a-5e355d10aa5a') as lessons_synced_this,\n  (select count(*) from public.sessions where started_at >= now() - interval '14 days' and started_at < now() - interval '7 days' and user_id <> '31e003ab-f32e-4cd0-b45a-5e355d10aa5a') as lessons_synced_last,\n  (select count(distinct s.user_id) from public.sessions s join auth.users u on u.id = s.user_id\n     where s.started_at >= now() - interval '7 days' and u.created_at < now() - interval '7 days' and s.user_id <> '31e003ab-f32e-4cd0-b45a-5e355d10aa5a') as returning_learners_this,\n  (select count(distinct s.user_id) from public.sessions s join auth.users u on u.id = s.user_id\n     where s.started_at >= now() - interval '14 days' and s.started_at < now() - interval '7 days' and u.created_at < now() - interval '14 days' and s.user_id <> '31e003ab-f32e-4cd0-b45a-5e355d10aa5a') as returning_learners_last,\n  (select count(*) from auth.users where id <> '31e003ab-f32e-4cd0-b45a-5e355d10aa5a') as accounts_total;\n",
+   "type": "code",
+   "lang": "sql"
+  },
+  {
+   "label": "build.mjs",
+   "value": "// Builds the Learner Pulse dashboard's data files from one user check's query results.\n//\n//   raw/*.psv   PostHog execute-sql answers, pasted as they come (pipe-separated, header first)\n//   raw/*.json  Supabase answers (the array) and Sentry issues\n//   raw/ran_at.txt  when the queries ran (ISO, UTC)\n//   checks.json, watch.json  kept by hand, one entry added or changed per check\n//\n// Writes data/<dataset>.json as {rows, meta}. Aggregates only: no names, emails or ids.\n// Run from anywhere: node .claude/skills/user-status/dashboard/build.mjs\nimport { readFileSync, writeFileSync, readdirSync } from 'node:fs';\nimport { dirname, join } from 'node:path';\nimport { fileURLToPath } from 'node:url';\n\nconst here = dirname(fileURLToPath(import.meta.url));\nconst repo = join(here, '../../../..');\nconst read = (p) => readFileSync(join(here, p), 'utf8');\nconst json = (p) => JSON.parse(read(p));\nconst num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));\n\nfunction psv(p) {\n  const [head, ...lines] = read(p).trim().split('\\n');\n  const cols = head.split('|');\n  return lines.map((l) => {\n    const cells = l.split('|');\n    return Object.fromEntries(cols.map((c, i) => [c, /^-?\\d+(\\.\\d+)?$/.test(cells[i]) ? Number(cells[i]) : cells[i]]));\n  });\n}\n\nconst ranAt = read('raw/ran_at.txt').trim();\nconst self = read('build.mjs');\nconst query = (name, lang = 'sql') => ({ label: `queries/${name}`, value: read(`queries/${name}`), type: 'code', lang });\nconst meta = (...queries) => [\n  { label: 'Ran', value: ranAt },\n  { label: 'Leaves out', value: \"The owner's own account (matched by its Supabase id).\" },\n  ...queries,\n  { label: 'build.mjs', value: self, type: 'code', lang: 'javascript' },\n];\nconst out = (name, rows, m) => {\n  writeFileSync(join(here, 'data', `${name}.json`), JSON.stringify({ rows, meta: m }, null, 1) + '\\n');\n  console.log(`data/${name}.json  ${rows.length} rows`);\n};\n\n// Lesson names from the curriculum files, so the page says \"Match the Pitch\", not voice_match_pitch.\nconst names = {};\nfor (const f of readdirSync(join(repo, 'src')).filter((f) => /^curriculum.*\\.ts$/.test(f) && !f.includes('.test.'))) {\n  const src = readFileSync(join(repo, 'src', f), 'utf8');\n  for (const m of src.matchAll(/id:\\s*['\"]([^'\"]+)['\"],\\s*\\n\\s*name:\\s*(['\"])(.+?)\\2/g)) names[m[1]] = m[3];\n}\n\n// This week against last week.\nconst ph = psv('raw/posthog_weekly.psv')[0];\nconst sb = json('raw/supabase_weekly.json')[0];\nconst week = [\n  ['signups', 'Sign-ups', sb, 'up', 'Supabase'],\n  ['learners', 'Signed-in learners with a lesson', sb, 'up', 'Supabase'],\n  ['returning_learners', 'Learners who came back', sb, 'up', 'Supabase'],\n  ['lessons_synced', 'Lessons by signed-in learners', sb, 'up', 'Supabase'],\n  ['site_visitors', 'People on fifths.io', ph, 'up', 'PostHog'],\n  ['app_visitors', 'People in the app', ph, 'up', 'PostHog'],\n  ['finished_lesson', 'People who finished a lesson', ph, 'up', 'PostHog'],\n  ['lessons_completed', 'Lessons finished', ph, 'up', 'PostHog'],\n  ['saw_plans', 'Saw the plans', ph, 'up', 'PostHog'],\n  ['started_checkout', 'Opened checkout', ph, 'up', 'PostHog'],\n  ['bought', 'Bought Pro', ph, 'up', 'PostHog'],\n].map(([metric, label, src, better, source]) => ({\n  metric, label, this_week: num(src[`${metric}_this`]), last_week: num(src[`${metric}_last`]), better, source, ran_at: ranAt,\n}));\nweek.push({ metric: 'accounts_total', label: 'Accounts in total', this_week: num(sb.accounts_total), last_week: null, better: 'up', source: 'Supabase', ran_at: ranAt });\nout('weekly', week, meta(query('posthog_weekly.sql'), query('supabase_weekly.sql')));\n\n// Day by day, PostHog and Supabase side by side.\nconst sbDaily = Object.fromEntries(json('raw/supabase_daily.json').map((r) => [r.day, r]));\nconst daily = psv('raw/posthog_daily.psv').map((r) => {\n  const s = sbDaily[r.day] ?? {};\n  return {\n    day: r.day,\n    site_visitors: r.site_visitors, app_visitors: r.app_visitors, deep_linked: r.deep_linked,\n    started_lesson: r.started_lesson, finished_lesson: r.finished_lesson, lessons_completed: r.lessons_completed,\n    saw_plans: r.saw_plans, started_checkout: r.started_checkout, bought: r.bought,\n    signups: num(s.signups), confirmed: num(s.confirmed), learners: num(s.learners),\n    lessons_synced: num(s.lessons_synced), returning_learners: num(s.returning_learners),\n  };\n});\nout('daily', daily, meta(query('posthog_daily.sql'), query('supabase_daily.sql')));\n\n// Where people quit, with signed-in learners' accuracy.\nconst acc = Object.fromEntries(json('raw/supabase_lessons.json').map((r) => [r.lesson_id, r]));\nconst lessons = psv('raw/posthog_lessons.psv')\n  .filter((r) => r.lesson_id && r.started >= 3)\n  .map((r) => ({\n    lesson_id: r.lesson_id,\n    lesson: names[r.lesson_id] ?? r.lesson_id,\n    started: r.started,\n    completed: r.completed,\n    finish_rate: r.started ? Math.min(1, r.completed / r.started) : null,\n    quit: r.quit,\n    quitters: r.quitters,\n    avg_accuracy: num(acc[r.lesson_id]?.avg_accuracy),\n  }))\n  .sort((a, b) => b.quit - a.quit || b.started - a.started);\nout('lessons', lessons, meta(query('posthog_lessons.sql'), query('supabase_lessons.sql')));\n\nconst tidy = (s) => (s === 'google' ? 'Google (tagged)' : s.replace(/^www\\./, '').replace(/^com\\.google\\.android\\.googlequicksearchbox$/, 'Google app (Android)'));\nout('sources', psv('raw/posthog_sources.psv').map((r) => ({ source: tidy(r.source), people: r.people })), meta(query('posthog_sources.sql')));\n\nout('singing', psv('raw/posthog_singing.psv'), meta(query('posthog_singing.sql')));\n\nout('errors', json('raw/sentry_issues.json').map((i) => ({\n  issue: i.shortId, title: i.title, where: i.culprit, events: i.occurrences, people: i.usersImpacted,\n  first_seen: i.firstSeen.slice(0, 10), last_seen: i.lastSeen.slice(0, 10),\n})), [{ label: 'Ran', value: ranAt }, { label: 'Search', value: 'Sentry fifths-web: is:unresolved, seen in the last 7 days' }]);\n\nout('checks', json('checks.json'), [{ label: 'From', value: '.claude/skills/user-status/history.md, one row per user check' }]);\nout('watch', json('watch.json'), [{ label: 'From', value: 'Kept by the user check: what each recent change should move' }]);\n",
+   "type": "code",
+   "lang": "javascript"
+  }
+ ]
+}
