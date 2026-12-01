@@ -67,3 +67,26 @@ One entry per check, newest last. Aggregates only: no names, emails or account i
 - Reminder emails: the Worker ran at 16:00 UTC 29 Nov (success) and the function made ~5 Loops calls without error, but both reminder workflows show 0 sends. 4 confirmed learners were due (3 missed_a_day, 1 inactive_14_days); one of them is unsubscribed. Cause not yet found.
 - Sign-in: the iOS 15 fix is live and no used-link errors since, but "auth health unreachable" still blocked Google sign-in for 2 people on 29 Nov (Brave on Linux in India, Chrome on Android in South Africa): the fetch to supabase.co fails outright there, so it's the network or a blocker, not the old Safari bug. No email sign-ins since the code change, so the code path is unproven with real learners.
 - Sentry: one new, FIFTHS-WEB-24 (React insertBefore on /practice, Android Chrome in Spanish; the third of these, likely page translation). 1Y, 1Z and 22 have not come back.
+
+## 2026-11-30 ~16:30 UTC (window last 24 h, 29 Nov 16:30 – 30 Nov 16:30)
+
+- Sign-ups (Supabase): 4 accounts, all Google, all confirmed; each synced 5–12 lessons on day one. 75 accounts in total.
+- Signed-in learners: 6 synced 40 lessons (avg accuracy 77%).
+- Returning learners: 2 people who signed up earlier did 4 lessons (first returners after four checks with none).
+- Traffic (PostHog): 91 people on fifths.io (Google 52, direct 15, DuckDuckGo 9, ChatGPT 6, Bing 6), 22 in the app, 13 arrived straight into a lesson. 20 started a lesson, 14 finished one; 56 lessons completed. Top pages: /blog/apps-to-sing-in-tune/ 28, circle-of-fifths tool 19, home 12, best-ear-training-apps 11. 16 people used a free tool.
+- Plans and purchases: 2 saw the plans, no checkouts, no purchases.
+- Worst quits: Stable or Unstable (4 of 10 finished, 5 quits by 2 people; 54% accuracy, still guessing), Find Home (4 of 8), Major Pentachord (0 of 5, 1 person), Match the Pitch 13 of 19. Singing skips/leaves had plenty of voice but ~250–320 cents off: the singing, not the mic.
+- Reminder emails: "Reminder: missed a day" now shows 4 sends (workflows edited ~01:18 UTC 30 Nov; 16:00 run today). Fixed.
+- Sentry: no unresolved issues active in the window.
+
+## 2026-12-01 ~19:40 UTC (window since 2026-11-30 16:30 UTC, ~27 h)
+
+- Sign-ups (Supabase): 5 accounts, all confirmed (3 email, 2 Google; first email sign-ups since the sign-in code change, all worked). 80 accounts in total. One email learner did 34 lessons on day one.
+- Signed-in learners: 8 synced 79 lessons (avg accuracy 72%).
+- Returning learners: 3 people (signed up 28–29 Nov) did 18 lessons. Second check in a row with returners.
+- Traffic (PostHog): 137 people on fifths.io (Google 50, direct 42, ChatGPT 21, Bing 11, DuckDuckGo 8), 36 in the app, 16 arrived straight into a lesson. 30 started a lesson, 17 finished one; 99 lessons completed. Top pages: apps-to-sing-in-tune 29, circle-of-fifths tool 23, home 23, interval ear trainer 14. 27 used a free tool.
+- Plans and purchases: 5 saw the plans, no checkouts, no purchases.
+- Reminder emails: "missed a day" at 8 sends total, 2 opens, 1 click.
+- Worst quits: Match the Pitch (9 of 27 finished, 7 quits by 5 people), All Melodic Intervals Ascending (one learner, 7 runs at 22%, 4 quits: skipped ahead), Harmonic 4ths & 5ths (old, 4 of 10), Stable or Unstable (8 of 11, 59%). Consonance 25 of 26.
+- Singing: 4 people hit mic_failed (28 times), almost all NotAllowedError (permission refused or blocked); one iOS 16 learner retried 13 times. Those who got the mic matched fine.
+- Sentry: new FIFTHS-WEB-25 "React is not defined" on /tools/interval-ear-trainer/ (Edge on Windows, 2 events): the React script from unpkg didn't load. A Samsung Internet visitor also got no tool events there. Others used the tool fine.
