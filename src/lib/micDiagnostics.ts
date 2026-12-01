@@ -59,6 +59,44 @@ export function micHelpText(problem: MicProblem): string {
 }
 
 /**
+ * After a web browser refused the mic: will it ask again from a fresh page, or has the
+ * learner (or the browser) blocked the site, so a setting has to change first?
+ *
+ * Either way, asking again from the same page never works: Safari and Firefox remember a
+ * "no" until the page reloads, and Chrome remembers a block for good. In the data, people
+ * tapped "try again" up to 13 times without ever seeing the prompt.
+ */
+export type Denial = 'ask-again' | 'blocked' | 'unknown';
+
+export async function micDenial(err: unknown): Promise<Denial> {
+  // Chrome's word for a prompt the learner closed without answering.
+  if (/dismissed/i.test((err as { message?: string })?.message ?? '')) return 'ask-again';
+  try {
+    const status = await navigator.permissions?.query({ name: 'microphone' as PermissionName });
+    if (status?.state === 'denied') return 'blocked';
+    if (status?.state === 'prompt') return 'ask-again';
+  } catch {
+    /* Older Safari and Firefox can't query the mic */
+  }
+  return 'unknown';
+}
+
+/** How to unblock the mic for this site, in the browser the learner is using. */
+export function unblockSteps(): string {
+  const ua = navigator.userAgent;
+  if (/CriOS|FxiOS|EdgiOS/.test(ua)) return 'Open the Settings app → your browser (Chrome, Firefox or Edge) → turn on Microphone.';
+  if (isAppleMobile()) {
+    return 'Tap "aA" (or ⋯) in the address bar → Website Settings → Microphone → Allow. If that’s greyed out, check Settings → Screen Time → Content & Privacy Restrictions → Microphone.';
+  }
+  if (/Android/.test(ua)) return 'Tap the icon to the left of the address → Permissions → Microphone → Allow.';
+  if (/Firefox\//.test(ua)) return 'Click the crossed-out microphone in the address bar and clear “Blocked”.';
+  if (/Safari\//.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)) {
+    return `In the menu bar, choose Safari → Settings for ${location.host} → Microphone → Allow.`;
+  }
+  return 'Click the icon to the left of the address → turn on Microphone (or set it to Allow).';
+}
+
+/**
  * Report a mic failure. These used to be swallowed by the component's .catch, so
  * neither Sentry nor PostHog ever saw a user who couldn't use the singing exercises.
  */

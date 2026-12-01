@@ -81,6 +81,7 @@ export default function SingSequence({
   const [idx, setIdx] = useState(0);
   const [targetStartedAt, setTargetStartedAt] = useState<number>(performance.now());
   const [problem, setProblem] = useState<MicProblem>('unknown');
+  const [micError, setMicError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const holdStartRef = useRef<number | null>(null);
   const idxRef = useRef(0);
@@ -210,6 +211,7 @@ export default function SingSequence({
         if (cancelled) return;
         const kind = classifyMicError(err);
         setProblem(kind);
+        setMicError(err);
         setStatus('trouble');
         recorderRef.current?.micTrouble(kind);
         reportMicProblem(kind, err, 'sing_sequence');
@@ -386,7 +388,7 @@ export default function SingSequence({
       </div>
 
       {status === 'trouble' && (
-        <MicTrouble problem={problem} onRetry={() => { recorderRef.current?.retry(); setAttempt((n) => n + 1); }} />
+        <MicTrouble problem={problem} error={micError} levelId={levelId} onRetry={() => { recorderRef.current?.retry(); setAttempt((n) => n + 1); }} />
       )}
 
       <div style={{ display: 'flex', gap: 8 }}>

@@ -13,6 +13,8 @@ interface Props {
   /** Called with the voice range heard, or null when the learner skipped. */
   onDone: (range: VoiceRange | null) => void;
   onExit: () => void;
+  /** The singing lesson waiting behind the check, to come back to after a reload. */
+  levelId?: string;
 }
 
 type Status = 'permission' | 'listening' | 'done' | 'trouble';
@@ -25,10 +27,11 @@ const HINT_AFTER_MS = 8000;
  * Shown once, before the first singing lesson: hum any note for a moment. It proves the
  * mic hears them before a lesson depends on it, and sets the voice range from the hum.
  */
-export default function VoiceCheck({ onDone, onExit }: Props) {
+export default function VoiceCheck({ onDone, onExit, levelId }: Props) {
   const mobile = useBreakpoint() !== 'desktop';
   const [status, setStatus] = useState<Status>('permission');
   const [problem, setProblem] = useState<MicProblem>('unknown');
+  const [micError, setMicError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const [progress, setProgress] = useState(0);
   const [level, setLevel] = useState(0);
@@ -75,6 +78,7 @@ export default function VoiceCheck({ onDone, onExit }: Props) {
         if (cancelled) return;
         const kind = classifyMicError(err);
         setProblem(kind);
+        setMicError(err);
         setStatus('trouble');
         reportMicProblem(kind, err, 'voice_check');
       });
@@ -144,7 +148,7 @@ export default function VoiceCheck({ onDone, onExit }: Props) {
         </div>
 
         {status === 'trouble' ? (
-          <MicTrouble problem={problem} onRetry={() => setAttempt((a) => a + 1)} />
+          <MicTrouble problem={problem} error={micError} levelId={levelId} onRetry={() => setAttempt((a) => a + 1)} />
         ) : !done && (
           <>
             <div

@@ -1833,6 +1833,7 @@ export default function App() {
     if (needsVoiceCheck) {
       return (
         <VoiceCheck
+          levelId={currentLevel.id}
           onDone={(range) =>
             setSettings((s) => ({ ...s, voiceCheckedAt: Date.now(), ...(range ? { voiceRange: range } : {}) }))
           }

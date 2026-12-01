@@ -118,3 +118,41 @@ test('leaving a singing question with the mic blocked reports why', async ({ pag
   const [attempt] = await sent(page, 'sing_attempt');
   expect(attempt).toMatchObject({ outcome: 'left', mic_problem: 'denied', voice_ms: 0, ms_to_mic: null });
 });
+
+// In a browser, a refused mic stays refused until the page reloads (Safari, Firefox) or for
+// good (Chrome's block), so "try again" on the same page never asks. People tapped it up to
+// 13 times. Instead the learner gets the same lesson on a fresh page, which asks again.
+test('with the mic refused, "ask again" reopens the same lesson on a fresh page', async ({ page }) => {
+  await fakeMic(page, 'denied');
+  await seed(page, BASICS, { voiceCheckedAt: 1 });
+  await openApp(page, '/?start=voice_match_pitch');
+  await pastIntro(page);
+
+  await expect(page.getByText('The microphone wasn’t allowed.')).toBeVisible();
+  await expect(page.getByText(/choose Allow when your browser asks/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'try again' })).toHaveCount(0);
+  const reopened = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('?start=voice_match_pitch'));
+  await page.getByRole('button', { name: 'ask again' }).click();
+  await reopened;
+  await pastIntro(page);
+  await expect(page.getByText(/^sing [A-G]/)).toBeVisible();
+});
+
+test('with the mic blocked for the site, the voice check says how to unblock it', async ({ page }) => {
+  await fakeMic(page, 'denied');
+  await page.addInitScript(() => {
+    const query = navigator.permissions.query.bind(navigator.permissions);
+    navigator.permissions.query = (d: PermissionDescriptor) =>
+      d.name === ('microphone' as PermissionName) ? Promise.resolve({ state: 'denied' } as PermissionStatus) : query(d);
+  });
+  await seed(page, BASICS);
+  await openApp(page, '/?start=voice_match_pitch');
+  await pastIntro(page);
+
+  await expect(page.getByText('Your browser has blocked the microphone for this site.')).toBeVisible();
+  await expect(page.getByText(/Microphone.*Then tap below\./)).toBeVisible();
+  const reopened = page.waitForRequest((r) => r.isNavigationRequest() && r.url().includes('?start=voice_match_pitch'));
+  await page.getByRole('button', { name: 'I’ve allowed it' }).click();
+  await reopened;
+  await expect(page.getByRole('heading', { name: 'Hum any comfortable note.' }).or(page.getByRole('button', { name: /^next|let's go/i }).first())).toBeVisible();
+});

@@ -61,6 +61,7 @@ export default function SingPrompt({
   const [sample, setSample] = useState<PitchSample>({ hz: null, rms: 0, clarity: 0, rawHz: null });
   const [holdPct, setHoldPct] = useState(0);
   const [problem, setProblem] = useState<MicProblem>('unknown');
+  const [micError, setMicError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const holdStartRef = useRef<number | null>(null);
   const matchedRef = useRef(false);
@@ -129,6 +130,7 @@ export default function SingPrompt({
         if (cancelled) return;
         const kind = classifyMicError(err);
         setProblem(kind);
+        setMicError(err);
         setStatus('trouble');
         recorderRef.current?.micTrouble(kind);
         reportMicProblem(kind, err, 'sing_prompt');
@@ -348,7 +350,7 @@ export default function SingPrompt({
       </div>
 
       {status === 'trouble' && (
-        <MicTrouble problem={problem} onRetry={() => { recorderRef.current?.retry(); setAttempt((n) => n + 1); }} />
+        <MicTrouble problem={problem} error={micError} levelId={levelId} onRetry={() => { recorderRef.current?.retry(); setAttempt((n) => n + 1); }} />
       )}
 
       <button
