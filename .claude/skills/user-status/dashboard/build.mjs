@@ -112,3 +112,61 @@ out('errors', json('raw/sentry_issues.json').map((i) => ({
 
 out('checks', json('checks.json'), [{ label: 'From', value: '.claude/skills/user-status/history.md, one row per user check' }]);
 out('watch', json('watch.json'), [{ label: 'From', value: 'Kept by the user check: what each recent change should move' }]);
+
+// ---- Growth: weekly trends (Monday-start weeks, UTC) ----
+// A week is complete once it has ended; a cohort's "came back within 7 days" is complete a week after
+// that, and "week 2" a week after that again. Incomplete ones are drawn faded, never compared.
+const DAY = 86400000;
+const ranMs = Date.parse(ranAt);
+const done = (week, days) => Date.parse(week + 'T00:00:00Z') + days * DAY <= ranMs;
+// Whole percentages, so a figure on the page matches its cell exactly.
+const rate = (a, b) => (b ? Math.round((100 * a) / b) : null);
+const byWeek = (rows, key) => Object.fromEntries(rows.map((r) => [String(r[key]).slice(0, 10), r]));
+const active = byWeek(psv('raw/growth_active.psv'), 'wk');
+const cohorts = byWeek(psv('raw/growth_cohorts.psv'), 'cohort');
+const activation = byWeek(psv('raw/growth_activation.psv'), 'wk');
+const money = byWeek(psv('raw/growth_money.psv'), 'wk');
+const sbCohorts = byWeek(json('raw/supabase_cohorts.json'), 'cohort_week');
+const weeks = [...new Set([...Object.keys(active), ...Object.keys(cohorts), ...Object.keys(activation), ...Object.keys(sbCohorts)])].sort();
+const growth = weeks.map((week) => {
+  const a = active[week] ?? {}, c = cohorts[week] ?? {}, v = activation[week] ?? {}, m = money[week] ?? {}, s = sbCohorts[week] ?? {};
+  return {
+    week,
+    week_complete: done(week, 7),
+    retention_complete: done(week, 14),
+    week2_complete: done(week, 21),
+    new_learners: num(c.new_learners) ?? 0,
+    came_back_7d: num(c.came_back_within_7d) ?? 0,
+    came_back_pct: rate(num(c.came_back_within_7d), num(c.new_learners)),
+    active_week_2: num(c.active_in_week_2) ?? 0,
+    week_2_pct: rate(num(c.active_in_week_2), num(c.new_learners)),
+    signups: num(s.confirmed_signups) ?? 0,
+    signups_came_back_7d: num(s.came_back_within_7d) ?? 0,
+    signups_came_back_pct: rate(num(s.came_back_within_7d), num(s.confirmed_signups)),
+    signups_lessons_first_24h: num(s.lessons_first_24h),
+    new_app_visitors: num(v.new_app_visitors) ?? 0,
+    started_lesson: num(v.started_lesson) ?? 0,
+    finished_1: num(v.finished_1) ?? 0,
+    activation_pct: rate(num(v.finished_1), num(v.new_app_visitors)),
+    active_learners: num(a.active_learners) ?? 0,
+    habit_learners: num(a.habit_learners) ?? 0,
+    lessons: num(a.lessons) ?? 0,
+    hit_wall: num(m.hit_wall) ?? 0,
+    saw_plans: num(m.saw_plans) ?? 0,
+    picked_plan: num(m.picked_plan) ?? 0,
+    opened_checkout: num(m.opened_checkout) ?? 0,
+    bought: num(m.bought) ?? 0,
+  };
+});
+out('growth', growth, meta(query('growth_cohorts.sql'), query('growth_activation.sql'), query('growth_active.sql'), query('growth_money.sql'), query('supabase_cohorts.sql')));
+
+const channels = psv('raw/growth_channels.psv')
+  .filter((r) => r.people >= 20 && r.first_source !== 'fifths.io')
+  .map((r) => ({
+    source: r.first_source === '$direct' ? 'direct' : tidy(r.first_source),
+    people: r.people, reached_app: r.reached_app, finished_lesson: r.finished_lesson, signed_up: r.signed_up, saw_plans: r.saw_plans,
+    reached_app_pct: rate(r.reached_app, r.people), finished_pct: rate(r.finished_lesson, r.people), signed_up_pct: rate(r.signed_up, r.people),
+  }));
+out('channels', channels, meta(query('growth_channels.sql')));
+
+out('wall', psv('raw/growth_wall.psv'), meta(query('growth_wall.sql')));

@@ -45,6 +45,20 @@
   .lp-watch-item p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--color-fg-muted); }
   .lp-watch-item p.lp-base { color: var(--color-fg); margin-top: 4px; }
   .lp-fail { color: var(--color-bad); font-size: 14px; }
+  .lp-section { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 28px; line-height: 1.15; letter-spacing: -0.01em; margin: var(--cds-gap-md) 0 var(--cds-gap-xs); padding-top: var(--cds-gap-lg); border-top: 1px solid var(--color-border-line); }
+  .lp-gcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr)); gap: var(--cds-gap-md); }
+  .lp-gcard { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md) var(--cds-pad-lg); min-width: 0; display: flex; flex-direction: column; }
+  .lp-gcard .lp-note { margin-top: auto; padding-top: var(--cds-gap-sm); }
+  .lp-gval { font-family: var(--font-anthropic-serif); font-size: 40px; line-height: 1.05; font-variant-numeric: tabular-nums; min-height: 42px; }
+  .lp-gwhen { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .lp-mini { position: relative; min-height: 104px; margin-top: var(--cds-gap-sm); }
+  .lp-mini svg { display: block; width: 100%; }
+  .lp-mini text { font-size: 11px; fill: var(--cds-text-secondary); }
+  .lp-wall { display: flex; height: 28px; border-radius: 4px; overflow: hidden; margin: var(--cds-gap-md) 0 var(--cds-gap-sm); }
+  .lp-wall i { display: block; height: 100%; }
+  .lp-wall-key { display: grid; gap: 6px; font-size: 14px; }
+  .lp-wall-key div { display: flex; gap: 8px; align-items: baseline; }
+  .lp-wall-key b { font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: right; }
   @media (max-width: 600px) {
     .lp-table { font-size: 13px; }
     .lp-table th, .lp-table td { padding: 6px 4px; }
@@ -56,9 +70,91 @@
 <div class="lp">
   <header class="lp-head" id="summary">
     <h1>Fifths learner pulse</h1>
-    <p class="lp-take" data-draw="takeaway" data-source="weekly">—</p>
-    <p class="lp-asof">Last 7 days against the 7 days before, as of the user check on <span data-draw="ranat" data-source="weekly" data-field="ran_at" data-row="0">—</span>. The owner's own account is left out everywhere.</p>
+    <p class="lp-take" data-draw="growthTake" data-source="growth">—</p>
+    <p class="lp-asof">Weeks start on Monday, UTC. From the user check on <span data-draw="ranat" data-source="weekly" data-field="ran_at" data-row="0">—</span>. The owner's own account is left out everywhere. Faded bars are weeks that haven't finished, or cohorts that haven't had their full week to come back.</p>
   </header>
+
+  <section id="growth">
+    <div class="lp-gcards">
+      <div class="lp-gcard" id="g-new">
+        <div class="lp-tile-label">New learners a week</div>
+        <div class="lp-gval dash-skeleton" data-draw="gval" data-metric="new_learners" data-complete="week_complete"></div>
+        <div class="lp-tile-delta" data-draw="gdelta" data-metric="new_learners"></div>
+        <div class="lp-mini dash-skeleton" data-draw="gmini" data-metric="new_learners" data-complete="week_complete" data-source="growth"></div>
+        <p class="lp-note">Finished their first lesson that week, signed in or not (PostHog).</p>
+      </div>
+      <div class="lp-gcard" id="g-activation">
+        <div class="lp-tile-label">New visitors who finish a lesson</div>
+        <div class="lp-gval dash-skeleton" data-draw="gval" data-metric="activation_pct" data-complete="week_complete" data-unit="%"></div>
+        <div class="lp-tile-delta" data-draw="gdelta" data-metric="activation_pct"></div>
+        <div class="lp-mini dash-skeleton" data-draw="gmini" data-metric="activation_pct" data-complete="week_complete" data-unit="%" data-source="growth"></div>
+        <p class="lp-note">Of people opening the app for the first time that week, the share who finished a lesson within 7 days (PostHog).</p>
+      </div>
+      <div class="lp-gcard" id="g-retention">
+        <div class="lp-tile-label">New learners who came back</div>
+        <div class="lp-gval dash-skeleton" data-draw="gval" data-metric="came_back_pct" data-complete="retention_complete" data-unit="%"></div>
+        <div class="lp-tile-delta" data-draw="gdelta" data-metric="came_back_pct"></div>
+        <div class="lp-mini dash-skeleton" data-draw="gmini" data-metric="came_back_pct" data-complete="retention_complete" data-unit="%" data-source="growth"></div>
+        <p class="lp-note">Of that week's new learners, the share who finished another lesson on a later day within 7 days (PostHog).</p>
+      </div>
+      <div class="lp-gcard" id="g-habit">
+        <div class="lp-tile-label">Learners with a habit</div>
+        <div class="lp-gval dash-skeleton" data-draw="gval" data-metric="habit_learners" data-complete="week_complete"></div>
+        <div class="lp-tile-delta" data-draw="gdelta" data-metric="habit_learners"></div>
+        <div class="lp-mini dash-skeleton" data-draw="gmini" data-metric="habit_learners" data-complete="week_complete" data-source="growth"></div>
+        <p class="lp-note">Finished lessons on 2 or more days that week (PostHog). The number to grow.</p>
+      </div>
+      <div class="lp-gcard" id="g-revenue">
+        <div class="lp-tile-label">Saw the plans</div>
+        <div class="lp-gval dash-skeleton" data-draw="gval" data-metric="saw_plans" data-complete="week_complete"></div>
+        <div class="lp-tile-delta" data-draw="gdelta" data-metric="saw_plans"></div>
+        <div class="lp-mini dash-skeleton" data-draw="gmini" data-metric="saw_plans" data-complete="week_complete" data-source="growth"></div>
+        <p class="lp-note" data-draw="moneyNote" data-source="growth">—</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-row2" id="retention">
+    <div class="lp-card" id="bucket">
+      <h2>Each week's new learners, and who came back</h2>
+      <p class="lp-note">People whose first finished lesson fell in that week (PostHog). The percentage is who came back within 7 days.</p>
+      <div class="lp-legend"><span><i class="lp-sw" data-sw="muted"></i>Didn't come back</span><span><i class="lp-sw" data-sw="0"></i>Came back within 7 days</span><span><i class="lp-sw" data-sw="1"></i>Still practising in week 2</span></div>
+      <div class="lp-fig dash-skeleton" data-draw="bucketChart" data-source="growth"></div>
+    </div>
+    <div class="lp-card" id="signup-cohorts">
+      <h2>Signed-up learners, by week they joined</h2>
+      <p class="lp-note">Confirmed accounts (Supabase). They do a lot on day one; coming back is the gap.</p>
+      <div class="lp-scroll">
+        <table class="lp-table" data-source="growth" data-row-key="week">
+          <thead><tr><th data-field="week">Week of</th><th class="n" data-field="signups">Sign-ups</th><th class="n" data-field="signups_lessons_first_24h">Lessons, day one</th><th class="n" data-field="signups_came_back_7d">Came back</th><th class="n" data-field="signups_came_back_pct">Share</th></tr></thead>
+          <tbody data-draw="signupRows"></tbody>
+        </table>
+      </div>
+      <p class="lp-note">Came back: a lesson 20 hours to 8 days after signing up. The newest weeks haven't had their full 8 days.</p>
+    </div>
+  </section>
+
+  <section class="lp-row2" id="acquisition">
+    <div class="lp-card" id="channels">
+      <h2>Which channels bring learners</h2>
+      <p class="lp-note">Last 28 days, by the site that first brought each person (PostHog). Sources with fewer than 20 people are left out.</p>
+      <div class="lp-scroll">
+        <table class="lp-table" data-source="channels" data-row-key="source">
+          <thead><tr><th data-field="source">First came from</th><th class="n" data-field="people">People</th><th class="n" data-field="reached_app_pct">Opened app</th><th class="n" data-field="finished_pct">Finished a lesson</th><th class="n" data-field="signed_up_pct">Signed up</th></tr></thead>
+          <tbody data-draw="channelRows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="lp-card" id="wall">
+      <h2>The sign-in wall after two lessons</h2>
+      <p class="lp-note">Everyone who met it in the last 30 days, and what they did next (PostHog).</p>
+      <div data-draw="wallBar" data-source="wall" class="dash-skeleton" style="min-height: 120px"></div>
+    </div>
+  </section>
+
+  <h2 class="lp-section" id="detail">This week in detail</h2>
+  <p class="lp-take" data-draw="takeaway" data-source="weekly">—</p>
+  <p class="lp-asof">Last 7 days against the 7 days before.</p>
 
   <section id="week">
     <div class="lp-tiles">
@@ -153,7 +249,31 @@
   const pct = d3.format('.0%');
   const TRACKING_MOVED = '2026-11-25';
 
-  document.querySelectorAll('.lp-sw').forEach((s) => { s.style.background = dash.colors[+s.dataset.sw]; });
+  document.querySelectorAll('.lp-sw').forEach((s) => { s.style.background = s.dataset.sw === 'muted' ? 'var(--cds-chart-muted)' : dash.colors[+s.dataset.sw]; });
+
+  // Latest finished week for each growth figure, and the change on the one before.
+  dash.calc('growth_change', {
+    inputs: ['growth'],
+    title: 'Growth: latest finished week against the one before',
+    description: 'For each figure, its latest week that has finished (cohorts: had their full 7 days to come back), and the change on the week before.',
+    fn: (growth) => {
+      const FIGURES = { new_learners: 'week_complete', activation_pct: 'week_complete', came_back_pct: 'retention_complete', habit_learners: 'week_complete', saw_plans: 'week_complete' };
+      return Object.entries(FIGURES).map(([metric, complete]) => {
+        const done = growth.filter((r) => r[complete] === true || r[complete] === 'true');
+        const last = done[done.length - 1];
+        const prev = done[done.length - 2];
+        return {
+          metric,
+          week: last ? last.week : null,
+          value: last ? last[metric] : null,
+          prev_week: prev ? prev.week : null,
+          prev: prev ? prev[metric] : null,
+          change: last && prev && last[metric] !== null && prev[metric] !== null ? Number(last[metric]) - Number(prev[metric]) : null,
+        };
+      });
+    },
+  });
+  const isDone = (r, key) => r[key] === true || r[key] === 'true';
 
   window.lpRow = (id, metric) => {
     const d = dash.data(id);
@@ -211,6 +331,156 @@
     if (Number(b.this_week) > 0) parts.push(num('bought', 'this_week'), document.createTextNode(' bought Pro.'));
     else parts.push(document.createTextNode('Nobody bought Pro; '), num('saw_plans', 'this_week'), document.createTextNode(' saw the plans.'));
     el.replaceChildren(...parts);
+  });
+
+  const weekOf = (w) => fmtDay(parseDay(w));
+
+  dash.draw('growthTake', (el) => {
+    const c = dash.data('growth_change');
+    if (c.status !== 'ok' || !c.data) { el.textContent = '—'; return; }
+    const get = (m) => c.data.find((x) => x.metric === m) || {};
+    const n = get('new_learners'), b = get('came_back_pct'), h = get('habit_learners');
+    if (!n.week || !b.week) { el.textContent = '—'; return; }
+    const val = (m, field, text) => mark('span', text, { 'data-source': 'growth_change', 'data-field': field, 'data-where': 'metric=' + m });
+    const grew = Number(n.value) > Number(n.prev);
+    const kept = b.change !== null && b.change >= 3;
+    el.replaceChildren(
+      document.createTextNode(`${grew ? 'New learners grew' : 'New learners fell'} to `), val('new_learners', 'value', fmtN(n.value)),
+      document.createTextNode(` in the week of ${weekOf(n.week)}, from `), val('new_learners', 'prev', fmtN(n.prev)),
+      document.createTextNode(`. But only `), val('came_back_pct', 'value', b.value + '%'),
+      document.createTextNode(` of the ${weekOf(b.week)} learners came back within a week (`), val('came_back_pct', 'prev', b.prev + '%'),
+      document.createTextNode(` the week before), and `), val('habit_learners', 'value', fmtN(h.value)),
+      document.createTextNode(` practised on two or more days. ${grew && !kept ? 'Growth is new people arriving, not people staying.' : kept ? 'More of them are staying, too.' : ''}`),
+    );
+  });
+
+  dash.draw('gval', (el) => {
+    const c = dash.data('growth_change');
+    el.classList.toggle('dash-skeleton', c.status === 'loading');
+    const r = c.status === 'ok' && c.data ? c.data.find((x) => x.metric === el.dataset.metric) : null;
+    if (!r || r.value === null) { el.replaceChildren(document.createTextNode('—')); return; }
+    el.replaceChildren(
+      mark('span', fmtN(r.value) + (el.dataset.unit || ''), { 'data-source': 'growth_change', 'data-field': 'value', 'data-where': 'metric=' + r.metric }),
+      mark('span', ' week of ' + weekOf(r.week), { class: 'lp-gwhen' }),
+    );
+  });
+
+  dash.draw('gdelta', (el) => {
+    const c = dash.data('growth_change');
+    const r = c.status === 'ok' && c.data ? c.data.find((x) => x.metric === el.dataset.metric) : null;
+    if (!r || r.change === null) { el.replaceChildren(); return; }
+    const unit = /_pct$/.test(r.metric) ? ' pts' : '';
+    const cls = r.change === 0 ? 'lp-flat' : r.change > 0 ? 'lp-good' : 'lp-bad';
+    const sign = r.change > 0 ? '+' : r.change < 0 ? '\u2212' : '\u00b1';
+    el.replaceChildren(
+      mark('span', sign + fmtN(Math.abs(r.change)) + unit, { class: cls, 'data-source': 'growth_change', 'data-field': 'change', 'data-where': 'metric=' + r.metric }),
+      document.createTextNode(' on the week before'),
+    );
+  });
+
+  dash.draw('gmini', (el) => {
+    const d = dash.data('growth');
+    if (!lpReady(el, d)) return;
+    const key = el.dataset.metric, complete = el.dataset.complete, unit = el.dataset.unit || '';
+    const rows = d.data;
+    const W = el.clientWidth, H = 104, m = { t: 16, b: 18 };
+    const x = d3.scaleBand().domain(rows.map((r) => r.week)).range([0, W]).padding(0.22);
+    const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => Number(r[key]) || 0) || 1]).range([H - m.b, m.t]);
+    const svg = d3.create('svg').attr('height', H).attr('role', 'img').attr('aria-label', 'Weekly bars of ' + key.replace(/_/g, ' '));
+    rows.forEach((r) => {
+      const v = r[key] === null ? null : Number(r[key]);
+      const done = isDone(r, complete);
+      const g = svg.append('g').attr('opacity', done ? 1 : 0.35);
+      if (v !== null) g.append('rect').attr('x', x(r.week)).attr('width', x.bandwidth()).attr('y', y(v)).attr('height', Math.max(1, y(0) - y(v))).attr('rx', 2).style('fill', dash.colors[0]);
+      g.append('text').attr('x', x(r.week) + x.bandwidth() / 2).attr('y', (v === null ? y(0) : y(v)) - 4).attr('text-anchor', 'middle').text(v === null ? '' : fmtN(v) + unit);
+    });
+    const ends = [rows[0], rows[rows.length - 1]];
+    ends.forEach((r, i) => svg.append('text').attr('x', i ? W : 0).attr('y', H - 4).attr('text-anchor', i ? 'end' : 'start').text(weekOf(r.week)));
+    el.replaceChildren(svg.node());
+  });
+
+  dash.draw('moneyNote', (el) => {
+    const d = dash.data('growth');
+    if (d.status !== 'ok' || !d.data.length) { el.textContent = '—'; return; }
+    const total = (k) => d3.sum(d.data, (r) => Number(r[k]) || 0);
+    el.replaceChildren(
+      document.createTextNode('People who saw the plans (PostHog). Since ' + weekOf(d.data[0].week) + ': '),
+      mark('b', fmtN(total('opened_checkout'))), document.createTextNode(' opened checkout and '),
+      mark('b', fmtN(total('bought'))), document.createTextNode(' bought Pro.'),
+    );
+  });
+
+  dash.draw('bucketChart', (el) => {
+    const d = dash.data('growth');
+    if (!lpReady(el, d)) return;
+    const rows = d.data;
+    const H = 250, m = { t: 34, r: 8, b: 24, l: 30 };
+    const { W, svg, tip } = lpFrame(el, H);
+    svg.attr('aria-label', 'Bars of new learners each week, with the part who came back within 7 days and who were still practising in week 2.');
+    const x = d3.scaleBand().domain(rows.map((r) => r.week)).range([m.l, W - m.r]).padding(0.25);
+    const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => Number(r.new_learners)) || 1]).nice().range([H - m.b, m.t]);
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickSize(-(W - m.l - m.r))).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').attr('stroke', 'var(--cds-chart-grid)'));
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickFormat(weekOf).tickSizeOuter(0)).call((g) => g.select('.domain').attr('stroke', 'var(--cds-chart-axis)')).call((g) => g.selectAll('line').remove());
+    rows.forEach((r) => {
+      const done = isDone(r, 'retention_complete');
+      const g = svg.append('g').attr('opacity', done ? 1 : 0.4);
+      const bx = x(r.week), bw = x.bandwidth();
+      g.append('rect').attr('x', bx).attr('width', bw).attr('y', y(r.new_learners)).attr('height', y(0) - y(r.new_learners)).attr('rx', 2).style('fill', 'var(--cds-chart-muted)');
+      g.append('rect').attr('x', bx).attr('width', bw).attr('y', y(r.came_back_7d)).attr('height', y(0) - y(r.came_back_7d)).style('fill', dash.colors[0]);
+      g.append('rect').attr('x', bx).attr('width', bw).attr('y', y(r.active_week_2)).attr('height', y(0) - y(r.active_week_2)).style('fill', dash.colors[1]);
+      g.append('text').attr('x', bx + bw / 2).attr('y', y(r.new_learners) - 6).attr('text-anchor', 'middle').text(done ? r.came_back_pct + '%' : 'too soon');
+    });
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const i = Math.max(0, Math.min(rows.length - 1, Math.floor((px - m.l) / x.step())));
+        const r = rows[i];
+        lpTip(el, tip, x(r.week) + x.bandwidth() / 2, [mark('b', 'Week of ' + weekOf(r.week)), document.createElement('br'), document.createTextNode(`New learners: ${r.new_learners}`), document.createElement('br'), document.createTextNode(`Came back within 7 days: ${r.came_back_7d} (${r.came_back_pct}%)`), document.createElement('br'), document.createTextNode(`Practising in week 2: ${r.active_week_2}`), ...(isDone(r, 'retention_complete') ? [] : [document.createElement('br'), document.createTextNode('Not all of their 7 days have passed yet.')])]);
+      })
+      .on('pointerleave', () => { tip.hidden = true; });
+  });
+
+  dash.draw('signupRows', (el) => {
+    const d = dash.data('growth');
+    if (!lpReady(el, d)) return;
+    el.replaceChildren(...d.data.slice().reverse().map((r) => {
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-key', encodeURIComponent(r.week));
+      if (!isDone(r, 'retention_complete')) tr.style.opacity = '0.55';
+      tr.append(mark('td', weekOf(r.week)), mark('td', fmtN(r.signups), { class: 'n' }), mark('td', r.signups_lessons_first_24h === null ? '—' : String(r.signups_lessons_first_24h), { class: 'n' }), mark('td', fmtN(r.signups_came_back_7d), { class: 'n' }), mark('td', r.signups_came_back_pct === null ? '—' : r.signups_came_back_pct + '%', { class: 'n' }));
+      return tr;
+    }));
+  });
+
+  dash.draw('channelRows', (el) => {
+    const d = dash.data('channels');
+    if (!lpReady(el, d)) return;
+    el.replaceChildren(...d.data.map((r) => {
+      const tr = document.createElement('tr');
+      tr.append(mark('td', r.source), mark('td', fmtN(r.people), { class: 'n' }), mark('td', r.reached_app_pct + '%', { class: 'n' }), mark('td', r.finished_pct + '%', { class: 'n' }), mark('td', r.signed_up_pct + '%', { class: 'n' }));
+      return tr;
+    }));
+  });
+
+  dash.draw('wallBar', (el) => {
+    const d = dash.data('wall');
+    if (!lpReady(el, d)) return;
+    const w = d.data[0];
+    if (!w || !Number(w.hit_wall)) { el.replaceChildren(mark('p', 'Nobody met the wall in this window.', { class: 'lp-note' })); return; }
+    const parts = [['signed_up_after', 'Signed up', dash.colors[0]], ['kept_going_without', 'Finished more lessons without signing in', 'var(--cds-chart-muted)'], ['left_at_wall', 'Left and haven\u2019t finished a lesson since', 'var(--cds-chart-status-critical)']];
+    const bar = document.createElement('div');
+    bar.className = 'lp-wall';
+    parts.forEach(([k, , color]) => { const i = document.createElement('i'); i.style.width = (100 * Number(w[k]) / Number(w.hit_wall)) + '%'; i.style.background = color; bar.append(i); });
+    const key = document.createElement('div');
+    key.className = 'lp-wall-key';
+    key.append(...parts.map(([k, label, color]) => {
+      const row = document.createElement('div');
+      const sw = document.createElement('i'); sw.className = 'lp-sw'; sw.style.background = color;
+      row.append(sw, mark('b', fmtN(w[k]), { 'data-source': 'wall', 'data-field': k, 'data-row': '0' }), document.createTextNode(label));
+      return row;
+    }));
+    el.replaceChildren(mark('p', '', {}), bar, key);
+    el.firstChild.append(mark('b', fmtN(w.hit_wall), { 'data-source': 'wall', 'data-field': 'hit_wall', 'data-row': '0' }), document.createTextNode(' people met the wall.'));
   });
 
   dash.draw('tile', (el) => {

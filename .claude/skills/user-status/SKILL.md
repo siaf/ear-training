@@ -138,11 +138,19 @@ Read-only: `mcp__loops__execute`. Welcome workflow `cmoge46v43u1b0h2vu97paqq3` (
 Write for the owner, in plain language, short:
 
 1. **Headline**: one or two sentences, the most important change since the last check.
-2. **Since the last check**: sign-ups (confirmed), learners and lessons, returning learners, plans and purchases, traffic. Compare with the previous check's numbers from history.md.
-3. **Where people quit**: a small table of the worst lessons. Say when numbers are too small to mean much.
-4. **Where visitors came from**, if something stands out (a new source, a page that sends people to a hard lesson).
-5. **Errors**: new Sentry issues and whether they matter.
-6. **What I'd do next**: at most three suggestions, most valuable first. Don't start any of them without being asked.
+2. **Is it growing?** The owner reads this as a CEO would, so answer these first, week over week, from finished weeks only (the dashboard's growth data, `dashboard/data/growth.json`), each with its trend over the last 4–6 weeks:
+   - **New learners**: people finishing a first lesson each week, and confirmed sign-ups. Growing?
+   - **Activation**: share of new app visitors who finish a lesson in their first 7 days.
+   - **Retention**: share of each week's new learners who came back within 7 days, and who were still practising in week 2. Only cohorts that have had their full window count. This is the number that decides whether growth compounds.
+   - **Habit (the north star)**: learners who finished lessons on 2 or more days in the week.
+   - **Revenue**: saw the plans, opened checkout, bought.
+   - **Channels**: which first sources bring people who finish a lesson and sign up, not just visits.
+   Say plainly which of these is the constraint now (in early December 2026 it was retention: new learners grew 3 → 60 a week while about 1 in 10 came back within a week and almost none were practising in week 2).
+3. **Since the last check**: sign-ups (confirmed), learners and lessons, returning learners, plans and purchases, traffic. Compare with the previous check's numbers from history.md.
+4. **Where people quit**: a small table of the worst lessons. Say when numbers are too small to mean much.
+5. **Where visitors came from**, if something stands out (a new source, a page that sends people to a hard lesson).
+6. **Errors**: new Sentry issues and whether they matter.
+7. **What I'd do next**: at most three suggestions, most valuable first. Don't start any of them without being asked.
 
 Rules:
 

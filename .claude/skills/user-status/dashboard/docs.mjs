@@ -19,6 +19,9 @@ const DATASETS = {
   singing: ['Singing lessons and the microphone', 'Per UTC day: singers, microphone failures and how each singing question ended (PostHog sing_attempt).'],
   errors: ['Open Sentry errors', 'Unresolved issues in Sentry project fifths-web seen in the last 7 days.'],
   checks: ['Log of user checks', 'One row per user check, its window and headline numbers, from the skill’s history.md.'],
+  growth: ['Growth by week', 'Weekly new learners, activation, retention cohorts, habit learners and the path to paying (PostHog), with sign-up cohorts (Supabase).'],
+  channels: ['Channels by first source', 'Last 28 days: people by the site that first brought them, and how far they got (PostHog).'],
+  wall: ['The sign-in wall', 'Last 30 days: people who met the sign-in wall after two lessons, and what they did next (PostHog).'],
   watch: ['What we’re watching', 'What each recent change should move and where it stood before, kept by the user check.'],
 };
 
