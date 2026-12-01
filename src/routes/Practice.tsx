@@ -19,6 +19,7 @@ import { decodeMelody, gradeMelody } from '../lib/melody';
 import { gradeGrid } from '../lib/rhythmGrader';
 import { encodeGrid } from '../lib/rhythmPatterns';
 import { SingDifficulty, effectiveSingTolerance } from './Settings';
+import { resultLine, type SingResult } from '../lib/singCoach';
 import { DegreeNotation, DEFAULT_DEGREE_NOTATION, formatDegree, formatDegreeText } from '../lib/degreeNotation';
 import {
   INTERLEAVE_CATEGORY_LABELS,
@@ -52,6 +53,13 @@ interface Props {
   questionsPerKey: number;
   establishTonality: boolean;
   singDifficulty?: SingDifficulty;
+  /** This learner's own singing allowance while it's wider than the lessons' (singCoach.ts). */
+  singPersonalCents?: number | null;
+  /** Keep a Match the Pitch note sounding under their voice (headphones). */
+  singHeadphones?: boolean;
+  onSingHeadphones?: (on: boolean, why: 'tapped' | 'speaker') => void;
+  /** A Match the Pitch result, for the learner's allowance. Returns a line when it changed. */
+  onSingResult?: (result: SingResult) => string | null;
   degreeNotation?: DegreeNotation;
   onSkipSinging?: () => void;
   onReplay: () => void;
@@ -136,6 +144,10 @@ export default function Practice({
   questionsPerKey,
   establishTonality,
   singDifficulty,
+  singPersonalCents = null,
+  singHeadphones = false,
+  onSingHeadphones,
+  onSingResult,
   degreeNotation,
   onSkipSinging,
   onReplay,
@@ -179,10 +191,20 @@ export default function Practice({
 
   // Per-note hits for sing-sequence feedback. Reset whenever the question changes.
   const [sequenceHits, setSequenceHits] = useState<boolean[] | null>(null);
+  // How far off a single-note singing answer was, and whether their allowance moved.
+  const [singResult, setSingResult] = useState<SingResult | null>(null);
+  const [ladderNote, setLadderNote] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   useEffect(() => {
     setSequenceHits(null);
+    setSingResult(null);
+    setLadderNote(null);
   }, [question?.id]);
+  const singAnswer = (result: SingResult, answer: string) => {
+    setSingResult(result);
+    setLadderNote(question?.acousticKind === 'match_pitch' ? onSingResult?.(result) ?? null : null);
+    onAnswer(answer);
+  };
 
   // Some visual questions bring their own buttons (A, B, C for three written rhythms).
   const options = question?.visual?.choices?.map((c) => c.key) ?? (level.itemGroups ? Object.keys(level.itemGroups) : level.items);
@@ -762,7 +784,7 @@ export default function Practice({
                   levelId={level.id}
                   targetNotes={question.targetNotes}
                   anyOctave={level.singAcceptAnyOctave ?? true}
-                  toleranceCents={effectiveSingTolerance(level.singToleranceCents, singDifficulty)}
+                  toleranceCents={effectiveSingTolerance(level.singToleranceCents, singDifficulty, singPersonalCents)}
                   perNoteHoldMs={level.singPerNoteHoldMs ?? 250}
                   mobile={mobile}
                   onReplay={onReplay}
@@ -777,11 +799,14 @@ export default function Practice({
                   levelId={level.id}
                   targetNote={question.correctAnswer}
                   anyOctave={level.singAcceptAnyOctave ?? true}
-                  toleranceCents={effectiveSingTolerance(level.singToleranceCents, singDifficulty)}
+                  toleranceCents={effectiveSingTolerance(level.singToleranceCents, singDifficulty, singPersonalCents)}
                   holdMs={level.singHoldMs ?? 900}
                   mobile={mobile}
-                  onMatch={() => onAnswer(question.correctAnswer)}
-                  onCancel={() => onAnswer('__skip__')}
+                  onMatch={(r) => singAnswer(r, question.correctAnswer)}
+                  onCancel={(r) => singAnswer(r, '__skip__')}
+                  onReplayNote={question.acousticKind === 'match_pitch' ? onReplay : undefined}
+                  headphones={singHeadphones}
+                  onHeadphones={onSingHeadphones}
                 />
               )}
               {onSkipSinging && (
@@ -1075,8 +1100,15 @@ export default function Practice({
               }}
             >
               {isCorrect ? <Check size={mobile ? 18 : 24} strokeWidth={3} /> : <XIcon size={mobile ? 18 : 24} strokeWidth={3} />}
-              {isCorrect ? 'nice!' : 'not quite'}
+              {question.responseMode === 'sing' && question.acousticKind !== 'sing_sequence' && singResult
+                ? resultLine(singResult)
+                : isCorrect ? 'nice!' : 'not quite'}
             </div>
+            {ladderNote && (
+              <div role="status" style={{ flexBasis: '100%', fontSize: mobile ? 13 : 15, color: 'var(--ink-2)', lineHeight: 1.45 }}>
+                {ladderNote}
+              </div>
+            )}
             <Mascot
               key={`${question.id}-${isCorrect ? 'right' : 'wrong'}`}
               name={mascot}

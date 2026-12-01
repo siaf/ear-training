@@ -6,6 +6,7 @@ import { classifyMicError, reportMicProblem, type MicProblem } from '../lib/micD
 import { Blob } from './primitives';
 import { phCapture } from '../lib/posthog';
 import { SingAttemptRecorder } from '../lib/singTelemetry';
+import { liveHint, median, type SingResult } from '../lib/singCoach';
 import {
   centsFromTarget,
   centsFromTargetAnyOctave,
@@ -22,9 +23,30 @@ interface Props {
   label?: string;               // heading; default "sing <note>". "sing home" when naming the note would give it away
   levelId?: string;             // for the sing_attempt event
   mobile: boolean;
-  onMatch: () => void;          // called once when the user holds the note in tune
-  onCancel: () => void;         // user bailed
+  onMatch: (result: SingResult) => void;  // called once when the user holds the note in tune
+  onCancel: (result: SingResult) => void; // user bailed
+  /**
+   * Plays the note again (muting the mic while it sounds). Given only when hearing the
+   * note again is fine: never for Find Home, whose answer must not be played.
+   */
+  onReplayNote?: () => void;
+  /** Keep the note sounding under the singer's voice (headphones). Needs onReplayNote. */
+  headphones?: boolean;
+  /** The learner flipped headphones mode, or we heard the held note through a speaker. */
+  onHeadphones?: (on: boolean, why: 'tapped' | 'speaker') => void;
 }
+
+/** Singing but not matching for this long: play the note again. */
+const REPLAY_AFTER_MS = 4000;
+const MAX_REPLAYS = 4;
+/** How long the held note plays alone, to hear whether it reaches the mic. */
+const HEADPHONE_CHECK_MS = 1000;
+/** Frames of the held note the mic may pick up before we call it a speaker. */
+const BLEED_FRAMES = 5;
+/** Once a held note has passed the check on this page, don't check before every question. */
+let headphonesHeardOk = false;
+
+const sleep = (ms: number) => new Promise((res) => window.setTimeout(res, ms));
 
 type Status = 'idle' | 'permission' | 'listening' | 'trouble';
 type Zone = 'idle' | 'far' | 'close' | 'onTarget';
@@ -56,6 +78,9 @@ export default function SingPrompt({
   mobile,
   onMatch,
   onCancel,
+  onReplayNote,
+  headphones = false,
+  onHeadphones,
 }: Props) {
   const [status, setStatus] = useState<Status>('idle');
   const [sample, setSample] = useState<PitchSample>({ hz: null, rms: 0, clarity: 0, rawHz: null });
@@ -64,6 +89,20 @@ export default function SingPrompt({
   const [micError, setMicError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const holdStartRef = useRef<number | null>(null);
+  // Cents from the note while they hold it in tune, and while they sing at all: the result
+  // line says how far off they were.
+  const holdCentsRef = useRef<number[]>([]);
+  const sungCentsRef = useRef<number[]>([]);
+  const lastFrameRef = useRef<number | null>(null);
+  const offSinceReplayRef = useRef(0);
+  const replaysRef = useRef(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  // Headphones mode: the held note is playing and passed the speaker check.
+  const holdActiveRef = useRef(false);
+  const holdStopRef = useRef<(() => void) | null>(null);
+  const checkingRef = useRef(false);
+  const bleedFramesRef = useRef(0);
+  const [checking, setChecking] = useState(false);
   const matchedRef = useRef(false);
   const handleRef = useRef<ListenHandle | null>(null);
   // What the mic and detector heard on this question, sent once as `sing_attempt` when it
@@ -97,18 +136,45 @@ export default function SingPrompt({
         recorderRef.current?.frame(s, cents, inTune);
 
         const now = performance.now();
+        const dt = lastFrameRef.current === null ? 0 : Math.min(200, now - lastFrameRef.current);
+        lastFrameRef.current = now;
+
+        // The held note is playing alone: anything near it is the speaker, not the singer.
+        if (checkingRef.current) {
+          if (cents !== null && Math.abs(cents) <= 60) bleedFramesRef.current += 1;
+          return;
+        }
+        if (cents !== null) {
+          sungCentsRef.current.push(cents);
+          if (sungCentsRef.current.length > 400) sungCentsRef.current.shift();
+        }
+
         if (inTune) {
           if (holdStartRef.current === null) holdStartRef.current = now;
+          holdCentsRef.current.push(cents);
           const elapsed = now - holdStartRef.current;
           setHoldPct(Math.min(1, elapsed / holdMs));
           if (elapsed >= holdMs && !matchedRef.current) {
             matchedRef.current = true;
+            holdStopRef.current?.();
             recorderRef.current?.finish('matched');
-            onMatch();
+            onMatch({ matched: true, cents: median(holdCentsRef.current) });
           }
         } else {
           holdStartRef.current = null;
+          holdCentsRef.current = [];
           setHoldPct(0);
+          // Singing but not finding it: the note has probably faded from memory, so play it
+          // again. The engine mutes the mic while it sounds.
+          if (cents !== null && onReplayNote && !holdActiveRef.current) {
+            offSinceReplayRef.current += dt;
+            if (offSinceReplayRef.current >= REPLAY_AFTER_MS && replaysRef.current < MAX_REPLAYS) {
+              offSinceReplayRef.current = 0;
+              replaysRef.current += 1;
+              onReplayNote();
+              setNotice('here’s the note again — listen, then slide to it');
+            }
+          }
         }
       }, () => {
         if (cancelled) return;
@@ -144,6 +210,61 @@ export default function SingPrompt({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetNote, attempt]);
 
+  // Headphones mode: once the question's note has finished, keep it sounding quietly. The
+  // first time on this page it plays alone for a second while the mic listens: if the mic
+  // hears it, it's coming out of a speaker and would count as the learner singing, so the
+  // mode switches off and the note replays between tries instead.
+  const listening = status === 'listening';
+  useEffect(() => {
+    if (!headphones || !onReplayNote || !listening) return;
+    let cancelled = false;
+    let stop: (() => void) | null = null;
+    void (async () => {
+      while (audioEngine.isMicBlocked()) {
+        await sleep(80);
+        if (cancelled) return;
+      }
+      stop = await audioEngine.holdTone(targetNote);
+      if (cancelled || matchedRef.current) { stop(); return; }
+      holdStopRef.current = stop;
+      if (!headphonesHeardOk) {
+        bleedFramesRef.current = 0;
+        checkingRef.current = true;
+        setChecking(true);
+        await sleep(HEADPHONE_CHECK_MS);
+        checkingRef.current = false;
+        setChecking(false);
+        // Whatever was heard during the check doesn't count towards holding the note.
+        holdStartRef.current = null;
+        holdCentsRef.current = [];
+        if (cancelled) return;
+        if (bleedFramesRef.current >= BLEED_FRAMES) {
+          stop();
+          holdStopRef.current = null;
+          setNotice('We could hear the note through your speaker, so it’ll play again between tries instead.');
+          onHeadphones?.(false, 'speaker');
+          return;
+        }
+        headphonesHeardOk = true;
+      }
+      holdActiveRef.current = true;
+    })();
+    return () => {
+      cancelled = true;
+      checkingRef.current = false;
+      holdActiveRef.current = false;
+      stop?.();
+      holdStopRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetNote, attempt, headphones, listening]);
+
+  const skip = () => {
+    holdStopRef.current?.();
+    recorderRef.current?.finish('skipped');
+    onCancel({ matched: false, cents: median(sungCentsRef.current.slice(-200)) });
+  };
+
   // Derived readouts
   const heardMidi = sample.hz ? hzToMidi(sample.hz) : null;
   const centsOff =
@@ -173,7 +294,7 @@ export default function SingPrompt({
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: mobile ? 12 : 18, width: '100%' }}>
       <div style={{ fontSize: 10, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 600 }}>
         {status === 'permission' && 'waiting for mic…'}
-        {status === 'listening' && ' '}
+        {status === 'listening' && (checking ? 'checking your headphones — stay quiet a moment' : ' ')}
         {status === 'trouble' && (problem === 'denied' ? 'microphone blocked' : 'mic problem')}
       </div>
 
@@ -255,12 +376,7 @@ export default function SingPrompt({
           textAlign: 'center',
         }}
       >
-        {status === 'listening' && (
-          zone === 'far' ? 'way off — try again'
-          : zone === 'close' ? 'close — fine-tune'
-          : zone === 'onTarget' ? 'nice — hold it'
-          : ' '
-        )}
+        {status === 'listening' && !checking && centsOff !== null ? liveHint(centsOff, toleranceCents) : ' '}
       </div>
 
       {/* Fine-tune meter (secondary) */}
@@ -353,8 +469,14 @@ export default function SingPrompt({
         <MicTrouble problem={problem} error={micError} levelId={levelId} onRetry={() => { recorderRef.current?.retry(); setAttempt((n) => n + 1); }} />
       )}
 
+      {notice && (
+        <div role="status" style={{ fontSize: 13, color: 'var(--ink-2)', textAlign: 'center', maxWidth: 340, lineHeight: 1.45 }}>
+          {notice}
+        </div>
+      )}
+
       <button
-        onClick={() => { recorderRef.current?.finish('skipped'); onCancel(); }}
+        onClick={skip}
         style={{
           padding: '8px 16px',
           borderRadius: 999,
@@ -367,6 +489,28 @@ export default function SingPrompt({
       >
         skip question
       </button>
+
+      {onReplayNote && onHeadphones && (
+        <button
+          onClick={() => {
+            headphonesHeardOk = false;
+            setNotice(null);
+            onHeadphones(!headphones, 'tapped');
+          }}
+          aria-pressed={headphones}
+          style={{
+            padding: '6px 12px',
+            borderRadius: 999,
+            background: headphones ? 'var(--page-2)' : 'transparent',
+            border: 'none',
+            color: 'var(--ink-3)',
+            fontSize: 12,
+            cursor: 'pointer',
+          }}
+        >
+          {headphones ? '🎧 headphones on: the note keeps playing' : '🎧 wearing headphones? keep the note playing'}
+        </button>
+      )}
     </div>
   );
 }

@@ -1,0 +1,158 @@
+import { hzToMidi, noteNameToMidi } from './pitchDetect';
+
+/**
+ * Coaching for singing questions, kept apart from the screens so it can be tested.
+ *
+ * Why it exists: in late November 2026, people who left Match the Pitch were heard fine but
+ * sang 2–3 semitones from the note, and the screen only said "way off". Voice teachers
+ * start pitch matching from the learner's own note and widen from there, say how far off
+ * someone is rather than right or wrong, and ask for more accuracy as it comes.
+ */
+
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+export function midiToNoteName(midi: number): string {
+  return `${NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+}
+
+/** Lowest and highest notes a hum can set as home: E2 to E5, so a bad reading can't ask for a squeak. */
+const HOME_MIN = 40;
+const HOME_MAX = 76;
+
+/** The voice check's hum as a note name (nearest semitone), kept within singable bounds. */
+export function humToNote(hz: number): string {
+  const midi = Math.min(HOME_MAX, Math.max(HOME_MIN, hzToMidi(hz).midi));
+  return midiToNoteName(midi);
+}
+
+/**
+ * Match the Pitch's questions, as semitones from the learner's home note: the home note
+ * itself, then close neighbours, then the whole span they can sing. People hum near the
+ * bottom of their voice, so the span reaches further up than down.
+ */
+export function targetWindow(questionIndex: number): [number, number] {
+  if (questionIndex <= 0) return [0, 0];
+  if (questionIndex <= 2) return [-2, 2];
+  if (questionIndex <= 5) return [-2, 4];
+  return [-2, 7];
+}
+
+/**
+ * The note to ask for. `home` is the hummed note, or the voice range's own when the learner
+ * skipped the check. Never the same note twice in a row after the first question.
+ */
+export function matchPitchTarget(home: string, questionIndex: number, previous: string | null, rand = Math.random): string {
+  const [lo, hi] = targetWindow(questionIndex);
+  const homeMidi = noteNameToMidi(home);
+  const choices: number[] = [];
+  for (let s = lo; s <= hi; s++) {
+    const name = midiToNoteName(homeMidi + s);
+    if (name !== previous || lo === hi) choices.push(homeMidi + s);
+  }
+  return midiToNoteName(choices[Math.floor(rand() * choices.length) % choices.length]);
+}
+
+/** How far a sung note was from the one asked for, in words. Positive cents = high. */
+export function describeCents(cents: number): string {
+  const abs = Math.abs(cents);
+  const way = cents > 0 ? 'high' : 'low';
+  if (abs < 10) return 'right on the note';
+  if (abs < 30) return `a touch ${way}`;
+  if (abs < 70) return `a little ${way}`;
+  if (abs < 150) return `about a semitone ${way}`;
+  return `about ${Math.round(abs / 100)} semitones ${way}`;
+}
+
+/** The line under the circle while they sing. */
+export function liveHint(cents: number, tolerance: number): string {
+  if (Math.abs(cents) <= tolerance) return 'in tune — hold it';
+  return `${describeCents(cents)} — slide ${cents > 0 ? 'down' : 'up'}`;
+}
+
+/** What one singing question came to, for the result line and the ladder below. */
+export interface SingResult {
+  matched: boolean;
+  /** Median cents from the note while they held it (matched) or while they sang (not). Null if never heard. */
+  cents: number | null;
+}
+
+/** The result line after a singing question. */
+export function resultLine(r: SingResult): string {
+  if (r.cents === null) return r.matched ? 'in tune' : 'we didn’t hear you sing';
+  if (r.matched) {
+    const abs = Math.abs(Math.round(r.cents));
+    return abs < 10 ? 'in tune — right on the note' : `in tune — ${abs}¢ ${r.cents > 0 ? 'sharp' : 'flat'}`;
+  }
+  return `you were ${describeCents(r.cents)}`;
+}
+
+/**
+ * Each learner's own allowance, in cents either side of the note. New singers get a whole
+ * semitone; it narrows after close matches until the lesson's own allowance (50–55¢) takes
+ * over. Three skips in a row widen it one step, so nobody gets stuck.
+ */
+export const LADDER_CENTS = [100, 80, 65];
+/** Where the ladder hands over to the lessons. */
+const LESSON_STANDARD = 50;
+const CLOSE_TO_STEP = 3;
+const SKIPS_TO_EASE = 3;
+
+export interface SingLadder {
+  /** Index into LADDER_CENTS; at LADDER_CENTS.length the lessons' own allowance applies. */
+  step: number;
+  /** Matches at this step that were already within the next step's allowance. */
+  close: number;
+  /** Questions in a row left without a match. */
+  misses: number;
+}
+
+export const NEW_LADDER: SingLadder = { step: 0, close: 0, misses: 0 };
+
+/** This learner's allowance, or null once they're on the lessons' own. */
+export function ladderCents(ladder: SingLadder | undefined): number | null {
+  const step = (ladder ?? NEW_LADDER).step;
+  return step < LADDER_CENTS.length ? LADDER_CENTS[step] : null;
+}
+
+export type LadderChange = { to: number | null; tighter: boolean } | null;
+
+/** The ladder after one question, and whether the allowance changed. */
+export function climbLadder(ladder: SingLadder | undefined, r: SingResult): { ladder: SingLadder; change: LadderChange } {
+  const l = { ...(ladder ?? NEW_LADDER) };
+  if (r.matched) {
+    l.misses = 0;
+    if (l.step >= LADDER_CENTS.length) return { ladder: l, change: null };
+    const next = LADDER_CENTS[l.step + 1] ?? LESSON_STANDARD;
+    if (r.cents !== null && Math.abs(r.cents) <= next) l.close += 1;
+    if (l.close >= CLOSE_TO_STEP) {
+      l.step += 1;
+      l.close = 0;
+      return { ladder: l, change: { to: ladderCents(l), tighter: true } };
+    }
+    return { ladder: l, change: null };
+  }
+  l.misses += 1;
+  if (l.misses >= SKIPS_TO_EASE && l.step > 0) {
+    l.step = Math.min(l.step, LADDER_CENTS.length) - 1;
+    l.close = 0;
+    l.misses = 0;
+    return { ladder: l, change: { to: ladderCents(l), tighter: false } };
+  }
+  return { ladder: l, change: null };
+}
+
+/** The line that tells the learner the allowance moved. */
+export function ladderLine(change: LadderChange): string | null {
+  if (!change) return null;
+  if (!change.tighter) return `We’ve widened it to within ${change.to}¢ for now.`;
+  return change.to === null
+    ? 'You’re matching closely now — from here, in tune means within half a semitone.'
+    : `Closer now — in tune means within ${change.to}¢ from here.`;
+}
+
+export function median(xs: number[]): number | null {
+  if (xs.length === 0) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}

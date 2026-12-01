@@ -43,7 +43,9 @@ import Settings, {
   SettingsState,
   VOICE_RANGE_BASE_OCTAVE,
   VOICE_RANGE_NOTES,
+  homeNote,
 } from './routes/Settings';
+import { climbLadder, humToNote, ladderCents, ladderLine, matchPitchTarget } from './lib/singCoach';
 import Stats from './routes/Stats';
 import Onboarding from './routes/Onboarding';
 import Paywall, { PlanId, PaywallNotice } from './routes/Paywall';
@@ -416,6 +418,8 @@ export default function App() {
   useEffect(() => subscribeBilling(() => setProActive(isPro())), []);
   const completedLevelsRef = useRef<string[]>(initial.completedLevels);
   const settingsRef = useRef<SettingsState>(initial.settings);
+  // The last Match the Pitch note, so the next question asks for a different one.
+  const lastMatchTargetRef = useRef<string | null>(null);
   const hasEverPracticedRef = useRef<boolean>(initial.hasEverPracticed);
   // Per-item mastery map (Leitner box state + recent results buffer per (levelId, item)).
   // Used by the weighted picker in generateQuestion AND the Daily Review tile on Path.
@@ -915,8 +919,9 @@ export default function App() {
       try {
         if (!level.acousticKind) throw new Error(`acoustic level ${level.id} missing acousticKind`);
         if (level.acousticKind === 'match_pitch') {
-          const vocalNotes = VOICE_RANGE_NOTES[settings.voiceRange ?? DEFAULT_VOICE_RANGE];
-          const target = vocalNotes[Math.floor(Math.random() * vocalNotes.length)];
+          // Start on the learner's own note (from the voice check) and widen from there.
+          const target = matchPitchTarget(homeNote(settingsRef.current), totalQuestions, lastMatchTargetRef.current);
+          lastMatchTargetRef.current = target;
           itemType = 'match';
           correctAnswer = target;
           playedNotes = await audioEngine.playNote(target, 1.2);
@@ -1834,8 +1839,13 @@ export default function App() {
       return (
         <VoiceCheck
           levelId={currentLevel.id}
-          onDone={(range) =>
-            setSettings((s) => ({ ...s, voiceCheckedAt: Date.now(), ...(range ? { voiceRange: range } : {}) }))
+          onDone={(range, humHz) =>
+            setSettings((s) => ({
+              ...s,
+              voiceCheckedAt: Date.now(),
+              ...(range ? { voiceRange: range } : {}),
+              ...(humHz ? { voiceNote: humToNote(humHz) } : {}),
+            }))
           }
           onExit={() => {
             phCapture('session_abandoned', { level_id: currentLevel.id, level_type: currentLevel.type, stage: 'voice_check' });
@@ -1875,6 +1885,19 @@ export default function App() {
         interleaveCategoryPicked={interleaveCategoryPicked}
         onPickInterleaveCategory={handlePickInterleaveCategory}
         onReplay={replaySound}
+        singPersonalCents={ladderCents(settings.singLadder)}
+        singHeadphones={!!settings.singHeadphones}
+        onSingHeadphones={(on, why) => {
+          phCapture('sing_headphones', { on, why, level_id: currentLevel.id });
+          setSettings((s) => ({ ...s, singHeadphones: on }));
+        }}
+        onSingResult={(result) => {
+          const { ladder, change } = climbLadder(settingsRef.current.singLadder, result);
+          settingsRef.current = { ...settingsRef.current, singLadder: ladder };
+          setSettings((s) => ({ ...s, singLadder: ladder }));
+          if (change) phCapture('sing_allowance_changed', { to_cents: change.to, tighter: change.tighter, level_id: currentLevel.id });
+          return ladderLine(change);
+        }}
         feedbackSounds={feedback?.sounds}
         feedbackExplain={feedback?.explain}
         onPlayFeedbackSound={(sound) => {

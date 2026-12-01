@@ -10,8 +10,8 @@ import { useBreakpoint } from '../lib/useBreakpoint';
 import type { VoiceRange } from '../routes/Settings';
 
 interface Props {
-  /** Called with the voice range heard, or null when the learner skipped. */
-  onDone: (range: VoiceRange | null) => void;
+  /** Called with the voice range and the hum's pitch, or nulls when the learner skipped. */
+  onDone: (range: VoiceRange | null, humHz: number | null) => void;
   onExit: () => void;
   /** The singing lesson waiting behind the check, to come back to after a reload. */
   levelId?: string;
@@ -38,6 +38,7 @@ export default function VoiceCheck({ onDone, onExit, levelId }: Props) {
   const [range, setRange] = useState<VoiceRange | null>(null);
   const [showHint, setShowHint] = useState(false);
   const doneRef = useRef(false);
+  const humHzRef = useRef<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,6 +59,7 @@ export default function VoiceCheck({ onDone, onExit, levelId }: Props) {
         if (doneHz !== null) {
           doneRef.current = true;
           const heard = rangeForHum(doneHz);
+          humHzRef.current = doneHz;
           setRange(heard);
           setStatus('done');
           phCapture('voice_check_completed', { range: heard, hum_hz: Math.round(doneHz) });
@@ -92,7 +94,7 @@ export default function VoiceCheck({ onDone, onExit, levelId }: Props) {
 
   const skip = () => {
     phCapture('voice_check_skipped', { status });
-    onDone(null);
+    onDone(null, null);
   };
 
   const blobSize = mobile ? 150 : 190;
@@ -172,7 +174,7 @@ export default function VoiceCheck({ onDone, onExit, levelId }: Props) {
         )}
 
         {done ? (
-          <Bean tone="ink" size="md" onClick={() => onDone(range)}>start the lesson</Bean>
+          <Bean tone="ink" size="md" onClick={() => onDone(range, humHzRef.current)}>start the lesson</Bean>
         ) : (
           <Bean tone="ghost" size="sm" onClick={skip}>skip for now</Bean>
         )}

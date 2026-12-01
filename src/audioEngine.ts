@@ -482,6 +482,29 @@ class AudioEngine {
     return [note];
   }
 
+  /**
+   * A quiet sine on `note` that keeps sounding until the returned function is called: the
+   * note under a singer's voice, for learners wearing headphones. Unlike everything else
+   * here it doesn't mute the mic (markPlayback), so through a speaker the mic hears it;
+   * SingPrompt checks for that before relying on it.
+   */
+  async holdTone(note: string): Promise<() => void> {
+    await this.initialize();
+    const synth = new Tone.Synth({
+      oscillator: { type: 'sine' },
+      envelope: { attack: 0.25, decay: 0, sustain: 1, release: 0.3 },
+      volume: -18,
+    }).toDestination();
+    synth.triggerAttack(note);
+    let stopped = false;
+    return () => {
+      if (stopped) return;
+      stopped = true;
+      synth.triggerRelease();
+      window.setTimeout(() => synth.dispose(), 600);
+    };
+  }
+
   /** Several notes at once, e.g. a chord read off a staff. */
   async playNotesTogether(notes: string[], durationSec = 1.4): Promise<string[]> {
     await this.initialize();

@@ -1,4 +1,5 @@
 import type { PathId } from '../types';
+import type { SingLadder } from '../lib/singCoach';
 import { useState } from 'react';
 import { useBreakpoint } from '../lib/useBreakpoint';
 import { Bean, Brand, ColorPill } from '../components/primitives';
@@ -30,6 +31,9 @@ export interface SettingsState {
   skipSinging?: boolean; // Leave singing lessons out of "next lesson". Per device: you might sing at home but not on a train.
   degreeNotation?: DegreeNotation; // How scale-degree answers are labeled. Undefined = 'roman'.
   feedbackTiming?: FeedbackTiming; // Defaults to 'immediate'. Daily Review forces 'delayed_short'.
+  voiceNote?: string; // The note hummed in the voice check (e.g. "A3"): Match the Pitch starts there. Cleared when the range is picked by hand.
+  singHeadphones?: boolean; // Keep the note sounding under the singer's voice (needs headphones, or the mic hears it).
+  singLadder?: SingLadder; // This learner's own singing allowance, narrowing as they match closely (lib/singCoach.ts).
   voiceCheckedAt?: number; // When the hum check before singing lessons ran (or was skipped). Unset = run it before the next one.
   activePath?: PathId; // Which course the path screen shows. Undefined = ear training.
 }
@@ -57,13 +61,21 @@ const TOLERANCE_ADJUST: Record<SingDifficulty, number> = {
 };
 
 // Final tolerance a sing prompt should use, given lesson baseline + user preference.
+// `personal` is the learner's own allowance while they're new to singing (ladderCents in
+// lib/singCoach.ts): it can only widen the lesson's, never narrow it.
 export function effectiveSingTolerance(
   lessonCents: number | undefined,
   difficulty: SingDifficulty | undefined,
+  personal: number | null = null,
 ): number {
   const base = lessonCents ?? 50;
   const adj = TOLERANCE_ADJUST[difficulty ?? DEFAULT_SING_DIFFICULTY];
-  return Math.max(15, base + adj);
+  return Math.max(15, base + adj, personal ?? 0);
+}
+
+/** Where Match the Pitch starts: the hummed note, or near the bottom of the chosen range. */
+export function homeNote(settings: Pick<SettingsState, 'voiceNote' | 'voiceRange'>): string {
+  return settings.voiceNote ?? VOICE_RANGE_NOTES[settings.voiceRange ?? DEFAULT_VOICE_RANGE][1];
 }
 
 // Comfortable spoken/sung pitch pools for each voice range.
@@ -486,12 +498,26 @@ export default function Settings({
                       key={r}
                       tone={(settings.voiceRange ?? DEFAULT_VOICE_RANGE) === r ? 'ink' : 'soft'}
                       size="sm"
-                      onClick={() => onChange({ ...settings, voiceRange: r })}
+                      onClick={() => onChange({ ...settings, voiceRange: r, voiceNote: undefined })}
                     >
                       {r}
                     </Bean>
                   ))}
+                  {settings.voiceNote && (
+                    <span style={{ fontSize: 12, color: 'var(--ink-3)', alignSelf: 'center' }}>
+                      starts on {settings.voiceNote.replace(/\d+$/, '')}
+                    </span>
+                  )}
                 </div>
+              </Row>
+              <Row label="headphones for singing">
+                <Bean
+                  tone={settings.singHeadphones ? 'mint' : 'soft'}
+                  size="sm"
+                  onClick={() => onChange({ ...settings, singHeadphones: !settings.singHeadphones })}
+                >
+                  {settings.singHeadphones ? 'on: the note keeps playing' : 'off'}
+                </Bean>
               </Row>
               <Row label="voice check">
                 <Bean

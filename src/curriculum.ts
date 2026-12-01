@@ -101,7 +101,7 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
           {
             idea: 'A note plays. You sing it.',
             purpose: "This is the atom of vocal pitch matching — the place every voice teacher starts. Every other Voice lesson is built on top of this single skill.",
-            expectation: "Listen to the note, then hold the same pitch with your voice. Don't worry about octave — sing it where it's comfortable.",
+            expectation: "Listen to the note, then hold the same pitch with your voice. Don't worry about octave — sing it where it's comfortable. We start on your own note, tell you how far off you are and which way to slide, and play it again if it fades.",
           },
         ],
       },

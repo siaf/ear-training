@@ -36,9 +36,11 @@ test('before the first singing lesson, a steady hum sets the voice range', async
   await expect(page.getByText(/a lower voice/)).toBeVisible();
   await page.getByRole('button', { name: 'start the lesson' }).click();
 
-  await expect(page.getByText(/^sing [A-G]/)).toBeVisible();
+  // Match the Pitch starts on the note they hummed.
+  await expect(page.getByText('sing A', { exact: true })).toBeVisible();
   const settings = await saved(page);
   expect(settings.voiceRange).toBe('lower');
+  expect(settings.voiceNote).toBe('A2');
   expect(settings.voiceCheckedAt).toBeGreaterThan(0);
 });
 
@@ -155,4 +157,75 @@ test('with the mic blocked for the site, the voice check says how to unblock it'
   await page.getByRole('button', { name: 'I’ve allowed it' }).click();
   await reopened;
   await expect(page.getByRole('heading', { name: 'Hum any comfortable note.' }).or(page.getByRole('button', { name: /^next|let's go/i }).first())).toBeVisible();
+});
+
+// Coaching (src/lib/singCoach.ts). People who left Match the Pitch were heard fine but sang
+// 2–3 semitones off, and the screen only said "way off".
+test('Match the Pitch starts on the note from the voice check, or the range\'s own', async ({ page }) => {
+  await fakeMic(page, 'denied');
+  await seed(page, BASICS, { voiceCheckedAt: 1, voiceNote: 'D4' });
+  await openApp(page, '/?start=voice_match_pitch');
+  await pastIntro(page);
+  await expect(page.getByText('sing D', { exact: true })).toBeVisible();
+});
+
+test('a singer who is off hears how far, which way to slide, and the note again', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  await fakeMic(page, 246.94); // B3: two semitones above the A3 asked for
+  await seed(page, BASICS, { voiceCheckedAt: 1, voiceNote: 'A3' });
+  await openApp(page, '/?start=voice_match_pitch');
+  await pastIntro(page);
+
+  await expect(page.getByText('sing A', { exact: true })).toBeVisible();
+  await expect(page.getByText('about 2 semitones high — slide down')).toBeVisible({ timeout: 8_000 });
+  const before = await sounds(page);
+  // After four seconds of singing without finding it, the note plays again.
+  await expect(page.getByText(/here’s the note again/)).toBeVisible({ timeout: 10_000 });
+  await expect.poll(async () => (await sounds(page)).synth + (await sounds(page)).sample).toBeGreaterThan(before.synth + before.sample);
+
+  await page.getByRole('button', { name: 'skip question' }).click();
+  await expect(page.getByText('you were about 2 semitones high')).toBeVisible();
+  expect((await saved(page)).singLadder).toMatchObject({ step: 0, misses: 1 });
+});
+
+test('a close match says how close, and narrows the allowance after three', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await fakeMic(page, 220); // A3, exactly
+  await seed(page, BASICS, { voiceCheckedAt: 1, voiceNote: 'A3', singLadder: { step: 0, close: 2, misses: 0 } });
+  await openApp(page, '/?start=voice_match_pitch');
+  await pastIntro(page);
+
+  await expect(page.getByText('in tune — right on the note')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Closer now — in tune means within 80¢ from here.')).toBeVisible();
+  expect((await saved(page)).singLadder).toMatchObject({ step: 1, close: 0 });
+  await expect.poll(async () => (await sent(page, 'sing_allowance_changed')).length).toBe(1);
+});
+
+test('headphones mode turns itself off when the mic hears the note through a speaker', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  // The fake mic plays the A3 being asked for, as a speaker would feed the held note back.
+  await fakeMic(page, 220);
+  await seed(page, BASICS, { voiceCheckedAt: 1, voiceNote: 'A3', singHeadphones: true });
+  await openApp(page, '/?start=voice_match_pitch');
+  await pastIntro(page);
+
+  await expect(page.getByText('sing A', { exact: true })).toBeVisible();
+  await expect.poll(async () => (await sent(page, 'sing_headphones')).length, { timeout: 10_000 }).toBe(1);
+  expect((await sent(page, 'sing_headphones'))[0]).toMatchObject({ on: false, why: 'speaker' });
+  expect((await saved(page)).singHeadphones).toBe(false);
+});
+
+test('Find Home never replays its answer, and has no headphones switch', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  await fakeMic(page, 300); // singing, but nowhere near any home note
+  await seed(page, [...BASICS, 'voice_match_pitch'], { voiceCheckedAt: 1 });
+  await openApp(page, '/?start=voice_resting_tone');
+  await pastIntro(page);
+
+  await expect(page.getByText('sing home', { exact: true })).toBeVisible();
+  await page.waitForTimeout(9000);
+  await expect(page.getByText(/here’s the note again/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /headphones/ })).toHaveCount(0);
 });
