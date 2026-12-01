@@ -49,6 +49,8 @@ python3 -m http.server 5181 --directory site # marketing site and tools
 
 Edit a tool's `_src/` or shared code, never its built `.js`, and run `npm run build:tools` afterwards. The browser tests run the built bundles.
 
+The tools use React, ReactDOM and Tone as page globals, served from fifths.io itself (`site/vendor/`, versioned file names, cached for a year), not from a CDN: a visitor whose browser blocked unpkg got a blank tool (FIFTHS-WEB-25). To upgrade one, add the new file under a new name and point the pages at it.
+
 Adding a tool or page: add its `build:tool:*` script to `build:tools`, add it to `STATIC_PAGES` in `scripts/build-blog.mjs`, and add it to `TOOLS` in `e2e/tools.spec.ts`.
 
 ## Test
@@ -90,7 +92,7 @@ Useful forms: `npx playwright test e2e/audio.spec.ts --project=webkit`, `npx pla
 
 Rules for browser tests:
 
-- **They must never reach production.** `playwright.config.ts` blanks the PostHog and Sentry keys, blanks Supabase or points it at a fake address, and `e2e/fixtures.ts` blocks all outside traffic except the React and Tone scripts from unpkg. It also fakes sample files and RevenueCat. Keep both in place, and never point a test at a live URL.
+- **They must never reach production.** `playwright.config.ts` blanks the PostHog and Sentry keys, blanks Supabase or points it at a fake address, and `e2e/fixtures.ts` blocks all outside traffic. It also fakes sample files and RevenueCat. Keep both in place, and never point a test at a live URL.
 - Every test fails if the page throws or logs an error. Don't filter out a new error to get a test passing; find out what it is first.
 - Import `test` from `./fixtures`, not from `@playwright/test`.
 - PostHog is off in tests. To check an event, set `window.__fifthsEvents = []` in an init script: `phCapture` (`src/lib/posthog.ts`) also pushes every event there.

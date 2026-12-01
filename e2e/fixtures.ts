@@ -116,10 +116,10 @@ type Fixtures = {
 export const test = base.extend<Fixtures>({
   pageErrors: [
     async ({ page, context }, use) => {
-      // Nothing leaves the machine except the React and Tone scripts the tools load.
+      // Nothing leaves the machine. The tools' React and Tone come from fifths.io itself
+      // (site/vendor/), so a blocked CDN can't break them; keep it that way.
       await context.route(/^https?:\/\/(?!localhost)/, (route) => {
         const url = route.request().url();
-        if (url.includes('unpkg.com')) return route.continue();
         if (url.endsWith('.mp3')) return route.fulfill({ path: SAMPLE, contentType: 'audio/mpeg' });
         if (url.includes('api.revenuecat.com')) return route.fulfill({ json: FREE_CUSTOMER });
         return route.abort();

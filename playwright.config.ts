@@ -54,7 +54,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `python3 -m http.server ${SITE_PORT} --directory site`,
+      command: `python3 e2e/site-server.py ${SITE_PORT}`,
       url: `http://localhost:${SITE_PORT}/tools/`,
       reuseExistingServer: false,
     },
