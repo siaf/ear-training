@@ -114,6 +114,33 @@
     </div>
   </section>
 
+  <section id="speed">
+    <h2 class="lp-section" style="border-top: 0; padding-top: 0">How fast are we growing?</h2>
+    <p class="lp-take" data-draw="paceTake" data-source="growth">—</p>
+    <div class="lp-gcards">
+      <div class="lp-gcard"><div class="lp-tile-label">New learners</div><div class="lp-gval dash-skeleton" data-draw="pace" data-metric="new_learners"></div><div class="lp-tile-delta" data-draw="paceNote" data-metric="new_learners"></div></div>
+      <div class="lp-gcard"><div class="lp-tile-label">Confirmed sign-ups</div><div class="lp-gval dash-skeleton" data-draw="pace" data-metric="signups"></div><div class="lp-tile-delta" data-draw="paceNote" data-metric="signups"></div></div>
+      <div class="lp-gcard"><div class="lp-tile-label">Learners who practised</div><div class="lp-gval dash-skeleton" data-draw="pace" data-metric="active_learners"></div><div class="lp-tile-delta" data-draw="paceNote" data-metric="active_learners"></div></div>
+      <div class="lp-gcard"><div class="lp-tile-label">Learners with a habit</div><div class="lp-gval dash-skeleton" data-draw="pace" data-metric="habit_learners"></div><div class="lp-tile-delta" data-draw="paceNote" data-metric="habit_learners"></div></div>
+    </div>
+    <p class="lp-note" style="margin-top: var(--cds-gap-sm)">Average weekly growth, compounded over the last three finished weeks, and how long a doubling takes at that pace. For scale: Paul Graham's "Startup = Growth" calls 5–7% a week good and 10% exceptional. Growth from a small start is easy to sustain for a while and hard later, and PostHog's figures before 25 Nov are low (blockers), which flatters its growth. Sign-ups (Supabase) are the cleaner measure.</p>
+  </section>
+
+  <section class="lp-row2" id="speed-charts">
+    <div class="lp-card" id="wow">
+      <h2>Growth on the week before, each week</h2>
+      <p class="lp-note">Finished weeks only. The shaded band is 5–7% a week, the dashed line 10%.</p>
+      <div class="lp-legend"><span><i class="lp-sw" data-sw="0"></i>New learners</span><span><i class="lp-sw" data-sw="1"></i>Sign-ups</span></div>
+      <div class="lp-fig dash-skeleton" data-draw="wowChart" data-source="growth"></div>
+    </div>
+    <div class="lp-card" id="rolling">
+      <h2>Each day's last 7 days, against the 7 before</h2>
+      <p class="lp-note">Smoother and quicker than whole weeks. Today is left out until it ends.</p>
+      <div class="lp-legend"><span><i class="lp-sw" data-sw="0"></i>New learners</span><span><i class="lp-sw" data-sw="1"></i>Sign-ups</span></div>
+      <div class="lp-fig dash-skeleton" data-draw="rollingChart" data-source="daily"></div>
+    </div>
+  </section>
+
   <section class="lp-row2" id="retention">
     <div class="lp-card" id="bucket">
       <h2>Each week's new learners, and who came back</h2>
@@ -275,6 +302,69 @@
   });
   const isDone = (r, key) => r[key] === true || r[key] === 'true';
 
+  // A fixed reference, not data: Paul Graham, "Startup = Growth" (2012).
+  const GOOD_WEEKLY = [5, 7];
+  const GREAT_WEEKLY = 10;
+
+  dash.calc('growth_pace', {
+    inputs: ['growth'],
+    title: 'Weekly growth rate, compounded',
+    description: 'For each figure, the average weekly growth over the last three finished weeks: (last ÷ three weeks earlier) to the power 1/3, minus 1, as a whole percent; and the days a doubling takes at that rate.',
+    fn: (growth) => {
+      const weeks = growth.filter((r) => r.week_complete === true || r.week_complete === 'true');
+      return ['new_learners', 'signups', 'active_learners', 'habit_learners'].map((metric) => {
+        const end = weeks[weeks.length - 1], start = weeks[weeks.length - 4];
+        if (!end || !start) return { metric, from_week: null, to_week: null, start: null, end: null, weekly_pct: null, doubling_days: null };
+        const a = Number(start[metric]), b = Number(end[metric]);
+        const rateW = a > 0 && b > 0 ? Math.pow(b / a, 1 / 3) - 1 : null;
+        return {
+          metric, from_week: start.week, to_week: end.week, start: a, end: b,
+          weekly_pct: rateW === null ? null : Math.round(rateW * 100),
+          doubling_days: rateW !== null && rateW > 0 ? Math.round((7 * Math.log(2)) / Math.log(1 + rateW)) : null,
+        };
+      });
+    },
+  });
+
+  dash.calc('weekly_growth', {
+    inputs: ['growth'],
+    title: 'Growth on the week before',
+    description: 'For each finished week, (this week − last week) ÷ last week, as a whole percent. Blank when last week was zero.',
+    fn: (growth) => {
+      const weeks = growth.filter((r) => r.week_complete === true || r.week_complete === 'true');
+      const pct = (a, b) => (Number(b) > 0 ? Math.round((100 * (Number(a) - Number(b))) / Number(b)) : null);
+      return weeks.slice(1).map((r, i) => ({
+        week: r.week,
+        new_learners_pct: pct(r.new_learners, weeks[i].new_learners),
+        signups_pct: pct(r.signups, weeks[i].signups),
+        active_learners_pct: pct(r.active_learners, weeks[i].active_learners),
+        habit_learners_pct: pct(r.habit_learners, weeks[i].habit_learners),
+      }));
+    },
+  });
+
+  dash.calc('rolling_growth', {
+    inputs: ['daily'],
+    title: 'Last 7 days against the 7 before',
+    description: 'For each finished day, the total of that day and the 6 before, against the 7 days before those, as a whole percent.',
+    fn: (daily) => {
+      const days = daily.filter((r) => r.day_complete === true || r.day_complete === 'true');
+      const sum = (from, to, k) => days.slice(from, to).reduce((t, r) => t + (Number(r[k]) || 0), 0);
+      const out = [];
+      for (let i = 13; i < days.length; i++) {
+        const row = { day: days[i].day };
+        for (const k of ['new_learners', 'signups']) {
+          const now = sum(i - 6, i + 1, k), before = sum(i - 13, i - 6, k);
+          row[k + '_7d'] = now;
+          row[k + '_prev_7d'] = before;
+          row[k + '_pct'] = before > 0 ? Math.round((100 * (now - before)) / before) : null;
+        }
+        out.push(row);
+      }
+      return out;
+    },
+  });
+
   window.lpRow = (id, metric) => {
     const d = dash.data(id);
     return d.status === 'ok' ? d.data.find((r) => r.metric === metric) : null;
@@ -352,6 +442,116 @@
       document.createTextNode(` the week before), and `), val('habit_learners', 'value', fmtN(h.value)),
       document.createTextNode(` practised on two or more days. ${grew && !kept ? 'Growth is new people arriving, not people staying.' : kept ? 'More of them are staying, too.' : ''}`),
     );
+  });
+
+  const paceRow = (m) => { const c = dash.data('growth_pace'); return c.status === 'ok' && c.data ? c.data.find((x) => x.metric === m) : null; };
+  const pctText = (v) => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v) + '%';
+
+  dash.draw('paceTake', (el) => {
+    const n = paceRow('new_learners'), s = paceRow('signups'), h = paceRow('habit_learners');
+    if (!n || n.weekly_pct === null || !s) { el.textContent = '—'; return; }
+    const v = (m, f, text) => mark('span', text, { 'data-source': 'growth_pace', 'data-field': f, 'data-where': 'metric=' + m });
+    const parts = [
+      document.createTextNode('Over the last three finished weeks, new learners grew '), v('new_learners', 'weekly_pct', pctText(n.weekly_pct)),
+      document.createTextNode(' a week and sign-ups '), v('signups', 'weekly_pct', s.weekly_pct === null ? '—' : pctText(s.weekly_pct)),
+      document.createTextNode(` a week, well above the ${GREAT_WEEKLY}% that counts as exceptional. `),
+    ];
+    if (h && h.weekly_pct !== null && h.weekly_pct < GOOD_WEEKLY[0]) parts.push(document.createTextNode('Learners with a habit grew '), v('habit_learners', 'weekly_pct', pctText(h.weekly_pct)), document.createTextNode(' a week: the top of the funnel is growing, the habit isn\u2019t.'));
+    const slower = Math.min(n.weekly_pct, s.weekly_pct === null ? n.weekly_pct : s.weekly_pct);
+    if (slower < GREAT_WEEKLY) parts.splice(4, 1, document.createTextNode(slower >= GOOD_WEEKLY[0] ? ' a week, a good pace. ' : ' a week, below the 5\u20137% that counts as good. '));
+    el.replaceChildren(...parts);
+  });
+
+  dash.draw('pace', (el) => {
+    const r = paceRow(el.dataset.metric);
+    el.classList.toggle('dash-skeleton', dash.data('growth').status === 'loading');
+    if (!r || r.weekly_pct === null) { el.replaceChildren(document.createTextNode('—')); return; }
+    el.replaceChildren(mark('span', pctText(r.weekly_pct), { 'data-source': 'growth_pace', 'data-field': 'weekly_pct', 'data-where': 'metric=' + r.metric }), mark('span', ' a week', { class: 'lp-gwhen' }));
+    el.style.color = r.weekly_pct >= GOOD_WEEKLY[0] ? 'var(--color-ok)' : r.weekly_pct < 0 ? 'var(--color-bad)' : '';
+  });
+
+  dash.draw('paceNote', (el) => {
+    const r = paceRow(el.dataset.metric);
+    if (!r || r.start === null) { el.replaceChildren(); return; }
+    const v = (f, text) => mark('span', text, { 'data-source': 'growth_pace', 'data-field': f, 'data-where': 'metric=' + r.metric });
+    el.replaceChildren(
+      v('start', fmtN(r.start)), document.createTextNode(` (${weekOf(r.from_week)}) to `), v('end', fmtN(r.end)), document.createTextNode(` (${weekOf(r.to_week)})`),
+      ...(r.doubling_days ? [document.createTextNode('; doubles every '), v('doubling_days', fmtN(r.doubling_days)), document.createTextNode(' days')] : []),
+    );
+  });
+
+  // Percent-change chart shared by the two speed charts: bars or lines around zero, the 5–7% band, the 10% line.
+  const speedAxes = (svg, x, y, W, m, H) => {
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => v + '%').tickSize(-(W - m.l - m.r))).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').attr('stroke', 'var(--cds-chart-grid)'));
+    svg.append('rect').attr('x', m.l).attr('width', W - m.l - m.r).attr('y', y(GOOD_WEEKLY[1])).attr('height', Math.max(1, y(GOOD_WEEKLY[0]) - y(GOOD_WEEKLY[1]))).style('fill', 'var(--color-ok)').attr('opacity', 0.25);
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(GREAT_WEEKLY)).attr('y2', y(GREAT_WEEKLY)).attr('stroke', 'var(--cds-chart-reference)').attr('stroke-dasharray', '4 3');
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', 'var(--cds-chart-axis)');
+  };
+
+  dash.draw('wowChart', (el) => {
+    const d = dash.data('weekly_growth');
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    if (d.status !== 'ok' || !d.data) { if (d.status === 'error') el.replaceChildren(mark('p', 'This part didn\u2019t load.', { class: 'lp-fail' })); return; }
+    const rows = d.data;
+    const keys = ['new_learners_pct', 'signups_pct'];
+    const H = 250, m = { t: 22, r: 8, b: 24, l: 44 };
+    const { W, svg, tip } = lpFrame(el, H);
+    svg.attr('aria-label', 'Bars of week-over-week growth in new learners and sign-ups, with a band at 5 to 7 percent.');
+    const vals = rows.flatMap((r) => keys.map((k) => r[k])).filter((v) => v !== null);
+    const y = d3.scaleLinear().domain([Math.min(0, d3.min(vals)), Math.max(GREAT_WEEKLY, d3.max(vals))]).nice().range([H - m.b, m.t]);
+    const x = d3.scaleBand().domain(rows.map((r) => r.week)).range([m.l, W - m.r]).padding(0.25);
+    const xi = d3.scaleBand().domain(keys).range([0, x.bandwidth()]).padding(0.1);
+    speedAxes(svg, x, y, W, m, H);
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickFormat(weekOf).tickSize(0)).call((g) => g.select('.domain').remove());
+    keys.forEach((k, i) => rows.forEach((r) => {
+      if (r[k] === null) return;
+      const v = r[k];
+      svg.append('rect').attr('x', x(r.week) + xi(k)).attr('width', xi.bandwidth()).attr('y', y(Math.max(0, v))).attr('height', Math.abs(y(v) - y(0))).attr('rx', 1.5).style('fill', dash.colors[i]);
+      svg.append('text').attr('x', x(r.week) + xi(k) + xi.bandwidth() / 2).attr('y', v >= 0 ? y(v) - 4 : y(v) + 12).attr('text-anchor', 'middle').text(pctText(v));
+    }));
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const i = Math.max(0, Math.min(rows.length - 1, Math.floor((px - m.l) / x.step())));
+        const r = rows[i];
+        const t = (v) => (v === null ? 'no week before' : pctText(v));
+        lpTip(el, tip, x(r.week) + x.bandwidth() / 2, [mark('b', 'Week of ' + weekOf(r.week)), document.createElement('br'), document.createTextNode('New learners: ' + t(r.new_learners_pct)), document.createElement('br'), document.createTextNode('Sign-ups: ' + t(r.signups_pct)), document.createElement('br'), document.createTextNode('Practised: ' + t(r.active_learners_pct)), document.createElement('br'), document.createTextNode('With a habit: ' + t(r.habit_learners_pct))]);
+      })
+      .on('pointerleave', () => { tip.hidden = true; });
+  });
+
+  dash.draw('rollingChart', (el) => {
+    const d = dash.data('rolling_growth');
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    if (d.status !== 'ok' || !d.data) { if (d.status === 'error') el.replaceChildren(mark('p', 'This part didn\u2019t load.', { class: 'lp-fail' })); return; }
+    const rows = d.data.map((r) => ({ ...r, date: parseDay(r.day) }));
+    if (!rows.length) { el.replaceChildren(mark('p', 'Needs 14 finished days.', { class: 'lp-note' })); return; }
+    const keys = ['new_learners_pct', 'signups_pct'];
+    const H = 250, m = { t: 22, r: 40, b: 24, l: 44 };
+    const { W, svg, tip } = lpFrame(el, H);
+    svg.attr('aria-label', 'Lines of each day\u2019s last 7 days against the 7 before, for new learners and sign-ups.');
+    const vals = rows.flatMap((r) => keys.map((k) => r[k])).filter((v) => v !== null);
+    const y = d3.scaleLinear().domain([Math.min(0, d3.min(vals)), Math.max(GREAT_WEEKLY, d3.max(vals))]).nice().range([H - m.b, m.t]);
+    const x = d3.scaleUtc().domain(d3.extent(rows, (r) => r.date)).range([m.l, W - m.r]);
+    speedAxes(svg, x, y, W, m, H);
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(W < 520 ? 3 : 5).tickFormat(fmtDay).tickSize(0)).call((g) => g.select('.domain').remove());
+    keys.forEach((k, i) => {
+      const pts = rows.filter((r) => r[k] !== null);
+      svg.append('path').datum(pts).attr('fill', 'none').style('stroke', dash.colors[i]).attr('stroke-width', 2).attr('d', d3.line().x((r) => x(r.date)).y((r) => y(r[k])));
+      const last = pts[pts.length - 1];
+      if (last) svg.append('text').attr('x', x(last.date) + 4).attr('y', y(last[k]) + 4).style('fill', dash.colors[i]).text(pctText(last[k]));
+    });
+    const hover = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).attr('stroke', 'var(--cds-chart-reference)').attr('opacity', 0);
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const i = d3.bisectCenter(rows.map((r) => +r.date), +x.invert(px));
+        const r = rows[i];
+        hover.attr('x1', x(r.date)).attr('x2', x(r.date)).attr('opacity', 1);
+        const t = (v) => (v === null ? '—' : pctText(v));
+        lpTip(el, tip, x(r.date), [mark('b', '7 days to ' + fmtDay(r.date)), document.createElement('br'), document.createTextNode(`New learners: ${r.new_learners_7d} against ${r.new_learners_prev_7d} (${t(r.new_learners_pct)})`), document.createElement('br'), document.createTextNode(`Sign-ups: ${r.signups_7d} against ${r.signups_prev_7d} (${t(r.signups_pct)})`)]);
+      })
+      .on('pointerleave', () => { tip.hidden = true; hover.attr('opacity', 0); });
   });
 
   dash.draw('gval', (el) => {

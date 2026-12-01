@@ -140,6 +140,7 @@ Write for the owner, in plain language, short:
 1. **Headline**: one or two sentences, the most important change since the last check.
 2. **Is it growing?** The owner reads this as a CEO would, so answer these first, week over week, from finished weeks only (the dashboard's growth data, `dashboard/data/growth.json`), each with its trend over the last 4–6 weeks:
    - **New learners**: people finishing a first lesson each week, and confirmed sign-ups. Growing?
+   - **Growth speed**: the weekly growth rate compounded over the last three finished weeks (and the days a doubling takes), each finished week's change on the one before, and the last 7 days against the 7 before. For scale, 5–7% a week is good and 10% exceptional (Paul Graham, "Startup = Growth"). Say whether the pace is speeding up or slowing, and that early rates from a small base fall as numbers grow.
    - **Activation**: share of new app visitors who finish a lesson in their first 7 days.
    - **Retention**: share of each week's new learners who came back within 7 days, and who were still practising in week 2. Only cohorts that have had their full window count. This is the number that decides whether growth compounds.
    - **Habit (the north star)**: learners who finished lessons on 2 or more days in the week.

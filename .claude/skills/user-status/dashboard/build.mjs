@@ -70,10 +70,15 @@ out('weekly', week, meta(query('posthog_weekly.sql'), query('supabase_weekly.sql
 
 // Day by day, PostHog and Supabase side by side.
 const sbDaily = Object.fromEntries(json('raw/supabase_daily.json').map((r) => [r.day, r]));
+const newDaily = Object.fromEntries(psv('raw/posthog_new_daily.psv').map((r) => [r.day, r.new_learners]));
+const ranDay = ranAt.slice(0, 10);
 const daily = psv('raw/posthog_daily.psv').map((r) => {
   const s = sbDaily[r.day] ?? {};
   return {
     day: r.day,
+    // Today is still going: the growth line leaves it out.
+    day_complete: r.day < ranDay,
+    new_learners: newDaily[r.day] ?? 0,
     site_visitors: r.site_visitors, app_visitors: r.app_visitors, deep_linked: r.deep_linked,
     started_lesson: r.started_lesson, finished_lesson: r.finished_lesson, lessons_completed: r.lessons_completed,
     saw_plans: r.saw_plans, started_checkout: r.started_checkout, bought: r.bought,
@@ -81,7 +86,7 @@ const daily = psv('raw/posthog_daily.psv').map((r) => {
     lessons_synced: num(s.lessons_synced), returning_learners: num(s.returning_learners),
   };
 });
-out('daily', daily, meta(query('posthog_daily.sql'), query('supabase_daily.sql')));
+out('daily', daily, meta(query('posthog_daily.sql'), query('posthog_new_daily.sql'), query('supabase_daily.sql')));
 
 // Where people quit, with signed-in learners' accuracy.
 const acc = Object.fromEntries(json('raw/supabase_lessons.json').map((r) => [r.lesson_id, r]));
