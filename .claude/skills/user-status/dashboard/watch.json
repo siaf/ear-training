@@ -1,5 +1,11 @@
 [
  {
+  "item": "Higher or Lower quits on iPhone",
+  "why": "Once the silent-switch fix ships: Safari plays through the silent switch, and an unanswered first question shows \"Can't hear anything?\" (no_sound_hint_shown). Do iPhone quits with nothing answered drop?",
+  "baseline": "14 days to 2 Dec: 21 quits in practice, 13 with no answer, mostly iPhone Safari after 5–30 s",
+  "since": "2026-12-02"
+ },
+ {
   "item": "Match the Pitch finish rate",
   "why": "Coaching shipped 1 Dec. First day: 8 of 15 starts finished, 4 quits by 3 people (3 of them a mic problem).",
   "baseline": "9 of 27 starts finished on 30 Nov–1 Dec, 7 quits by 5 people",
