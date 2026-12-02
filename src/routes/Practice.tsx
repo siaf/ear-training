@@ -20,12 +20,16 @@ import { gradeGrid } from '../lib/rhythmGrader';
 import { encodeGrid } from '../lib/rhythmPatterns';
 import { SingDifficulty, effectiveSingTolerance } from './Settings';
 import { resultLine, type SingResult } from '../lib/singCoach';
+import { phCapture } from '../lib/posthog';
 import { DegreeNotation, DEFAULT_DEGREE_NOTATION, formatDegree, formatDegreeText } from '../lib/degreeNotation';
 import {
   INTERLEAVE_CATEGORY_LABELS,
   type InterleaveCategory,
 } from '../lib/interleaving';
 
+
+/** How long the first question waits for an answer before asking whether the sound is on. */
+const NO_SOUND_HINT_MS = 8000;
 interface Props {
   level: CurriculumLevel;
   question: Question | null;
@@ -228,6 +232,25 @@ export default function Practice({
   // Read Music and Guitar lessons: something to look at instead of something to hear.
   // Their answer buttons answer on the first tap, like a flashcard.
   const isVisual = level.type === 'reading' || level.type === 'fretboard';
+
+  // "Can't hear it?" Most people who left the first lesson did so on an iPhone without
+  // answering anything: no sound, usually the silent switch (lib/audioSession.ts now plays
+  // through it on iOS 16.4+). If the first question of a lesson has a sound to answer and
+  // nobody has answered it after a few seconds, say what to check.
+  const [noSoundHint, setNoSoundHint] = useState(false);
+  const listenQuestion = !!question && !isVisual && question.responseMode !== 'sing' && question.responseMode !== 'tap';
+  const firstQuestion = answered === 0;
+  useEffect(() => {
+    setNoSoundHint(false);
+    // Picking an answer (even before submitting) means they heard it.
+    if (!listenQuestion || !firstQuestion || showFeedback || selectedAnswer !== null) return;
+    const t = window.setTimeout(() => {
+      setNoSoundHint(true);
+      phCapture('no_sound_hint_shown', { level_id: level.id });
+    }, NO_SOUND_HINT_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question?.id, listenQuestion, firstQuestion, showFeedback, selectedAnswer]);
   const tapAnswer = question?.responseMode === 'tap_staff' || question?.responseMode === 'tap_fret' || question?.responseMode === 'tap_rhythm';
 
   // Keyboard shortcuts: 1-9 to pick an option, Space/Enter to submit or advance.
@@ -686,6 +709,11 @@ export default function Practice({
                 }}
               >
                 {isPlayingScale ? 'New key — listen' : 'What did you hear?'}
+              </div>
+            )}
+            {noSoundHint && !showFeedback && (
+              <div role="status" style={{ fontSize: mobile ? 13 : 15, color: 'var(--ink-2)', textAlign: 'center', maxWidth: 360, lineHeight: 1.45, marginTop: 6 }}>
+                Can't hear anything? Turn your volume up (on an iPhone, also check the silent switch on the side), then tap play to hear it again.
               </div>
             )}
           </div>

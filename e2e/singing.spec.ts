@@ -229,3 +229,29 @@ test('Find Home never replays its answer, and has no headphones switch', async (
   await expect(page.getByText(/here’s the note again/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /headphones/ })).toHaveCount(0);
 });
+
+// The microphone needs Safari's "play-and-record" session; Safari can leave it there, and
+// that session obeys the silent switch again, so the app puts "playback" back afterwards.
+test('the microphone switches Safari to play-and-record only while it listens', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  await page.addInitScript(() => {
+    const w = window as unknown as { __sessionTypes: string[] };
+    w.__sessionTypes = [];
+    let type = 'auto';
+    Object.defineProperty(navigator, 'audioSession', {
+      configurable: true,
+      value: { get type() { return type; }, set type(t: string) { type = t; w.__sessionTypes.push(t); } },
+    });
+  });
+  await fakeMic(page, 246.94); // never the A3 asked for
+  await seed(page, BASICS, { voiceCheckedAt: 1, voiceNote: 'A3' });
+  await openApp(page, '/?start=voice_match_pitch');
+  await pastIntro(page);
+  const current = () => page.evaluate(() => (navigator as unknown as { audioSession: { type: string } }).audioSession.type);
+  await expect.poll(current, { timeout: 8_000 }).toBe('play-and-record');
+  // The replayed note (4 s of singing off) must not take the session away from the mic.
+  await expect(page.getByText(/here’s the note again/)).toBeVisible({ timeout: 12_000 });
+  expect(await current()).toBe('play-and-record');
+  await page.getByRole('button', { name: 'skip question' }).click();
+  await expect.poll(current).toBe('playback');
+});

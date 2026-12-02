@@ -3,6 +3,7 @@ import type { AcousticKind } from './types';
 import { startPitchDetect, type ListenHandle, type PitchListener } from './lib/pitchDetect';
 import { midiToNote } from './lib/pitch';
 import { degreeSemitones, resolutionDegree } from './lib/stability';
+import { audioSessionForListening, audioSessionForPlayback } from './lib/audioSession';
 
 // Note frequencies and intervals
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -382,6 +383,8 @@ class AudioEngine {
   }
 
   async initialize() {
+    // Before Tone starts the context: on iPhone Safari, play through the silent switch.
+    audioSessionForPlayback();
     if (!this.initialized) {
       await Tone.start();
       this.initialized = true;
@@ -542,10 +545,17 @@ class AudioEngine {
     await this.initialize();
     // Share the AudioContext with Tone so iOS doesn't create a second one that quietly suspends.
     const rawCtx = (Tone.context as unknown as { rawContext: AudioContext }).rawContext;
-    return startPitchDetect(rawCtx, onPitch, {
-      gate: () => !this.isMicBlocked(),
-      onDeadMic,
-    });
+    const release = audioSessionForListening();
+    try {
+      const handle = await startPitchDetect(rawCtx, onPitch, {
+        gate: () => !this.isMicBlocked(),
+        onDeadMic,
+      });
+      return { stop: () => { handle.stop(); release(); } };
+    } catch (err) {
+      release();
+      throw err;
+    }
   }
 
   private getAcousticSynth(): Tone.PolySynth {

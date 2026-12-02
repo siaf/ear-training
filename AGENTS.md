@@ -70,7 +70,7 @@ Run all three before deploying. Nothing runs them for you: there's no CI for tes
 | File | Covers |
 |---|---|
 | `audio.spec.ts` | The real audio engine: sound while samples download, failed downloads, samples taking over, replaying rhythms |
-| `lesson.spec.ts` | Onboarding, deep links, a full 12-question lesson with no samples available, Replay during a rhythm, tapping a rhythm back as a learner would (a steady 0–150 ms behind each sound must pass), and the same-or-different rhythm lessons (easy differences, then moved hits) with their steady click and Replay |
+| `lesson.spec.ts` | Onboarding, deep links, a full 12-question lesson with no samples available, Replay during a rhythm, tapping a rhythm back as a learner would (a steady 0–150 ms behind each sound must pass), the same-or-different rhythm lessons (easy differences, then moved hits) with their steady click and Replay, asking Safari to play through the iPhone's silent switch (`src/lib/audioSession.ts`), and the "Can't hear anything?" hint when the first question of a lesson goes unanswered |
 | `fresh.spec.ts` | Old copies of the app (home-screen web apps keep running for days) reloading into the live build when a code file has gone, once, and never mid-lesson (`src/lib/freshVersion.ts`) |
 | `screens.spec.ts` | Path, stats, settings, paywall, Pro lessons staying locked |
 | `billing.spec.ts` | RevenueCat hearing only about signed-in accounts that Supabase's server confirms (nothing for visitors, no anonymous IDs), and recovering after a failed load |
@@ -101,6 +101,7 @@ Rules for browser tests:
 - Run new tests a few times with `--repeat-each=3`. Timing mistakes often pass on the first run.
 - Only one Playwright run at a time per checkout: runs share ports and `test-results/`. If something else holds ports 5190–5192, `E2E_PORT_BASE=5290 npm run test:e2e` moves all three servers.
 - Passing tests don't replace a check on a real iPhone for audio changes. Most production audio errors have come from Apple devices.
+- In Safari on an iPhone, web audio is muted by the silent switch unless the page asks otherwise. `src/lib/audioSession.ts` sets `navigator.audioSession.type` to `playback` before any sound and to `play-and-record` only while the microphone listens, then back (Safari can leave it on `play-and-record`, which obeys the switch again). The native iOS app sets its own session in `ios/App/App/AppDelegate.swift`, so this runs on the web only.
 
 ## Changing the curriculum
 

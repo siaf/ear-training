@@ -196,3 +196,58 @@ test('someone pressing "keep training" in a free tool is told the lesson picks u
   await expect(page.getByRole('button', { name: /let's go/i })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('note')).toHaveCount(0);
 });
+
+// Most people who left the first lesson did so on an iPhone without answering anything:
+// Safari's default audio session obeys the silent switch, so the lesson played and nobody
+// heard it. src/lib/audioSession.ts asks Safari for "playback" instead.
+async function fakeAudioSession(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __sessionTypes: string[] };
+    w.__sessionTypes = [];
+    let type = 'auto';
+    Object.defineProperty(navigator, 'audioSession', {
+      configurable: true,
+      value: {
+        get type() { return type; },
+        set type(t: string) { type = t; w.__sessionTypes.push(t); },
+      },
+    });
+  });
+}
+const sessionTypes = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => (window as unknown as { __sessionTypes: string[] }).__sessionTypes);
+
+test('a lesson asks Safari to play through the silent switch', async ({ page }) => {
+  await fakeAudioSession(page);
+  await openApp(page, '/?start=found_higher_lower');
+  await pastIntro(page);
+  await expect.poll(() => sessionTypes(page)).toContain('playback');
+  expect(await page.evaluate(() => (navigator as unknown as { audioSession: { type: string } }).audioSession.type)).toBe('playback');
+});
+
+test('nobody answering the first question after a few seconds hears what to check', async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await openApp(page, '/?start=found_higher_lower');
+  await pastIntro(page);
+  const hint = page.getByText(/Can't hear anything\?/);
+  await expect(hint).toHaveCount(0);
+  await expect(hint).toBeVisible({ timeout: 12_000 });
+  const events = await page.evaluate(() => (window as unknown as { __fifthsEvents: { event: string; level_id?: string }[] }).__fifthsEvents.filter((e) => e.event === 'no_sound_hint_shown'));
+  expect(events).toEqual([expect.objectContaining({ level_id: 'found_higher_lower' })]);
+
+  // Picking an answer puts it away: they heard it.
+  await page.getByRole('button', { name: /^higher/i }).click();
+  await expect(hint).toHaveCount(0);
+  await page.getByRole('button', { name: 'submit' }).click();
+  await expect(hint).toHaveCount(0);
+});
+
+test('someone who answers straight away never sees the sound hint', async ({ page }) => {
+  await openApp(page, '/?start=found_higher_lower');
+  await pastIntro(page);
+  await expect(page.getByRole('button', { name: /^higher/i })).toBeEnabled({ timeout: 20_000 });
+  await page.getByRole('button', { name: /^higher/i }).click();
+  await page.getByRole('button', { name: 'submit' }).click();
+  await page.waitForTimeout(9_000);
+  await expect(page.getByText(/Can't hear anything\?/)).toHaveCount(0);
+});
