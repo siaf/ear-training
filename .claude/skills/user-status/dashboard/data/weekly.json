@@ -3,20 +3,20 @@
   {
    "metric": "signups",
    "label": "Sign-ups",
-   "this_week": 33,
+   "this_week": 35,
    "last_week": 18,
    "better": "up",
    "source": "Supabase",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "learners",
    "label": "Signed-in learners with a lesson",
-   "this_week": 28,
+   "this_week": 30,
    "last_week": 20,
    "better": "up",
    "source": "Supabase",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "returning_learners",
@@ -25,61 +25,61 @@
    "last_week": 2,
    "better": "up",
    "source": "Supabase",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "lessons_synced",
    "label": "Lessons by signed-in learners",
-   "this_week": 318,
-   "last_week": 217,
+   "this_week": 366,
+   "last_week": 238,
    "better": "up",
    "source": "Supabase",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "site_visitors",
    "label": "People on fifths.io",
-   "this_week": 588,
-   "last_week": 381,
+   "this_week": 628,
+   "last_week": 394,
    "better": "up",
    "source": "PostHog",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "app_visitors",
    "label": "People in the app",
    "this_week": 151,
-   "last_week": 69,
+   "last_week": 80,
    "better": "up",
    "source": "PostHog",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "finished_lesson",
    "label": "People who finished a lesson",
-   "this_week": 70,
-   "last_week": 33,
+   "this_week": 72,
+   "last_week": 35,
    "better": "up",
    "source": "PostHog",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "lessons_completed",
    "label": "Lessons finished",
-   "this_week": 411,
-   "last_week": 195,
+   "this_week": 439,
+   "last_week": 237,
    "better": "up",
    "source": "PostHog",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "saw_plans",
    "label": "Saw the plans",
-   "this_week": 15,
-   "last_week": 6,
+   "this_week": 13,
+   "last_week": 7,
    "better": "up",
    "source": "PostHog",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "started_checkout",
@@ -88,7 +88,7 @@
    "last_week": 2,
    "better": "up",
    "source": "PostHog",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "bought",
@@ -97,22 +97,22 @@
    "last_week": 0,
    "better": "up",
    "source": "PostHog",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   },
   {
    "metric": "accounts_total",
    "label": "Accounts in total",
-   "this_week": 81,
+   "this_week": 85,
    "last_week": null,
    "better": "up",
    "source": "Supabase",
-   "ran_at": "2026-12-01T21:35:00Z"
+   "ran_at": "2026-12-02T21:47:00Z"
   }
  ],
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-01T21:35:00Z"
+   "value": "2026-12-02T21:47:00Z"
   },
   {
    "label": "Leaves out",

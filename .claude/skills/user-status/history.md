@@ -95,3 +95,15 @@ One entry per check, newest last. Aggregates only: no names, emails or account i
   - A refused mic offers "ask again" (reopens the lesson so the browser asks) or, when the site is blocked, steps for that browser. Check: `mic_ask_again` (with `denial`), and whether those people then reach a `sing_attempt` matched; fewer repeat `mic_failed` from one person.
   - Match the Pitch coaching: starts on the hummed note (`voiceNote` setting), live "about 2 semitones high — slide down", note replays after 4 s of singing off (max 4), headphones mode with a speaker check, result line "in tune — 12¢ sharp" / "you were about 2 semitones low", personal allowance 100 → 80 → 65 → lesson (50–55¢). Check: Match the Pitch finish rate (baseline 30 days to 1 Dec: 40 of 76 singing-link arrivals finished a singing lesson, 41 of 59 via the path; 9 of 27 starts finished in the 1 Dec window); `sing_attempt` median_abs_cents and tolerance_cents for skipped vs matched; `sing_allowance_changed` (tighter vs looser); `sing_headphones` (why: tapped vs speaker; many "speaker" means the check is too eager).
   - Not yet checked on a real iPhone (replay and headphones mode). Ask the owner.
+
+## 2026-12-02 ~21:45 UTC (window since 2026-12-01 19:40 UTC, ~26 h)
+
+- Sign-ups (Supabase): 5, all Google, all confirmed; two did 34 and 39 lessons on day one. 85 accounts in total.
+- Signed-in learners: 9 synced 112 lessons (avg accuracy 71%). Returning: 4 learners (signed up 28–30 Nov) did 18 lessons. Supabase shows 4 returning learners on each of 30 Nov, 1 and 2 Dec, against 0–3 a day before the reminder emails began (30 Nov). "Missed a day" emails: 13 sent, 3 opened, 2 clicked in total.
+- Traffic (PostHog): 135 people on fifths.io, 33 in the app, 14 straight into a lesson; 22 started a lesson, 14 finished; 118 lessons finished.
+- Plans and purchases: 1 saw the plans, no checkouts, no purchases.
+- Growth: finished weeks unchanged (23 Nov week: 60 new learners; its came-back figure completes 7 Dec). This week so far (Mon–Wed): 29 new learners, 12 confirmed sign-ups, and 5 learners with a habit (2+ days), already the most of any week (1–3 before). Last 7 finished days against the 7 before: new learners 68 vs 31 (PostHog, partly the 25 Nov tracking move), sign-ups 33 vs 18 (Supabase; both windows after the 15 Nov wall change; 28 Nov holds 3 of the owner's test accounts).
+- Singing coaching, first full day: Match the Pitch 8 of 15 starts finished (was 9 of 27), 4 quits by 3 people, 3 of them a mic problem. 46 notes matched by 9 people (allowance averaged 85¢); 11 learners' allowance tightened (to 80¢ or 65¢), none widened. Headphones mode unused. One "ask again" (Chrome). Stable or Unstable 62% over 25 runs (was 52%).
+- Worst quits (7 days): Higher or Lower (23 quits, 16 people), Match the Pitch (17, 13; mostly before the release), Stable or Unstable (12, 7), Harmonic 4ths & 5ths (11, 10).
+- Sentry: new FIFTHS-WEB-26, one "Failed to fetch" to Supabase on /practice (release 62863c9): a network drop. FIFTHS-WEB-25 (tools) hasn't recurred since the 1 Dec site deploy.
+- Dashboard refreshed (all 11 datasets).

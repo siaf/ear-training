@@ -1,16 +1,6 @@
 {
  "rows": [
   {
-   "day": "2026-11-02",
-   "singers_started": 0,
-   "singers_finished": 0,
-   "mic_failed_people": 0,
-   "asked_again_people": 0,
-   "questions_matched": 0,
-   "questions_skipped": 0,
-   "questions_left": 0
-  },
-  {
    "day": "2026-11-03",
    "singers_started": 2,
    "singers_finished": 2,
@@ -299,12 +289,22 @@
    "questions_matched": 84,
    "questions_skipped": 8,
    "questions_left": 5
+  },
+  {
+   "day": "2026-12-02",
+   "singers_started": 12,
+   "singers_finished": 7,
+   "mic_failed_people": 3,
+   "asked_again_people": 1,
+   "questions_matched": 92,
+   "questions_skipped": 13,
+   "questions_left": 3
   }
  ],
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-01T21:35:00Z"
+   "value": "2026-12-02T21:47:00Z"
   },
   {
    "label": "Leaves out",

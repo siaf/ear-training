@@ -3,102 +3,102 @@
   {
    "lesson_id": "found_higher_lower",
    "lesson": "Higher or Lower",
-   "started": 69,
-   "completed": 48,
-   "finish_rate": 0.6956521739130435,
-   "quit": 22,
-   "quitters": 17,
-   "avg_accuracy": 94
-  },
-  {
-   "lesson_id": "int_harmonic_4ths_5ths",
-   "lesson": "Harmonic: Fourths, Fifths and Octaves",
-   "started": 42,
-   "completed": 9,
-   "finish_rate": 0.21428571428571427,
-   "quit": 21,
-   "quitters": 12,
-   "avg_accuracy": 53
-  },
-  {
-   "lesson_id": "ton_stable_unstable",
-   "lesson": "Stable or Unstable",
-   "started": 51,
-   "completed": 27,
-   "finish_rate": 0.5294117647058824,
-   "quit": 16,
-   "quitters": 9,
-   "avg_accuracy": 52
+   "started": 70,
+   "completed": 47,
+   "finish_rate": 0.6714285714285714,
+   "quit": 23,
+   "quitters": 16,
+   "avg_accuracy": 93
   },
   {
    "lesson_id": "voice_match_pitch",
    "lesson": "Match the Pitch",
-   "started": 108,
-   "completed": 52,
-   "finish_rate": 0.48148148148148145,
-   "quit": 15,
+   "started": 113,
+   "completed": 55,
+   "finish_rate": 0.48672566371681414,
+   "quit": 17,
    "quitters": 13,
    "avg_accuracy": 99
   },
   {
+   "lesson_id": "ton_stable_unstable",
+   "lesson": "Stable or Unstable",
+   "started": 53,
+   "completed": 25,
+   "finish_rate": 0.4716981132075472,
+   "quit": 12,
+   "quitters": 7,
+   "avg_accuracy": 62
+  },
+  {
+   "lesson_id": "int_harmonic_4ths_5ths",
+   "lesson": "Harmonic: Fourths, Fifths and Octaves",
+   "started": 30,
+   "completed": 11,
+   "finish_rate": 0.36666666666666664,
+   "quit": 11,
+   "quitters": 10,
+   "avg_accuracy": 58
+  },
+  {
    "lesson_id": "voice_resting_tone",
    "lesson": "Find Home",
-   "started": 37,
+   "started": 35,
    "completed": 22,
-   "finish_rate": 0.5945945945945946,
-   "quit": 10,
+   "finish_rate": 0.6285714285714286,
+   "quit": 9,
    "quitters": 6,
    "avg_accuracy": 97
   },
   {
    "lesson_id": "found_same_diff",
    "lesson": "Same or Different",
-   "started": 41,
-   "completed": 54,
-   "finish_rate": 1,
-   "quit": 5,
-   "quitters": 3,
-   "avg_accuracy": 97
+   "started": 45,
+   "completed": 41,
+   "finish_rate": 0.9111111111111111,
+   "quit": 7,
+   "quitters": 4,
+   "avg_accuracy": 96
   },
   {
    "lesson_id": "found_consonance",
    "lesson": "Smooth or Rough",
-   "started": 113,
-   "completed": 107,
-   "finish_rate": 0.9469026548672567,
-   "quit": 4,
-   "quitters": 1,
+   "started": 125,
+   "completed": 114,
+   "finish_rate": 0.912,
+   "quit": 6,
+   "quitters": 2,
    "avg_accuracy": 64
   },
   {
    "lesson_id": "int_all_melodic_asc",
    "lesson": "All Intervals: Melodic (Ascending)",
-   "started": 17,
-   "completed": 11,
-   "finish_rate": 0.6470588235294118,
+   "started": 20,
+   "completed": 12,
+   "finish_rate": 0.6,
    "quit": 4,
    "quitters": 1,
-   "avg_accuracy": 24
+   "avg_accuracy": 23
   },
   {
    "lesson_id": "found_beating",
    "lesson": "In Tune or Beating",
-   "started": 31,
-   "completed": 28,
-   "finish_rate": 0.9032258064516129,
-   "quit": 3,
-   "quitters": 3,
-   "avg_accuracy": 89
+   "started": 33,
+   "completed": 31,
+   "finish_rate": 0.9393939393939394,
+   "quit": 2,
+   "quitters": 2,
+   "avg_accuracy": 90
   },
   {
-   "lesson_id": "voice_step_up",
-   "lesson": "Step Up, Step Back",
-   "started": 10,
-   "completed": 5,
-   "finish_rate": 0.5,
+   "lesson_id": "ton_stable_unstable_all",
+   "lesson": "Stable or Unstable: All Seven Notes",
+   "started": 20,
+   "completed": 12,
+   "finish_rate": 0.6,
    "quit": 2,
-   "quitters": 1,
-   "avg_accuracy": 28
+   "quitters": 2,
+   "avg_accuracy": 68
   },
   {
    "lesson_id": "voice_pentachord_major",
@@ -109,6 +109,16 @@
    "quit": 2,
    "quitters": 1,
    "avg_accuracy": null
+  },
+  {
+   "lesson_id": "int_melodic_4ths_5ths_asc",
+   "lesson": "Melodic: Fourths, Fifths and Octaves (Ascending)",
+   "started": 5,
+   "completed": 3,
+   "finish_rate": 0.6,
+   "quit": 2,
+   "quitters": 2,
+   "avg_accuracy": 78
   },
   {
    "lesson_id": "level_1",
@@ -123,58 +133,78 @@
   {
    "lesson_id": "ton_is_tonic",
    "lesson": "Is It the Tonic?",
-   "started": 14,
-   "completed": 12,
+   "started": 21,
+   "completed": 18,
    "finish_rate": 0.8571428571428571,
    "quit": 1,
    "quitters": 1,
-   "avg_accuracy": 67
-  },
-  {
-   "lesson_id": "ton_stable_unstable_all",
-   "lesson": "Stable or Unstable: All Seven Notes",
-   "started": 10,
-   "completed": 8,
-   "finish_rate": 0.8,
-   "quit": 1,
-   "quitters": 1,
-   "avg_accuracy": 71
+   "avg_accuracy": 62
   },
   {
    "lesson_id": "int_harmonic_5ths_octaves",
    "lesson": "Harmonic: Fifths and Octaves",
-   "started": 10,
-   "completed": 5,
-   "finish_rate": 0.5,
+   "started": 11,
+   "completed": 6,
+   "finish_rate": 0.5454545454545454,
    "quit": 1,
    "quitters": 1,
-   "avg_accuracy": 79
-  },
-  {
-   "lesson_id": "ton_major_minor_key",
-   "lesson": "Major or Minor Key",
-   "started": 14,
-   "completed": 13,
-   "finish_rate": 0.9285714285714286,
-   "quit": 0,
-   "quitters": 0,
-   "avg_accuracy": 55
+   "avg_accuracy": 84
   },
   {
    "lesson_id": "scale_degree_major_1",
    "lesson": "Major Scale Degrees 1-3-5",
+   "started": 8,
+   "completed": 7,
+   "finish_rate": 0.875,
+   "quit": 1,
+   "quitters": 1,
+   "avg_accuracy": 74
+  },
+  {
+   "lesson_id": "voice_skip_third",
+   "lesson": "Skip a Third",
+   "started": 4,
+   "completed": 2,
+   "finish_rate": 0.5,
+   "quit": 1,
+   "quitters": 1,
+   "avg_accuracy": 75
+  },
+  {
+   "lesson_id": "ton_major_minor_key",
+   "lesson": "Major or Minor Key",
+   "started": 18,
+   "completed": 18,
+   "finish_rate": 1,
+   "quit": 0,
+   "quitters": 0,
+   "avg_accuracy": 56
+  },
+  {
+   "lesson_id": "voice_step_up",
+   "lesson": "Step Up, Step Back",
+   "started": 10,
+   "completed": 7,
+   "finish_rate": 0.7,
+   "quit": 0,
+   "quitters": 0,
+   "avg_accuracy": 47
+  },
+  {
+   "lesson_id": "voice_step_down",
+   "lesson": "Step Down, Step Back",
    "started": 3,
    "completed": 3,
    "finish_rate": 1,
    "quit": 0,
    "quitters": 0,
-   "avg_accuracy": 69
+   "avg_accuracy": 83
   }
  ],
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-01T21:35:00Z"
+   "value": "2026-12-02T21:47:00Z"
   },
   {
    "label": "Leaves out",

@@ -2,64 +2,64 @@
  "rows": [
   {
    "source": "google.com",
-   "people": 561,
-   "reached_app": 107,
-   "finished_lesson": 65,
-   "signed_up": 14,
+   "people": 586,
+   "reached_app": 114,
+   "finished_lesson": 69,
+   "signed_up": 17,
    "saw_plans": 11,
    "reached_app_pct": 19,
    "finished_pct": 12,
-   "signed_up_pct": 2
+   "signed_up_pct": 3
   },
   {
    "source": "direct",
-   "people": 492,
+   "people": 534,
    "reached_app": 99,
-   "finished_lesson": 31,
-   "signed_up": 8,
+   "finished_lesson": 33,
+   "signed_up": 9,
    "saw_plans": 11,
-   "reached_app_pct": 20,
+   "reached_app_pct": 19,
    "finished_pct": 6,
    "signed_up_pct": 2
   },
   {
    "source": "chatgpt.com",
-   "people": 304,
-   "reached_app": 43,
-   "finished_lesson": 24,
+   "people": 301,
+   "reached_app": 45,
+   "finished_lesson": 26,
    "signed_up": 3,
    "saw_plans": 2,
-   "reached_app_pct": 14,
-   "finished_pct": 8,
+   "reached_app_pct": 15,
+   "finished_pct": 9,
    "signed_up_pct": 1
   },
   {
    "source": "bing.com",
-   "people": 91,
+   "people": 95,
    "reached_app": 8,
    "finished_lesson": 5,
    "signed_up": 0,
    "saw_plans": 1,
-   "reached_app_pct": 9,
+   "reached_app_pct": 8,
    "finished_pct": 5,
    "signed_up_pct": 0
   },
   {
    "source": "duckduckgo.com",
-   "people": 72,
-   "reached_app": 6,
+   "people": 79,
+   "reached_app": 7,
    "finished_lesson": 4,
    "signed_up": 0,
    "saw_plans": 0,
-   "reached_app_pct": 8,
-   "finished_pct": 6,
+   "reached_app_pct": 9,
+   "finished_pct": 5,
    "signed_up_pct": 0
   }
  ],
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-01T21:35:00Z"
+   "value": "2026-12-02T21:47:00Z"
   },
   {
    "label": "Leaves out",
