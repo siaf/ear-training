@@ -2,7 +2,7 @@
  {
   "item": "Higher or Lower quits on iPhone",
   "why": "Once the silent-switch fix ships: Safari plays through the silent switch, and an unanswered first question shows \"Can't hear anything?\" (no_sound_hint_shown). Do iPhone quits with nothing answered drop?",
-  "baseline": "14 days to 2 Dec: 21 quits in practice, 13 with no answer, mostly iPhone Safari after 5–30 s",
+  "baseline": "14 days to 2 Dec: 21 quits in practice, 14 with no answer, mostly iPhone Safari after 5–30 s",
   "since": "2026-12-02"
  },
  {
