@@ -5,6 +5,7 @@ import {
   createSmoother,
   firstVoiceAt,
   foldToward,
+  nearTo,
   followShare,
   hzToMidi,
   midiName,
@@ -105,6 +106,23 @@ describe('analyzeHold', () => {
     const points = sing([{ midi: 70, ms: 40 }, { midi: null, ms: 400 }, { midi: 60, ms: 1500 }]);
     expect(firstVoiceAt(points)).toBeGreaterThanOrEqual(430);
     expect(analyzeHold(points, 60, 50).onsetCents).toBeCloseTo(0, 0);
+  });
+
+  it('reports where the voice ended up, not the hunt on the way there', () => {
+    // Two semitones low for a second, one low for half, then on the note.
+    const hunt = sing([{ midi: 58, ms: 1000 }, { midi: 59, ms: 500 }, { midi: 60.05, ms: 1000 }]);
+    const h = analyzeHold(hunt, 60, 50);
+    expect(h.settledCents).toBeCloseTo(5, 0);
+    expect(h.onsetCents).toBeCloseTo(-200, 0);
+  });
+
+  it('reads a note within a sixth where it was sung, and further out as another octave', () => {
+    expect(nearTo(54, 60)).toBe(54); // a tritone low is low, not "a tritone high"
+    expect(nearTo(52.97, 60)).toBe(52.97); // stayed put while the tune jumped a fifth
+    expect(nearTo(51, 60)).toBe(51);
+    expect(nearTo(50, 60)).toBe(62); // a minor seventh below: read as a step above
+    expect(nearTo(48.3, 60)).toBeCloseTo(60.3);
+    expect(analyzeHold(sing([{ midi: 54, ms: 1500 }]), 60, 50).settledCents).toBeCloseTo(-600, 0);
   });
 
   it('never locks when the note is never reached', () => {

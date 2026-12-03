@@ -2,9 +2,9 @@
 
 import { useEffect } from 'react';
 
-export type Route = 'onboarding' | 'path' | 'practice' | 'results' | 'settings' | 'stats' | 'paywall' | 'review' | 'custom';
+export type Route = 'onboarding' | 'path' | 'practice' | 'results' | 'settings' | 'stats' | 'paywall' | 'review' | 'custom' | 'voice';
 
-const KNOWN: Route[] = ['onboarding', 'path', 'practice', 'results', 'settings', 'stats', 'paywall', 'review', 'custom'];
+const KNOWN: Route[] = ['onboarding', 'path', 'practice', 'results', 'settings', 'stats', 'paywall', 'review', 'custom', 'voice'];
 
 function basePath(): string {
   const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';

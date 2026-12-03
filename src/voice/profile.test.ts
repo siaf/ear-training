@@ -31,9 +31,10 @@ function readings(p: VoiceProfile, d: number, measure: 'accuracy' | 'bias' | 'se
 }
 
 describe('range', () => {
-  it('rounds a measured range inwards and keeps home inside it', () => {
+  it('rounds a measured range to whole notes and keeps home inside it', () => {
     const r = makeRange(50.2, 43.4, 62.8, T0);
-    expect(r).toMatchObject({ low: 44, high: 62, home: 50 });
+    expect(r).toMatchObject({ low: 43, high: 63, home: 50 });
+    expect(makeRange(40, 44, 60, T0).home).toBe(40); // a hum below the slide still counts as sung
   });
 
   it('falls back to the notes around the hum when the slides found too little', () => {

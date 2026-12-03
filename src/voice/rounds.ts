@@ -17,7 +17,7 @@ import {
   analyzeHold,
   analyzeNotes,
   firstVoiceAt,
-  foldToward,
+  nearTo,
   followShare,
   voicedMs,
   type NoteResult,
@@ -148,7 +148,7 @@ const upDown = (cents: number) => (cents > 0 ? 'down' : 'up');
 function liveHint(points: TracePoint[], target: number, lane: number): string | null {
   const last = points[points.length - 1];
   if (!last || last.midi === null) return null;
-  const cents = (foldToward(last.midi, target) - target) * 100;
+  const cents = (nearTo(last.midi, target) - target) * 100;
   if (Math.abs(cents) <= lane) return 'in tune — hold it';
   return `${describeCents(cents)} — slide ${upDown(cents)}`;
 }
@@ -183,7 +183,7 @@ function echoRun(spec: Extract<RoundSpec, { kind: 'echo' }>): Run {
     push(p) {
       points.push(p);
       if (matched) return;
-      const inLane = p.midi !== null && Math.abs(foldToward(p.midi, spec.target) - spec.target) * 100 <= spec.lane;
+      const inLane = p.midi !== null && Math.abs(nearTo(p.midi, spec.target) - spec.target) * 100 <= spec.lane;
       if (inLane) {
         if (holdStart === null) holdStart = p.t;
         lastIn = p.t;
@@ -507,7 +507,7 @@ function stepsRun(spec: Extract<RoundSpec, { kind: 'steps' }>): Run {
       const i = current();
       if (i >= spec.notes.length) return;
       const target = spec.notes[i];
-      const cents = p.midi === null ? null : (foldToward(p.midi, target) - target) * 100;
+      const cents = p.midi === null ? null : (nearTo(p.midi, target) - target) * 100;
       if (cents !== null && Math.abs(cents) <= spec.lane) {
         if (holdStart === null) { holdStart = p.t; holdCents = []; }
         holdCents.push(cents);
@@ -611,14 +611,22 @@ function phraseRun(spec: Extract<RoundSpec, { kind: 'phrase' }>): Run {
       if (!heard) return { ...result, ...NOT_HEARD };
       result.measures.phrase = share;
       result.headline = hits === counted.length ? `All ${hits} notes in tune` : `${hits} of ${counted.length} notes in tune`;
-      // The note furthest out, among those that came after another note: a jump to practise.
-      let worst = -1;
-      let worstBy = 0;
-      graded.forEach((n, i) => {
-        if (!n.graded || n.hit || i === 0) return;
-        const by = n.cents === null ? 250 : Math.abs(n.cents);
-        if (by > worstBy) { worst = i; worstBy = by; }
-      });
+      // The jump to practise: a note that slipped straight after one that was in tune, which
+      // is where the line went wrong (the notes after it often just follow it out). With
+      // several such slips, the furthest out. Failing that, the furthest-out note of all.
+      const slipOf = (afterHit: boolean) => {
+        let worst = -1;
+        let worstBy = 0;
+        graded.forEach((n, i) => {
+          if (!n.graded || n.hit || i === 0) return;
+          if (afterHit && !graded[i - 1].hit) return;
+          const by = n.cents === null ? 250 : Math.abs(n.cents);
+          if (by > worstBy) { worst = i; worstBy = by; }
+        });
+        return worst;
+      };
+      const firstSlip = slipOf(true);
+      const worst = firstSlip > 0 ? firstSlip : slipOf(false);
       if (worst > 0) {
         result.trouble = worst;
         const n = graded[worst];

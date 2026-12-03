@@ -28,6 +28,17 @@ export function foldToward(midi: number, target: number): number {
   return target + d;
 }
 
+/**
+ * A sung note as it's compared with the note asked for. Exercises are pitched inside the
+ * learner's own range, so a note within a major sixth is taken where it was sung: someone
+ * who stays put when the tune jumps a fifth is "7 semitones low", not "5 high". Further
+ * out it's read as the note in another octave, which is how a voice in a different
+ * register, or a detector an octave out, shows up.
+ */
+export function nearTo(midi: number, target: number): number {
+  return Math.abs(midi - target) <= 9.5 ? midi : foldToward(midi, target);
+}
+
 export function median(xs: number[]): number | null {
   if (xs.length === 0) return null;
   const s = [...xs].sort((a, b) => a - b);
@@ -84,7 +95,7 @@ function sungCents(points: TracePoint[], target: number, fold: boolean): Sung[] 
   const out: Sung[] = [];
   for (const p of points) {
     if (p.midi === null) continue;
-    out.push({ t: p.t, cents: ((fold ? foldToward(p.midi, target) : p.midi) - target) * 100 });
+    out.push({ t: p.t, cents: ((fold ? nearTo(p.midi, target) : p.midi) - target) * 100 });
   }
   return out;
 }
@@ -120,7 +131,7 @@ export interface HoldStats {
   voicedMs: number;
   /** Cents from the note where the voice first landed (its first quarter second). + is sharp. */
   onsetCents: number | null;
-  /** Cents from the note once the voice settled. */
+  /** Cents from the note where the voice ended up (its last 1.2 seconds). */
   settledCents: number | null;
   /** From the first sound to being inside the lane and staying there. Null if it never got in. */
   lockMs: number | null;
@@ -135,11 +146,12 @@ export interface HoldStats {
 const ONSET_SKIP_MS = 50;
 const ONSET_WINDOW_MS = 300;
 const SETTLE_AFTER_MS = 400;
+const SETTLED_WINDOW_MS = 1200;
 const LOCK_STAY_MS = 200;
 
 /**
- * Measures one sung note against the note asked for. `fold` treats any octave of the note
- * as the note (most people sing a piano's note in their own octave).
+ * Measures one sung note against the note asked for. With `fold` (the default) a note more
+ * than a fifth away is read as the note in another octave (see nearTo).
  */
 export function analyzeHold(points: TracePoint[], target: number, laneCents: number, opts: { fold?: boolean } = {}): HoldStats {
   const sung = sungCents(points, target, opts.fold ?? true);
@@ -160,7 +172,10 @@ export function analyzeHold(points: TracePoint[], target: number, laneCents: num
 
   let settled = from.filter((s) => s.t >= start + SETTLE_AFTER_MS);
   if (settled.length < 5) settled = from.slice(Math.floor(from.length / 2));
-  stats.settledCents = median(settled.map((s) => s.cents));
+  // Where the voice ended up: its last second or so. Someone hunting for a note may spend
+  // seconds on the way there, and that journey is not where they settled.
+  const lastT = settled[settled.length - 1].t;
+  stats.settledCents = median(settled.filter((s) => s.t >= lastT - SETTLED_WINDOW_MS).map((s) => s.cents));
 
   stats.inLaneShare = from.filter((s) => Math.abs(s.cents) <= laneCents).length / from.length;
 
@@ -222,7 +237,7 @@ export function analyzeNotes(points: TracePoint[], notes: NoteWindow[], laneCent
       const cents: number[] = [];
       for (const p of points) {
         if (p.midi === null || p.t < from || p.t > to) continue;
-        cents.push((foldToward(p.midi, note.midi) - note.midi) * 100);
+        cents.push((nearTo(p.midi, note.midi) - note.midi) * 100);
       }
       // Enough frames to be a sung note rather than a slide through it.
       const c = cents.length >= 4 ? (median(cents) as number) : null;

@@ -44,6 +44,13 @@ describe('echo', () => {
     expect(result.measures.onset).toBeGreaterThan(100);
   });
 
+  it('reports the note as held, however long it took to find', () => {
+    const hunt = sing([{ midi: 55, ms: 900 }, { midi: 56, ms: 500 }, { midi: 57.1, ms: 1500 }]);
+    const { result } = play(createRun(spec), hunt);
+    expect(result).toMatchObject({ passed: true, headline: 'In tune — 10¢ sharp' });
+    expect(result.measures.accuracy).toBeCloseTo(10, 0);
+  });
+
   it('says how far off and which way to slide after a miss', () => {
     const { result, doneAt } = play(createRun(spec), sing([{ midi: 54, ms: 17_000 }]));
     expect(doneAt).toBeGreaterThan(16_000);
@@ -218,6 +225,16 @@ describe('phrase', () => {
     expect(r.headline).toBe('6 of 7 notes in tune');
     expect(r.trouble).toBe(2);
     expect(r.detail).toBe('“twin” was about a semitone low. It’s a fifth up from the note before.');
+  });
+
+  it('names where the line went wrong, not the note that ended up furthest out', () => {
+    // Stays on the first note all the way: the slip is the jump at "twin", though "lit"
+    // (two notes later) is further from where it should be.
+    const stuck = sing([{ midi: 50, ms: (createRun(spec).totalMs as number) + 100 }]);
+    const r = play(createRun(spec), stuck).result;
+    expect(r.headline).toBe('2 of 7 notes in tune');
+    expect(r.trouble).toBe(2);
+    expect(r.detail).toBe('“twin” was about 7 semitones low. It’s a fifth up from the note before.');
   });
 
   it('lays the notes out as bars with their words', () => {

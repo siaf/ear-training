@@ -124,8 +124,8 @@ export function comfort(range: VoiceRange): { low: number; high: number } {
 /** A fresh range from the range finder. Too narrow a reading falls back to notes around the hum. */
 export function makeRange(home: number, low: number | null, high: number | null, now: number): VoiceRange {
   const h = Math.round(home);
-  let lo = Math.ceil(Math.min(low ?? h, h));
-  let hi = Math.floor(Math.max(high ?? h, h));
+  let lo = Math.round(Math.min(low ?? h, h));
+  let hi = Math.round(Math.max(high ?? h, h));
   if (hi - lo < 5) {
     // People hum near the bottom of their voice, so there is more room above than below.
     lo = Math.min(lo, h - 2);

@@ -26,7 +26,7 @@ interface Props {
   openPaths?: PathId[];
   debugMode: boolean;
   onStart: (levelId: string) => void;
-  onNavigate: (route: 'settings' | 'stats') => void;
+  onNavigate: (route: 'settings' | 'stats' | 'voice') => void;
   onOpenPaywall?: () => void;
   onOpenAuth?: () => void;
   showSignIn?: boolean; // Only once we know they're signed out, and accounts are available.

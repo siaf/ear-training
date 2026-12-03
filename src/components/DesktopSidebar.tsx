@@ -1,6 +1,7 @@
 import { Brand } from './primitives';
+import { useVoiceOpen } from '../voice/access';
 
-export type SidebarTab = 'path' | 'stats' | 'settings';
+export type SidebarTab = 'path' | 'voice' | 'stats' | 'settings';
 
 interface Props {
   active: SidebarTab;
@@ -9,11 +10,15 @@ interface Props {
 
 const NAV: Array<{ key: SidebarTab; label: string }> = [
   { key: 'path', label: 'Path' },
+  // The voice studio: only while it's open to this learner (voice/access.ts).
+  { key: 'voice', label: 'Sing' },
   { key: 'stats', label: 'Stats' },
   { key: 'settings', label: 'Settings' },
 ];
 
 export default function DesktopSidebar({ active, onNavigate }: Props) {
+  const voiceOpen = useVoiceOpen();
+  const nav = NAV.filter((n) => n.key !== 'voice' || voiceOpen);
   return (
     <aside
       style={{
@@ -29,7 +34,7 @@ export default function DesktopSidebar({ active, onNavigate }: Props) {
     >
       <Brand />
       <div style={{ marginTop: 26, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {NAV.map((n) => {
+        {nav.map((n) => {
           const isActive = n.key === active;
           return (
             <button

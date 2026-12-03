@@ -47,6 +47,9 @@ import Settings, {
 } from './routes/Settings';
 import { climbLadder, humToNote, ladderCents, ladderLine, matchPitchTarget } from './lib/singCoach';
 import Stats from './routes/Stats';
+import Voice from './routes/Voice';
+import { VOICE_STUDIO_RELEASED, setVoicePreview } from './voice/access';
+import { clearProfile as clearVoiceProfile } from './voice/profile';
 import Onboarding from './routes/Onboarding';
 import Paywall, { PlanId, PaywallNotice } from './routes/Paywall';
 import { registerProInterest } from './lib/proInterest';
@@ -409,6 +412,14 @@ export default function App() {
   const devToolsAllowed = Boolean(import.meta.env.DEV) || isOwner;
   // Courses not yet released (see courseAccess.ts) open for the owner and in local dev.
   const coursePreview = DEV_COURSE_PREVIEW || isOwner;
+  // The voice studio is open to the same people until it's released (voice/access.ts).
+  const voiceOpen = VOICE_STUDIO_RELEASED || coursePreview;
+  useEffect(() => { setVoicePreview(coursePreview); }, [coursePreview]);
+  // Someone who opens /voice without it being open to them lands on the path.
+  useEffect(() => {
+    if (route === 'voice' && !voiceOpen) setRoute('path');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route, voiceOpen]);
   const unlockAll = debugMode && devToolsAllowed;
   const [showAuth, setShowAuth] = useState(false);
   const [authReason, setAuthReason] = useState<AuthSheetReason>('sync');
@@ -1749,6 +1760,7 @@ export default function App() {
     setSelectedLevelId(null);
     analytics.clearAnswers();
     clearAllSessions();
+    clearVoiceProfile();
     masteryRef.current = {};
     saveMastery(masteryRef.current);
     setStatsTick((n) => n + 1);
@@ -2093,6 +2105,11 @@ export default function App() {
         onExit={() => setRoute('path')}
       />
     );
+  }
+
+  // The voice studio draws its own tab bar, and hides it while a session is running.
+  if (route === 'voice' && voiceOpen) {
+    return <Voice onNavigate={(tab) => setRoute(tab)} />;
   }
 
   if (route === 'stats') {

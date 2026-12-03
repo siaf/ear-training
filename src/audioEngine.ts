@@ -508,6 +508,49 @@ class AudioEngine {
     };
   }
 
+  private guideSynth: Tone.PolySynth | null = null;
+
+  /**
+   * The voice studio's guide: a soft, sustained, voice-like tone ("oo"). People match a
+   * voice-like sound more closely than a piano's, whose note dies away as they sing. It
+   * stops almost at once when released, so the mic opens again a quarter second later
+   * (the main instrument's ring-out keeps it shut for up to two).
+   *
+   * `events` are MIDI notes at offsets in seconds. Returns when the first will be heard and
+   * when the last ends, on the page's clock (performance.now()), so a picture can move with
+   * the sound.
+   */
+  async playGuide(events: Array<{ midi: number; at: number; dur: number }>): Promise<{ startsAtMs: number; endsAtMs: number }> {
+    await this.initialize();
+    if (!this.guideSynth) {
+      const filter = new Tone.Filter({ type: 'lowpass', frequency: 1500, rolloff: -12 }).toDestination();
+      this.guideSynth = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: 'custom', partials: [1, 0.55, 0.3, 0.14, 0.08, 0.04] },
+        envelope: { attack: 0.05, decay: 0.1, sustain: 0.85, release: 0.12 },
+        volume: -9,
+      }).connect(filter);
+    }
+    const t0 = Tone.now() + 0.06;
+    let end = 0;
+    for (const e of events) {
+      this.guideSynth.triggerAttackRelease(440 * Math.pow(2, (e.midi - 69) / 12), e.dur, t0 + e.at);
+      end = Math.max(end, e.at + e.dur);
+    }
+    const startsAtMs = this.heardAtMs(t0);
+    const endsAtMs = this.heardAtMs(t0 + end);
+    if (endsAtMs > this.playbackEndsAt) this.playbackEndsAt = endsAtMs;
+    if (endsAtMs + 250 > this.micQuietAt) this.micQuietAt = endsAtMs + 250;
+    return { startsAtMs, endsAtMs };
+  }
+
+  /** Silences the guide at once (the learner left the round). */
+  stopGuide() {
+    this.guideSynth?.releaseAll();
+    const quiet = performance.now() + 250;
+    if (this.micQuietAt > quiet) this.micQuietAt = quiet;
+    if (this.playbackEndsAt > quiet) this.playbackEndsAt = quiet;
+  }
+
   /** Several notes at once, e.g. a chord read off a staff. */
   async playNotesTogether(notes: string[], durationSec = 1.4): Promise<string[]> {
     await this.initialize();

@@ -230,3 +230,46 @@ export async function fakeMic(page: Page, input: number | 'denied') {
     };
   }, input);
 }
+
+type FakeVoice = { __voice: { set: (midi: number | null) => void } };
+
+/**
+ * A microphone a test can sing through: like fakeMic, but the pitch can change while the
+ * page runs. `singer(page).sing(57)` hums A3 (a MIDI note number; fractions sing out of
+ * tune), `.quiet()` stops. Starts silent unless `startMidi` is given.
+ */
+export async function fakeVoice(page: Page, startMidi: number | null = null) {
+  await page.addInitScript((start) => {
+    const contexts: AudioContext[] = [];
+    const Native = window.AudioContext;
+    window.AudioContext = class extends Native {
+      constructor(options?: AudioContextOptions) { super(options); contexts.push(this); }
+    };
+    const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
+    const state: { midi: number | null; osc: OscillatorNode | null; gain: GainNode | null } = { midi: start, osc: null, gain: null };
+    const apply = () => {
+      if (!state.osc || !state.gain) return;
+      const now = state.osc.context.currentTime;
+      if (state.midi !== null) state.osc.frequency.setValueAtTime(hz(state.midi), now);
+      state.gain.gain.setValueAtTime(state.midi === null ? 0 : 0.3, now);
+    };
+    (window as unknown as { __voice: { set: (midi: number | null) => void } }).__voice = {
+      set: (midi) => { state.midi = midi; apply(); },
+    };
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = contexts.find((c) => c.state === 'running') ?? new Native();
+      const out = ctx.createMediaStreamDestination();
+      state.osc = ctx.createOscillator();
+      state.gain = ctx.createGain();
+      state.osc.connect(state.gain).connect(out);
+      apply();
+      state.osc.start();
+      return out.stream;
+    };
+  }, startMidi);
+}
+
+export const singer = (page: Page) => ({
+  sing: (midi: number) => page.evaluate((m) => (window as unknown as FakeVoice).__voice.set(m), midi),
+  quiet: () => page.evaluate(() => (window as unknown as FakeVoice).__voice.set(null)),
+});
