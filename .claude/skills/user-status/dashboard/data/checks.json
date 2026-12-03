@@ -143,6 +143,22 @@
    "checkouts": 0,
    "purchases": 0,
    "headline": "Singing coaching works: 46 Match the Pitch notes matched by 9 people, quits down; 4 learners came back."
+  },
+  {
+   "checked_at": "2026-12-03T20:09:00Z",
+   "window": "22 h",
+   "signups": 4,
+   "confirmed": 4,
+   "learners": 9,
+   "lessons_synced": 48,
+   "returning_learners": 6,
+   "site_visitors": 84,
+   "app_visitors": 23,
+   "finished_lesson": 10,
+   "saw_plans": 1,
+   "checkouts": 0,
+   "purchases": 0,
+   "headline": "Most returning learners yet (6, 30 lessons). Silent-switch fix live 19 h: sound plays on iPhone, but no iPhone has tried Higher or Lower yet; the new hint fires mostly for slow thinkers on harder lessons."
   }
  ],
  "meta": [

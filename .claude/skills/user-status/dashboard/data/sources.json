@@ -2,38 +2,38 @@
  "rows": [
   {
    "source": "google.com",
-   "people": 230
+   "people": 238
   },
   {
    "source": "direct",
-   "people": 212
+   "people": 214
   },
   {
    "source": "chatgpt.com",
-   "people": 67
+   "people": 66
   },
   {
    "source": "duckduckgo.com",
-   "people": 46
+   "people": 44
   },
   {
    "source": "bing.com",
-   "people": 32
+   "people": 35
   },
   {
    "source": "Google (tagged)",
-   "people": 15
+   "people": 14
   },
   {
    "source": "search.brave.com",
-   "people": 6
+   "people": 5
   },
   {
-   "source": "gemini.google.com",
+   "source": "Google app (Android)",
    "people": 3
   },
   {
-   "source": "ecosia.org",
+   "source": "search.yahoo.com",
    "people": 2
   },
   {
@@ -41,18 +41,18 @@
    "people": 2
   },
   {
-   "source": "l.meta.ai",
+   "source": "ecosia.org",
    "people": 2
   },
   {
-   "source": "Google app (Android)",
+   "source": "uk.search.yahoo.com",
    "people": 2
   }
  ],
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-02T21:47:00Z"
+   "value": "2026-12-03T20:09:00Z"
   },
   {
    "label": "Leaves out",

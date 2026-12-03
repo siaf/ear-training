@@ -3,72 +3,82 @@
   {
    "lesson_id": "found_higher_lower",
    "lesson": "Higher or Lower",
-   "started": 70,
-   "completed": 47,
-   "finish_rate": 0.6714285714285714,
-   "quit": 23,
-   "quitters": 16,
+   "started": 63,
+   "completed": 46,
+   "finish_rate": 0.7301587301587301,
+   "quit": 19,
+   "quitters": 13,
    "avg_accuracy": 93
   },
   {
    "lesson_id": "voice_match_pitch",
    "lesson": "Match the Pitch",
-   "started": 113,
-   "completed": 55,
-   "finish_rate": 0.48672566371681414,
-   "quit": 17,
+   "started": 124,
+   "completed": 58,
+   "finish_rate": 0.46774193548387094,
+   "quit": 18,
    "quitters": 13,
    "avg_accuracy": 99
   },
   {
    "lesson_id": "ton_stable_unstable",
    "lesson": "Stable or Unstable",
-   "started": 53,
-   "completed": 25,
-   "finish_rate": 0.4716981132075472,
-   "quit": 12,
-   "quitters": 7,
-   "avg_accuracy": 62
+   "started": 59,
+   "completed": 31,
+   "finish_rate": 0.5254237288135594,
+   "quit": 14,
+   "quitters": 6,
+   "avg_accuracy": 59
   },
   {
    "lesson_id": "int_harmonic_4ths_5ths",
    "lesson": "Harmonic: Fourths, Fifths and Octaves",
-   "started": 30,
-   "completed": 11,
-   "finish_rate": 0.36666666666666664,
-   "quit": 11,
-   "quitters": 10,
-   "avg_accuracy": 58
-  },
-  {
-   "lesson_id": "voice_resting_tone",
-   "lesson": "Find Home",
    "started": 35,
-   "completed": 22,
-   "finish_rate": 0.6285714285714286,
-   "quit": 9,
-   "quitters": 6,
-   "avg_accuracy": 97
-  },
-  {
-   "lesson_id": "found_same_diff",
-   "lesson": "Same or Different",
-   "started": 45,
-   "completed": 41,
-   "finish_rate": 0.9111111111111111,
-   "quit": 7,
-   "quitters": 4,
-   "avg_accuracy": 96
+   "completed": 15,
+   "finish_rate": 0.42857142857142855,
+   "quit": 10,
+   "quitters": 9,
+   "avg_accuracy": 63
   },
   {
    "lesson_id": "found_consonance",
    "lesson": "Smooth or Rough",
-   "started": 125,
-   "completed": 114,
-   "finish_rate": 0.912,
-   "quit": 6,
+   "started": 122,
+   "completed": 110,
+   "finish_rate": 0.9016393442622951,
+   "quit": 8,
    "quitters": 2,
-   "avg_accuracy": 64
+   "avg_accuracy": 65
+  },
+  {
+   "lesson_id": "found_same_diff",
+   "lesson": "Same or Different",
+   "started": 43,
+   "completed": 39,
+   "finish_rate": 0.9069767441860465,
+   "quit": 7,
+   "quitters": 4,
+   "avg_accuracy": 97
+  },
+  {
+   "lesson_id": "voice_resting_tone",
+   "lesson": "Find Home",
+   "started": 31,
+   "completed": 22,
+   "finish_rate": 0.7096774193548387,
+   "quit": 6,
+   "quitters": 4,
+   "avg_accuracy": 97
+  },
+  {
+   "lesson_id": "found_beating",
+   "lesson": "In Tune or Beating",
+   "started": 36,
+   "completed": 31,
+   "finish_rate": 0.8611111111111112,
+   "quit": 4,
+   "quitters": 2,
+   "avg_accuracy": 90
   },
   {
    "lesson_id": "int_all_melodic_asc",
@@ -81,24 +91,34 @@
    "avg_accuracy": 23
   },
   {
-   "lesson_id": "found_beating",
-   "lesson": "In Tune or Beating",
-   "started": 33,
-   "completed": 31,
-   "finish_rate": 0.9393939393939394,
-   "quit": 2,
-   "quitters": 2,
-   "avg_accuracy": 90
-  },
-  {
    "lesson_id": "ton_stable_unstable_all",
    "lesson": "Stable or Unstable: All Seven Notes",
-   "started": 20,
+   "started": 21,
    "completed": 12,
-   "finish_rate": 0.6,
+   "finish_rate": 0.5714285714285714,
    "quit": 2,
    "quitters": 2,
    "avg_accuracy": 68
+  },
+  {
+   "lesson_id": "int_melodic_4ths_5ths_asc",
+   "lesson": "Melodic: Fourths, Fifths and Octaves (Ascending)",
+   "started": 12,
+   "completed": 10,
+   "finish_rate": 0.8333333333333334,
+   "quit": 2,
+   "quitters": 2,
+   "avg_accuracy": 65
+  },
+  {
+   "lesson_id": "level_1",
+   "lesson": "Tonic Major vs Minor Thirds",
+   "started": 7,
+   "completed": 2,
+   "finish_rate": 0.2857142857142857,
+   "quit": 2,
+   "quitters": 1,
+   "avg_accuracy": null
   },
   {
    "lesson_id": "voice_pentachord_major",
@@ -106,26 +126,6 @@
    "started": 5,
    "completed": 0,
    "finish_rate": 0,
-   "quit": 2,
-   "quitters": 1,
-   "avg_accuracy": null
-  },
-  {
-   "lesson_id": "int_melodic_4ths_5ths_asc",
-   "lesson": "Melodic: Fourths, Fifths and Octaves (Ascending)",
-   "started": 5,
-   "completed": 3,
-   "finish_rate": 0.6,
-   "quit": 2,
-   "quitters": 2,
-   "avg_accuracy": 78
-  },
-  {
-   "lesson_id": "level_1",
-   "lesson": "Tonic Major vs Minor Thirds",
-   "started": 3,
-   "completed": 1,
-   "finish_rate": 0.3333333333333333,
    "quit": 2,
    "quitters": 1,
    "avg_accuracy": null
@@ -143,9 +143,9 @@
   {
    "lesson_id": "int_harmonic_5ths_octaves",
    "lesson": "Harmonic: Fifths and Octaves",
-   "started": 11,
+   "started": 10,
    "completed": 6,
-   "finish_rate": 0.5454545454545454,
+   "finish_rate": 0.6,
    "quit": 1,
    "quitters": 1,
    "avg_accuracy": 84
@@ -159,16 +159,6 @@
    "quit": 1,
    "quitters": 1,
    "avg_accuracy": 74
-  },
-  {
-   "lesson_id": "voice_skip_third",
-   "lesson": "Skip a Third",
-   "started": 4,
-   "completed": 2,
-   "finish_rate": 0.5,
-   "quit": 1,
-   "quitters": 1,
-   "avg_accuracy": 75
   },
   {
    "lesson_id": "ton_major_minor_key",
@@ -191,6 +181,16 @@
    "avg_accuracy": 47
   },
   {
+   "lesson_id": "int_harmonic_3rds",
+   "lesson": "Harmonic: Thirds",
+   "started": 4,
+   "completed": 4,
+   "finish_rate": 1,
+   "quit": 0,
+   "quitters": 0,
+   "avg_accuracy": 53
+  },
+  {
    "lesson_id": "voice_step_down",
    "lesson": "Step Down, Step Back",
    "started": 3,
@@ -204,7 +204,7 @@
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-02T21:47:00Z"
+   "value": "2026-12-03T20:09:00Z"
   },
   {
    "label": "Leaves out",

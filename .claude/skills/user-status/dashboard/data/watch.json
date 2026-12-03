@@ -1,38 +1,50 @@
 {
  "rows": [
   {
+   "item": "Higher or Lower quits on iPhone",
+   "why": "Silent-switch fix live since 3 Dec 00:39 UTC. First 19 h: no iPhone started Higher or Lower; one iPhone learner finished Harmonic 4ths & 5ths several times, so sound plays. Watch iPhone quits with nothing answered.",
+   "baseline": "14 days to 2 Dec: 21 quits in practice, 14 with no answer, mostly iPhone Safari after 5–30 s",
+   "since": "2026-12-02"
+  },
+  {
+   "item": "\"Can't hear anything?\" hint",
+   "why": "Shipped 3 Dec. First 19 h: 13 times for 4 people, all on Windows or Linux computers, mostly on harder interval lessons by learners who then finished (a slow first answer, not silence). One Firefox learner quit Stable or Unstable twice after it.",
+   "baseline": "New event no_sound_hint_shown",
+   "since": "2026-12-03"
+  },
+  {
    "item": "Match the Pitch finish rate",
-   "why": "Coaching shipped 1 Dec. First day: 8 of 15 starts finished, 4 quits by 3 people (3 of them a mic problem).",
+   "why": "Coaching shipped 1 Dec. 7 days to 3 Dec: 58 of 124 starts finished, 18 quits by 13 people. 3 Dec window: 7 of 20 finished, 2 quits; the rest mostly iPhone mic refusals.",
    "baseline": "9 of 27 starts finished on 30 Nov–1 Dec, 7 quits by 5 people",
    "since": "2026-12-01"
   },
   {
    "item": "\"Ask again\" after a refused mic",
-   "why": "One person used it on 2 Dec (Chrome, a refusal the browser forgets). Do the people who ask again then sing?",
+   "why": "Two uses so far (Chrome on 2 Dec; iPhone Safari on 3 Dec, with the site blocked in Safari's settings). Neither has sung a note afterwards yet.",
    "baseline": "Before: up to 13 useless retries by one person",
    "since": "2026-12-01"
   },
   {
    "item": "Singing allowance and headphones",
-   "why": "11 learners tightened to 80¢ or 65¢ on day one, none widened. Nobody has turned on headphones mode yet.",
+   "why": "Allowances keep tightening (8 changes from 3 learners on 3 Dec, matched notes at 62–90¢). Headphones mode still unused.",
    "baseline": "Every learner started at 100¢ on 1 Dec",
    "since": "2026-12-01"
   },
   {
    "item": "Reminder emails bringing people back",
-   "why": "\"Missed a day\" emails: 13 sent, 3 opened, 2 clicked since 30 Nov. Learners coming back: 4 on each of 30 Nov, 1 and 2 Dec.",
+   "why": "\"Missed a day\": 18 sent, 4 opened, 3 clicked since 30 Nov. Returning learners: 4, 4, 5 and 5 a day from 30 Nov to 3 Dec; 6 in the 3 Dec check's 22 h.",
    "baseline": "0–1 returning learners a day before 30 Nov",
    "since": "2026-11-30"
   },
   {
    "item": "Stable or Unstable accuracy",
    "why": "Was near guessing on two choices after the 25 Nov split.",
-   "baseline": "52% over 27 runs (7 days to 1 Dec); 62% over 25 runs to 2 Dec",
+   "baseline": "52% over 27 runs (7 days to 1 Dec); 62% over 25 to 2 Dec; 59% over 31 to 3 Dec",
    "since": "2026-11-25"
   },
   {
-   "item": "Real iPhone check of the singing changes",
-   "why": "Replayed note and headphones mode haven't been tried on a real iPhone.",
+   "item": "Real iPhone check (singing and silent switch)",
+   "why": "Replayed note, headphones mode and the 3 Dec silent-switch fix haven't been tried on a real iPhone.",
    "baseline": "Ask the owner",
    "since": "2026-12-01"
   }

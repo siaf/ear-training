@@ -1,22 +1,22 @@
 {
  "rows": [
   {
+   "issue": "FIFTHS-WEB-27",
+   "title": "TypeError: Failed to fetch (azsedefwatnqjogotudi.supabase.co)",
+   "where": "/path",
+   "events": 1,
+   "people": 1,
+   "first_seen": "2026-12-03",
+   "last_seen": "2026-12-03"
+  },
+  {
    "issue": "FIFTHS-WEB-26",
-   "title": "TypeError: Failed to fetch (supabase.co)",
+   "title": "Error: TypeError: Failed to fetch (azsedefwatnqjogotudi.supabase.co)",
    "where": "/practice",
    "events": 1,
    "people": 1,
    "first_seen": "2026-12-02",
    "last_seen": "2026-12-02"
-  },
-  {
-   "issue": "FIFTHS-WEB-25",
-   "title": "ReferenceError: React is not defined",
-   "where": "/tools/interval-ear-trainer/",
-   "events": 2,
-   "people": 0,
-   "first_seen": "2026-12-01",
-   "last_seen": "2026-12-01"
   },
   {
    "issue": "FIFTHS-WEB-24",
@@ -31,7 +31,7 @@
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-02T21:47:00Z"
+   "value": "2026-12-03T20:09:00Z"
   },
   {
    "label": "Search",

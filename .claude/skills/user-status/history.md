@@ -107,3 +107,16 @@ One entry per check, newest last. Aggregates only: no names, emails or account i
 - Worst quits (7 days): Higher or Lower (23 quits, 16 people), Match the Pitch (17, 13; mostly before the release), Stable or Unstable (12, 7), Harmonic 4ths & 5ths (11, 10).
 - Sentry: new FIFTHS-WEB-26, one "Failed to fetch" to Supabase on /practice (release 62863c9): a network drop. FIFTHS-WEB-25 (tools) hasn't recurred since the 1 Dec site deploy.
 - Dashboard refreshed (all 11 datasets).
+
+## 2026-12-03 ~20:09 UTC (window since 2026-12-02 21:45 UTC, ~22 h)
+
+- Sign-ups (Supabase): 4, all confirmed (3 Google, 1 email); 89 accounts in total.
+- Signed-in learners: 9 synced 48 lessons (avg accuracy 76%). Returning: 6 learners did 30 lessons, the most yet. Returning learners per day: 4, 4, 5, 5 from 30 Nov to 3 Dec. "Missed a day" emails: 18 sent, 4 opened, 3 clicked in total.
+- Traffic (PostHog): 84 people on fifths.io (top pages: Circle of Fifths tool 20, home 12, apps-to-sing-in-tune 9), 23 in the app, 9 straight into a lesson; 16 started a lesson, 10 finished; 49 lessons finished; 21 used a free tool.
+- Plans and purchases: 1 saw the plans, no checkouts, no purchases.
+- Growth: week of 30 Nov so far (Mon–Thu): 34 new learners, 16 confirmed sign-ups, 6 habit learners (the most of any week; 2–3 before). Last 7×24 h against the 7×24 h before: finished a lesson 71 vs 36, site visitors 632 vs 417, sign-ups 35 vs 18 (both inflated by the 25 Nov tracking move and 15 Nov wall move respectively). 23 Nov cohort: 6 of 60 came back within 7 days (completes 7 Dec).
+- Silent-switch fix (live 3 Dec 00:39 UTC), first 19 h: no iPhone started Higher or Lower; one iPhone learner finished Harmonic 4ths & 5ths several times (sound plays). Higher or Lower overall: 3 finished, 0 quits. iPhone mic failures since: 3 NotAllowedError from 2 people (one blocked in settings, one "ask again"), the same pattern as before; no iPhone note matched since.
+- `no_sound_hint_shown`: 13 times for 4 people, all Windows/Linux computers; 3 of them finished every lesson it showed on (a slow first answer on harder interval lessons, not silence). One Windows Firefox learner quit Stable or Unstable twice after it.
+- Worst quits (window): Stable or Unstable 4 (1 person, 7 of 11 finished), Match the Pitch 2 (7 of 20 finished; most of the rest iPhone mic refusals), Beating 2, Consonance 2. Stable or Unstable 59% over 31 runs (7 days).
+- Sentry: new FIFTHS-WEB-27, one "Failed to fetch" to Supabase on /path (a network drop, like WEB-26). Nothing from the new release.
+- Dashboard refreshed (all 11 datasets).

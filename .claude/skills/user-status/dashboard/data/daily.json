@@ -1,25 +1,6 @@
 {
  "rows": [
   {
-   "day": "2026-11-03",
-   "day_complete": true,
-   "new_learners": 2,
-   "site_visitors": 30,
-   "app_visitors": 4,
-   "deep_linked": 1,
-   "started_lesson": 4,
-   "finished_lesson": 3,
-   "lessons_completed": 18,
-   "saw_plans": 0,
-   "started_checkout": 0,
-   "bought": 0,
-   "signups": 0,
-   "confirmed": 0,
-   "learners": 0,
-   "lessons_synced": 0,
-   "returning_learners": 0
-  },
-  {
    "day": "2026-11-04",
    "day_complete": true,
    "new_learners": 2,
@@ -553,28 +534,47 @@
   },
   {
    "day": "2026-12-02",
-   "day_complete": false,
+   "day_complete": true,
    "new_learners": 9,
-   "site_visitors": 115,
-   "app_visitors": 31,
+   "site_visitors": 122,
+   "app_visitors": 32,
    "deep_linked": 11,
-   "started_lesson": 20,
-   "finished_lesson": 13,
-   "lessons_completed": 83,
+   "started_lesson": 21,
+   "finished_lesson": 14,
+   "lessons_completed": 84,
    "saw_plans": 0,
    "started_checkout": 0,
    "bought": 0,
    "signups": 4,
    "confirmed": 4,
+   "learners": 9,
+   "lessons_synced": 78,
+   "returning_learners": 5
+  },
+  {
+   "day": "2026-12-03",
+   "day_complete": false,
+   "new_learners": 5,
+   "site_visitors": 77,
+   "app_visitors": 23,
+   "deep_linked": 9,
+   "started_lesson": 15,
+   "finished_lesson": 9,
+   "lessons_completed": 48,
+   "saw_plans": 1,
+   "started_checkout": 0,
+   "bought": 0,
+   "signups": 4,
+   "confirmed": 4,
    "learners": 8,
-   "lessons_synced": 77,
-   "returning_learners": 4
+   "lessons_synced": 47,
+   "returning_learners": 5
   }
  ],
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-02T21:47:00Z"
+   "value": "2026-12-03T20:09:00Z"
   },
   {
    "label": "Leaves out",
