@@ -86,6 +86,7 @@ Run all three before deploying. Nothing runs them for you: there's no CI for tes
 | `share.spec.ts` | Sharing a medal, "your week" on the stats screen and the 7-day streak prompt: the picture, X, Reddit as a text post, and Escape |
 | `paths.spec.ts` | The course switcher, and Read Music and Guitar lessons finished by reading the staff or neck the learner sees, including chord and scale shapes |
 | `courses.spec.ts` | All six courses in the switcher; Rhythm counting and tapping (in time, steadily late, and out of time); a Theory and a History lesson finished by reading; Bass on a four-string neck; the path screen's side cards following the chosen course; unreleased courses locked as "coming soon" for learners but open to the owner's account |
+| `voice.spec.ts` | The voice studio (`src/voice/`): hidden from learners while unreleased; opening from its tab and a refused microphone; the home cards; and, with a made-up voice (`singer` in `fixtures.ts`, Chromium only), measuring a range, an Echo drill narrowing the allowance, a missed note followed by a round with help, judging your own note with the stage covered, a song line followed by practice on the jump that slipped, and a full daily tune-up with its events |
 | `mascots.spec.ts` | The animated mascots: a lesson intro's mascot at its size, greeting and playing a move when tapped; the path screen's small mascots; Major on stats; a lesson's mascot reacting only after an answer, and one mascot at a time with the medal; Pulse moving on each click at a rhythm lesson's tempo and never to a rhythm; the mascot showing which way a higher-or-lower sound went; and keeping still for reduced motion |
 
 Useful forms: `npx playwright test e2e/audio.spec.ts --project=webkit`, `npx playwright test -g "paywall"`, `npx playwright show-trace test-results/<folder>/trace.zip`.
@@ -99,6 +100,7 @@ Rules for browser tests:
 - Tests are silent: `e2e/fixtures.ts` sends all audio through a gain of zero just before the speakers (headless browsers on a Mac otherwise play out loud). So tests count sounds started rather than listen for them. `sounds(page)` returns how many came from synths and how many from samples. Audio needs a real click to start; see `openEngine` in `audio.spec.ts`.
 - When you add a test for a bug, put the old code back and check that the test fails. One test here passed on broken code until it was rewritten.
 - Run new tests a few times with `--repeat-each=3`. Timing mistakes often pass on the first run.
+- A fresh checkout or worktree has none of the generated site files (they aren't committed), so the blog, lesson-page, tool and site-mascot tests fail until you run `npm run predeploy:site` once. It rewrites the dates in `site/sitemap.xml`; `git checkout site/sitemap.xml` puts them back.
 - Only one Playwright run at a time per checkout: runs share ports and `test-results/`. If something else holds ports 5190–5192, `E2E_PORT_BASE=5290 npm run test:e2e` moves all three servers.
 - Passing tests don't replace a check on a real iPhone for audio changes. Most production audio errors have come from Apple devices.
 - In Safari on an iPhone, web audio is muted by the silent switch unless the page asks otherwise. `src/lib/audioSession.ts` sets `navigator.audioSession.type` to `playback` before any sound and to `play-and-record` only while the microphone listens, then back (Safari can leave it on `play-and-record`, which obeys the switch again). The native iOS app sets its own session in `ios/App/App/AppDelegate.swift`, so this runs on the web only.
@@ -117,6 +119,18 @@ Saved progress is stored by lesson id: the completed list (in the browser and in
 - **Lessons outside ear training are visual** (types `reading` and `fretboard`): something to look at (or hear), then an answer. `buildVisualQuestion` in `src/notation/questions.ts` builds them all and hands Rhythm, Theory and History kinds to `src/rhythm/questions.ts`, `src/theory/questions.ts` and `src/history/questions.ts`. The staff, neck and question area are in `src/components/notation/`; rhythm notation and the tap pad in `src/components/rhythm/`. A lesson's items say what's tested (`treble:F#4`, `s0f3`, `b0f3` on the bass, `pmin_e:b7`, `rh_q-e-e-h`, `rn_5`, `fact_opera_birth`); each module lists its formats at the top. `src/notation/questions.test.ts` builds every item of every visual lesson, and each module has its own tests that read the drawing back and check it matches the answer.
 - **Rhythm tap questions never play the rhythm first** (that would give the answer away), and `gradeTapsSteady` in `src/lib/rhythmGrader.ts` forgives one steady delay (touch screens, Bluetooth) but not uneven timing. Every rhythm in a lesson's `rhythmPool` must fill its bar exactly; `src/rhythm/model.test.ts` checks.
 - **History facts** are in `src/history/content.ts`, right answer first. Keep to well-established facts, and soften anything sources disagree on. The listening passages (`src/history/styles.ts`) are generated to show one hallmark each and play on the learner's instrument; the lessons say so.
+
+## Voice studio
+
+The voice studio (`src/voice/`, home screen `src/routes/Voice.tsx`, the "Sing" tab at `/voice`) teaches singing in tune: the learner's voice is drawn as a line against the note, and a coach picks each next round from what it measured. `docs/voice-studio.md` explains the teaching, the research and every round; read it before changing anything there.
+
+- **It is not released.** `VOICE_STUDIO_RELEASED` in `src/voice/access.ts` is false, so it is open only in local dev and to the owner's signed-in account, like the unreleased courses. The doc lists what to do before turning it on, starting with a real voice on a real iPhone, which nothing has tested yet.
+- The logic is plain functions with tests beside them: `trace.ts` (measuring a sung line), `rounds.ts` (the round kinds), `profile.ts` (range, daily measures, the allowance in cents), `coach.ts` (focus, the daily tune-up, follow-up rounds) and `songs.ts`. Change behaviour there, not in the screens.
+- The learner's voice record is in the browser only, under `fifths.voice.v1`. It isn't synced, and clearing local progress clears it. If it ever goes to Supabase, add it to the account-deletion function and the privacy page.
+- Notes are played with `audioEngine.playGuide` (a soft, voice-like tone that marks the microphone as not listening while it sounds), never the lesson instrument.
+- The lesson design rules hold here too: the band shows where the note is, and mint and coral appear only once the voice has been judged.
+- Songs must be in the public domain, tune and words.
+- Free or Pro isn't decided. When it is, update the plan copy below in the same change.
 
 ## Mascots
 
@@ -225,4 +239,5 @@ Everything is hosted on Cloudflare. The old GitHub Pages copy and its workflow w
 - `docs/growth-findings-2026-10.md`: what the data showed in October 2026
 - `docs/product-plan.md`, `docs/curriculum-roadmap.md`: product direction
 - `docs/guitar-teaching.md`: how the Guitar path teaches the neck (one pattern of 4ths, one bend at G–B), the Bass section, its sources, and rules for new guitar lessons
+- `docs/voice-studio.md`: how the voice studio teaches singing in tune, the research behind it, each round, the coach, what is untested, and what to build next
 - `docs/courses.md`: how the Rhythm, Theory and History courses work, and what to build next in each (Composition is in `docs/curriculum-roadmap.md`)
