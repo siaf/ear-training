@@ -1887,6 +1887,7 @@ export default function App() {
         onReplay={replaySound}
         singPersonalCents={ladderCents(settings.singLadder)}
         singHeadphones={!!settings.singHeadphones}
+        offerSoundHint={!hasEverPracticed}
         onSingHeadphones={(on, why) => {
           phCapture('sing_headphones', { on, why, level_id: currentLevel.id });
           setSettings((s) => ({ ...s, singHeadphones: on }));

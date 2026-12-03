@@ -225,8 +225,17 @@ test('a lesson asks Safari to play through the silent switch', async ({ page }) 
   expect(await page.evaluate(() => (navigator as unknown as { audioSession: { type: string } }).audioSession.type)).toBe('playback');
 });
 
-test('nobody answering the first question after a few seconds hears what to check', async ({ page }) => {
+/** Someone who has never finished a lesson (openApp alone loads a learner who has). */
+async function asNewLearner(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('fifths.v1')) return;
+    localStorage.setItem('fifths.v1', JSON.stringify({ hasOnboarded: true, hasEverPracticed: false, completedLevels: [] }));
+  });
+}
+
+test('nobody answering the first question of their first lesson after a few seconds hears what to check', async ({ page }) => {
   await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await asNewLearner(page);
   await openApp(page, '/?start=found_higher_lower');
   await pastIntro(page);
   const hint = page.getByText(/Can't hear anything\?/);
@@ -243,6 +252,7 @@ test('nobody answering the first question after a few seconds hears what to chec
 });
 
 test('someone who answers straight away never sees the sound hint', async ({ page }) => {
+  await asNewLearner(page);
   await openApp(page, '/?start=found_higher_lower');
   await pastIntro(page);
   await expect(page.getByRole('button', { name: /^higher/i })).toBeEnabled({ timeout: 20_000 });
@@ -250,4 +260,16 @@ test('someone who answers straight away never sees the sound hint', async ({ pag
   await page.getByRole('button', { name: 'submit' }).click();
   await page.waitForTimeout(9_000);
   await expect(page.getByText(/Can't hear anything\?/)).toHaveCount(0);
+});
+
+test('a learner who has finished a lesson before can take their time without the sound hint', async ({ page }) => {
+  // Harder lessons take thought: the hint showed mostly to people like this on its first day.
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await openApp(page, '/?start=found_higher_lower');
+  await pastIntro(page);
+  await expect(page.getByRole('button', { name: /^higher/i })).toBeEnabled({ timeout: 20_000 });
+  await page.waitForTimeout(10_000);
+  await expect(page.getByText(/Can't hear anything\?/)).toHaveCount(0);
+  const events = await page.evaluate(() => (window as unknown as { __fifthsEvents: { event: string }[] }).__fifthsEvents.filter((e) => e.event === 'no_sound_hint_shown'));
+  expect(events).toEqual([]);
 });

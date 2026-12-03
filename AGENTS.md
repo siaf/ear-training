@@ -70,7 +70,7 @@ Run all three before deploying. Nothing runs them for you: there's no CI for tes
 | File | Covers |
 |---|---|
 | `audio.spec.ts` | The real audio engine: sound while samples download, failed downloads, samples taking over, replaying rhythms |
-| `lesson.spec.ts` | Onboarding, deep links, a full 12-question lesson with no samples available, Replay during a rhythm, tapping a rhythm back as a learner would (a steady 0–150 ms behind each sound must pass), the same-or-different rhythm lessons (easy differences, then moved hits) with their steady click and Replay, asking Safari to play through the iPhone's silent switch (`src/lib/audioSession.ts`), and the "Can't hear anything?" hint when the first question of a lesson goes unanswered |
+| `lesson.spec.ts` | Onboarding, deep links, a full 12-question lesson with no samples available, Replay during a rhythm, tapping a rhythm back as a learner would (a steady 0–150 ms behind each sound must pass), the same-or-different rhythm lessons (easy differences, then moved hits) with their steady click and Replay, asking Safari to play through the iPhone's silent switch (`src/lib/audioSession.ts`), and the "Can't hear anything?" hint when the first question of a learner's first lesson goes unanswered (and never for someone who has finished one) |
 | `fresh.spec.ts` | Old copies of the app (home-screen web apps keep running for days) reloading into the live build when a code file has gone, once, and never mid-lesson (`src/lib/freshVersion.ts`) |
 | `screens.spec.ts` | Path, stats, settings, paywall, Pro lessons staying locked |
 | `billing.spec.ts` | RevenueCat hearing only about signed-in accounts that Supabase's server confirms (nothing for visitors, no anonymous IDs), and recovering after a failed load |
