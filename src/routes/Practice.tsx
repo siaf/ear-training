@@ -62,6 +62,8 @@ interface Props {
   /** Keep a Match the Pitch note sounding under their voice (headphones). */
   singHeadphones?: boolean;
   onSingHeadphones?: (on: boolean, why: 'tapped' | 'speaker') => void;
+  /** The learner's first lesson ever: an unanswered first question asks whether the sound is on. */
+  offerSoundHint?: boolean;
   /** A Match the Pitch result, for the learner's allowance. Returns a line when it changed. */
   onSingResult?: (result: SingResult) => string | null;
   degreeNotation?: DegreeNotation;
@@ -150,6 +152,7 @@ export default function Practice({
   singDifficulty,
   singPersonalCents = null,
   singHeadphones = false,
+  offerSoundHint = false,
   onSingHeadphones,
   onSingResult,
   degreeNotation,
@@ -236,21 +239,23 @@ export default function Practice({
   // "Can't hear it?" Most people who left the first lesson did so on an iPhone without
   // answering anything: no sound, usually the silent switch (lib/audioSession.ts now plays
   // through it on iOS 16.4+). If the first question of a lesson has a sound to answer and
-  // nobody has answered it after a few seconds, say what to check.
+  // nobody has answered it after a few seconds, say what to check. Only in a learner's first
+  // lesson ever: anyone who has finished one has heard the app play, and on harder lessons a
+  // slow first answer is thinking, not silence (in its first day it showed mostly to them).
   const [noSoundHint, setNoSoundHint] = useState(false);
   const listenQuestion = !!question && !isVisual && question.responseMode !== 'sing' && question.responseMode !== 'tap';
   const firstQuestion = answered === 0;
   useEffect(() => {
     setNoSoundHint(false);
     // Picking an answer (even before submitting) means they heard it.
-    if (!listenQuestion || !firstQuestion || showFeedback || selectedAnswer !== null) return;
+    if (!offerSoundHint || !listenQuestion || !firstQuestion || showFeedback || selectedAnswer !== null) return;
     const t = window.setTimeout(() => {
       setNoSoundHint(true);
       phCapture('no_sound_hint_shown', { level_id: level.id });
     }, NO_SOUND_HINT_MS);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question?.id, listenQuestion, firstQuestion, showFeedback, selectedAnswer]);
+  }, [question?.id, offerSoundHint, listenQuestion, firstQuestion, showFeedback, selectedAnswer]);
   const tapAnswer = question?.responseMode === 'tap_staff' || question?.responseMode === 'tap_fret' || question?.responseMode === 'tap_rhythm';
 
   // Keyboard shortcuts: 1-9 to pick an option, Space/Enter to submit or advance.
