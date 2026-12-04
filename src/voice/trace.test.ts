@@ -91,14 +91,34 @@ describe('analyzeHold', () => {
   });
 
   it('measures drift and wobble apart', () => {
-    // Falls 30 cents a second for 4 seconds, with a ±10-cent shake on top.
-    const points = sing([{ midi: 60.3, toMidi: 59.1, ms: 4000 }]).map((p, i) => ({
+    // Falls 30 cents a second for 4 seconds, with a slow ±14-cent waver on top (once a second).
+    const points = sing([{ midi: 60.3, toMidi: 59.1, ms: 4000 }]).map((p) => ({
       t: p.t,
-      midi: (p.midi as number) + (i % 2 ? 0.1 : -0.1),
+      midi: (p.midi as number) + 0.14 * Math.sin((2 * Math.PI * p.t) / 1000),
     }));
     const h = analyzeHold(points, 60, 50);
-    expect(h.driftCentsPerSec).toBeCloseTo(-30, 0);
-    expect(h.wobbleCents).toBeCloseTo(10, 0);
+    expect(h.driftCentsPerSec).toBeGreaterThan(-36);
+    expect(h.driftCentsPerSec).toBeLessThan(-24);
+    expect(h.wobbleCents).toBeGreaterThan(7);
+    expect(h.wobbleCents).toBeLessThan(11);
+  });
+
+  it('does not call vibrato unsteady, or out of the band', () => {
+    // A trained voice: ±60 cents, 5.5 times a second, centred 10 cents sharp.
+    const vibrato = sing([{ midi: 60.1, ms: 4000 }]).map((p) => ({
+      t: p.t,
+      midi: (p.midi as number) + 0.6 * Math.sin((2 * Math.PI * 5.5 * p.t) / 1000),
+    }));
+    const h = analyzeHold(vibrato, 60, 50);
+    expect(h.wobbleCents).toBeLessThan(12);
+    expect(h.inLaneShare).toBeGreaterThan(0.95);
+    expect(Math.abs((h.settledCents as number) - 10)).toBeLessThan(15);
+  });
+
+  it('measures the start on the first sixth of a second, so a scoop is not a clean start', () => {
+    // 150 cents under, arriving in 300 ms.
+    const scoop = sing([{ midi: 58.5, toMidi: 60, ms: 300 }, { midi: 60, ms: 1500 }]);
+    expect(analyzeHold(scoop, 60, 50).onsetCents).toBeLessThan(-70);
   });
 
   it('reports nothing for silence, and ignores a click before the note', () => {

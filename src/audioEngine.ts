@@ -508,45 +508,85 @@ class AudioEngine {
     };
   }
 
-  private guideSynth: Tone.PolySynth | null = null;
+  private guideToken = 0;
+  private guideTimer: number | null = null;
+  private guideClick: Tone.Synth | null = null;
 
   /**
-   * The voice studio's guide: a soft, sustained, voice-like tone ("oo"). People match a
-   * voice-like sound more closely than a piano's, whose note dies away as they sing. It
-   * stops almost at once when released, so the mic opens again a quarter second later
-   * (the main instrument's ring-out keeps it shut for up to two).
+   * The voice studio's guide: the notes to sing, on the learner's own instrument (the same
+   * sound as every lesson), with optional metronome clicks to count a song in.
    *
-   * `events` are MIDI notes at offsets in seconds. Returns when the first will be heard and
-   * when the last ends, on the page's clock (performance.now()), so a picture can move with
-   * the sound.
+   * `events` are MIDI notes at offsets in seconds; `clicks` are offsets in seconds. Returns
+   * when the first is heard and when the last note ends, on the page's clock
+   * (performance.now()), so a picture can move with the sound, and when the mic may listen
+   * again: after the instrument's ring-out, as in the lessons, since a singer's first
+   * instant must not be our own note. `openBy` caps that wait at a moment on the audio
+   * timeline (seconds from the start), for a count-in the singer must come in after.
+   *
+   * Notes are handed to the instrument a little ahead of time, not all at once, so
+   * stopGuide can stop a line half way on any instrument.
    */
-  async playGuide(events: Array<{ midi: number; at: number; dur: number }>): Promise<{ startsAtMs: number; endsAtMs: number }> {
+  async playGuide(
+    events: Array<{ midi: number; at: number; dur: number }>,
+    opts: { clicks?: number[]; openBy?: number } = {},
+  ): Promise<{ startsAtMs: number; endsAtMs: number; quietAtMs: number }> {
     await this.initialize();
-    if (!this.guideSynth) {
-      const filter = new Tone.Filter({ type: 'lowpass', frequency: 1500, rolloff: -12 }).toDestination();
-      this.guideSynth = new Tone.PolySynth(Tone.Synth, {
-        oscillator: { type: 'custom', partials: [1, 0.55, 0.3, 0.14, 0.08, 0.04] },
-        envelope: { attack: 0.05, decay: 0.1, sustain: 0.85, release: 0.12 },
-        volume: -9,
-      }).connect(filter);
+    this.cancelGuide();
+    const token = this.guideToken;
+    const t0 = Tone.now() + 0.08;
+    const notes = [...events].sort((x, y) => x.at - y.at);
+    const clicks = [...(opts.clicks ?? [])].sort((x, y) => x - y);
+    if (clicks.length && !this.guideClick) {
+      this.guideClick = new Tone.Synth({
+        oscillator: { type: 'square' },
+        envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.02 },
+        volume: -20,
+      }).toDestination();
     }
-    const t0 = Tone.now() + 0.06;
-    let end = 0;
-    for (const e of events) {
-      this.guideSynth.triggerAttackRelease(440 * Math.pow(2, (e.midi - 69) / 12), e.dur, t0 + e.at);
-      end = Math.max(end, e.at + e.dur);
-    }
+    const AHEAD = 0.4;
+    const pump = () => {
+      this.guideTimer = null;
+      if (token !== this.guideToken) return;
+      const horizon = Tone.now() - t0 + AHEAD;
+      while (notes.length && notes[0].at <= horizon) {
+        const e = notes.shift()!;
+        this.synth.triggerAttackRelease(440 * Math.pow(2, (e.midi - 69) / 12), e.dur, t0 + e.at);
+      }
+      while (clicks.length && clicks[0] <= horizon) {
+        const at = clicks.shift()!;
+        this.guideClick?.triggerAttackRelease('C6', 0.03, t0 + at);
+      }
+      if (notes.length || clicks.length) this.guideTimer = window.setTimeout(pump, 90);
+    };
+
+    const noteEnd = events.reduce((m, e) => Math.max(m, e.at + e.dur), 0);
+    const clickEnd = clicks.length ? clicks[clicks.length - 1] + 0.06 : 0;
+    const tail = events.length ? this.releaseSec() + 0.15 : 0;
+    let quiet = Math.max(events.length ? noteEnd + tail : 0, clickEnd);
+    if (opts.openBy !== undefined) quiet = Math.min(quiet, opts.openBy);
+    pump();
+
     const startsAtMs = this.heardAtMs(t0);
-    const endsAtMs = this.heardAtMs(t0 + end);
+    const endsAtMs = this.heardAtMs(t0 + Math.max(noteEnd, clickEnd));
+    const quietAtMs = this.heardAtMs(t0 + quiet);
     if (endsAtMs > this.playbackEndsAt) this.playbackEndsAt = endsAtMs;
-    if (endsAtMs + 250 > this.micQuietAt) this.micQuietAt = endsAtMs + 250;
-    return { startsAtMs, endsAtMs };
+    if (quietAtMs > this.micQuietAt) this.micQuietAt = quietAtMs;
+    return { startsAtMs, endsAtMs, quietAtMs };
+  }
+
+  private cancelGuide() {
+    this.guideToken += 1;
+    if (this.guideTimer !== null) window.clearTimeout(this.guideTimer);
+    this.guideTimer = null;
   }
 
   /** Silences the guide at once (the learner left the round). */
   stopGuide() {
-    this.guideSynth?.releaseAll();
-    const quiet = performance.now() + 250;
+    this.cancelGuide();
+    this.voice?.releaseAll();
+    this.fallbackVoice?.releaseAll();
+    // The instrument fades over its release; most of it is gone in the first half.
+    const quiet = performance.now() + this.releaseSec() * 500 + 100;
     if (this.micQuietAt > quiet) this.micQuietAt = quiet;
     if (this.playbackEndsAt > quiet) this.playbackEndsAt = quiet;
   }

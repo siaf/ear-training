@@ -125,7 +125,7 @@ describe('steady', () => {
   });
 
   it('names a note that sinks', () => {
-    const r = play(createRun(spec), sing([{ midi: 60.3, toMidi: 59.2, ms: 5500 }])).result;
+    const r = play(createRun(spec), sing([{ midi: 60.3, toMidi: 58.9, ms: 5500 }])).result;
     expect(r.passed).toBe(false);
     expect(r.detail).toMatch(/You sank about/);
     expect(r.measures.drift).toBeGreaterThan(15);

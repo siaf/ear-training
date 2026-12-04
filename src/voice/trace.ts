@@ -8,6 +8,11 @@ export interface TracePoint {
   t: number;
   /** null while nothing is sung (silence, or the app's own note is sounding). */
   midi: number | null;
+  /**
+   * The middle of the voice at this moment, with vibrato averaged out (see createCentre).
+   * Set by whoever draws the line, so its colour doesn't flicker as vibrato crosses a band.
+   */
+  mid?: number | null;
 }
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -89,6 +94,42 @@ export function createSmoother() {
   };
 }
 
+/** A little longer than one turn of a slow vibrato. */
+const CENTRE_WINDOW_MS = 220;
+/** A move this big is a new note, not vibrato: start again from it. */
+const CENTRE_RESTART = 1.5;
+
+/**
+ * The middle of a voice: its pitch averaged over the last fifth of a second, which is
+ * about one turn of vibrato. A trained singer's note swings 30 to 80 cents either side of
+ * where it sits, five or six times a second, and that swing is not being out of tune or
+ * unsteady. Whether a voice is "in the band", and how much it wanders, are judged on this
+ * middle. Where it starts and where it settles are judged on the raw line.
+ */
+export function createCentre(windowMs = CENTRE_WINDOW_MS) {
+  let recent: Array<{ t: number; midi: number }> = [];
+  let sum = 0;
+  return {
+    push(midi: number | null, t: number): number | null {
+      if (midi === null) {
+        if (recent.length && t - recent[recent.length - 1].t > 150) { recent = []; sum = 0; }
+        return null;
+      }
+      if (recent.length && Math.abs(midi - sum / recent.length) > CENTRE_RESTART) { recent = []; sum = 0; }
+      recent.push({ t, midi });
+      sum += midi;
+      while (recent.length > 1 && t - recent[0].t > windowMs) sum -= (recent.shift() as { midi: number }).midi;
+      return sum / recent.length;
+    },
+  };
+}
+
+/** A pitch line with each point replaced by the voice's middle at that moment. */
+export function centred(points: TracePoint[]): TracePoint[] {
+  const centre = createCentre();
+  return points.map((p) => ({ t: p.t, midi: centre.push(p.midi, p.t) }));
+}
+
 interface Sung { t: number; cents: number }
 
 function sungCents(points: TracePoint[], target: number, fold: boolean): Sung[] {
@@ -143,8 +184,10 @@ export interface HoldStats {
   wobbleCents: number | null;
 }
 
-const ONSET_SKIP_MS = 50;
-const ONSET_WINDOW_MS = 300;
+// The start of a note is its first sixth of a second. Any longer and a scoop (starting
+// under the note and sliding up over a quarter second) reads as a clean start.
+const ONSET_SKIP_MS = 30;
+const ONSET_WINDOW_MS = 170;
 const SETTLE_AFTER_MS = 400;
 const SETTLED_WINDOW_MS = 1200;
 const LOCK_STAY_MS = 200;
@@ -155,6 +198,8 @@ const LOCK_STAY_MS = 200;
  */
 export function analyzeHold(points: TracePoint[], target: number, laneCents: number, opts: { fold?: boolean } = {}): HoldStats {
   const sung = sungCents(points, target, opts.fold ?? true);
+  // Vibrato averaged out: for "in the band" and for how much the note wanders.
+  const middle = sungCents(centred(points), target, opts.fold ?? true);
   const start = firstVoiceAt(points);
   const stats: HoldStats = {
     voicedMs: voicedMs(points),
@@ -177,16 +222,18 @@ export function analyzeHold(points: TracePoint[], target: number, laneCents: num
   const lastT = settled[settled.length - 1].t;
   stats.settledCents = median(settled.filter((s) => s.t >= lastT - SETTLED_WINDOW_MS).map((s) => s.cents));
 
-  stats.inLaneShare = from.filter((s) => Math.abs(s.cents) <= laneCents).length / from.length;
+  const mid = middle.filter((s) => s.t >= start);
+  stats.inLaneShare = mid.length ? mid.filter((s) => Math.abs(s.cents) <= laneCents).length / mid.length : 0;
 
   // In the lane, and still there LOCK_STAY_MS later.
   let runStart: number | null = null;
-  for (const s of from) {
+  for (const s of mid) {
     if (Math.abs(s.cents) > laneCents) { runStart = null; continue; }
     if (runStart === null) runStart = s.t;
     if (s.t - runStart >= LOCK_STAY_MS) { stats.lockMs = runStart - start; break; }
   }
 
+  settled = mid.filter((s) => s.t >= start + SETTLE_AFTER_MS);
   if (settled.length >= 8) {
     const span = (settled[settled.length - 1].t - settled[0].t) / 1000;
     const meanT = settled.reduce((n, s) => n + s.t, 0) / settled.length / 1000;

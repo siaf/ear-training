@@ -16,6 +16,7 @@ import { getSong, phraseLine, phraseNotes, type TimedNote } from './songs';
 import {
   analyzeHold,
   analyzeNotes,
+  createCentre,
   firstVoiceAt,
   nearTo,
   followShare,
@@ -136,6 +137,11 @@ export function intervalWords(from: number, to: number): string {
 }
 
 const HOLD_MS = 900;
+/**
+ * Once inside the band, a voice may drift this much past its edge (as a share of the band)
+ * before the hold starts again: a note that touches the line isn't a note lost.
+ */
+const STAY_SLACK = 1.25;
 /** A dropout this short doesn't break a hold: detectors lose a voice for a frame or two. */
 const DROPOUT_MS = 120;
 const GIVE_UP_MS = 16_000;
@@ -176,14 +182,18 @@ function echoRun(spec: Extract<RoundSpec, { kind: 'echo' }>): Run {
   let lastIn = -Infinity;
   let held = 0;
   let matched = false;
+  // Judged on the middle of the voice, so vibrato swinging past the band's edge still holds.
+  const centre = createCentre();
   return {
     spec,
     totalMs: null,
     points: base.points,
     push(p) {
       points.push(p);
+      const mid = centre.push(p.midi === null ? null : nearTo(p.midi, spec.target), p.t);
       if (matched) return;
-      const inLane = p.midi !== null && Math.abs(nearTo(p.midi, spec.target) - spec.target) * 100 <= spec.lane;
+      const off = mid === null ? null : Math.abs(mid - spec.target) * 100;
+      const inLane = off !== null && off <= (holdStart === null ? spec.lane : spec.lane * STAY_SLACK);
       if (inLane) {
         if (holdStart === null) holdStart = p.t;
         lastIn = p.t;

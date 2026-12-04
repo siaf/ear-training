@@ -236,9 +236,12 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
           await sleep(Math.max(0, heard.endsAtMs - performance.now()) + 350);
           if (stale()) return;
         }
-        // Four pips on the starting note: the tempo and the pitch to come in on.
+        // The starting note, and four clicks for the tempo: sing after the fourth.
         const beat = 60 / song.bpm;
-        const pips = await audioEngine.playGuide([0, 1, 2, 3].map((i) => ({ midi: notes[0].midi, at: i * beat, dur: 0.16 })));
+        const pips = await audioEngine.playGuide(
+          [{ midi: notes[0].midi, at: 0, dur: beat * 0.9 }],
+          { clicks: [0, 1, 2, 3].map((i) => i * beat), openBy: 4 * beat - 0.04 },
+        );
         if (stale()) return;
         singStart.current = pips.startsAtMs + 4 * beat * 1000;
         setPhase('count');
@@ -357,7 +360,7 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
     : phase === 'sing' ? (notice ?? live.hint ?? ' ')
     : phase === 'judge' ? 'Below the note, on it, or above it? Say what you heard before we show you.'
     : phase === 'result' ? (result?.detail ?? ' ')
-    : phase === 'count' ? 'Four pips on your starting note, then sing.'
+    : phase === 'count' ? 'Your first note, and four clicks. Sing after the fourth.'
     : spec.kind === 'phrase' && phase === 'listen' ? 'Listen to the line first.'
     : ' ';
 

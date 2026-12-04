@@ -1,4 +1,5 @@
 import { YIN, AMDF } from 'pitchfinder';
+import { createVoiceDetector } from './voicePitch';
 
 export interface PitchSample {
   hz: number | null;   // detected fundamental, null when silent or unclear
@@ -30,6 +31,46 @@ export interface PitchDetectOptions {
 
 const SILENT_MIC_MS = 4000;
 
+/** Samples the detector looks at each time: about 43 ms at 48 kHz. */
+export const DETECT_WINDOW = 2048;
+
+/**
+ * The detector itself, apart from the microphone: give it the latest DETECT_WINDOW samples
+ * and it says what pitch they hold. The app calls it once per animation frame; the voice
+ * tests (src/voice/sim) call it on made-up and recorded singing.
+ */
+export function createPitchDetector(sampleRate: number): (buffer: Float32Array) => PitchSample {
+  // YIN is accurate when it locks; AMDF is more forgiving on voice. Try both, prefer YIN.
+  const detectYin = YIN({ sampleRate, threshold: 0.2 });
+  const detectAmdf = AMDF({
+    sampleRate,
+    minFrequency: MIN_HZ,
+    maxFrequency: MAX_HZ,
+    sensitivity: 0.1,
+  });
+  return (buffer) => {
+    let sumSq = 0;
+    for (let i = 0; i < buffer.length; i++) sumSq += buffer[i] * buffer[i];
+    const rms = Math.sqrt(sumSq / buffer.length);
+
+    let hz: number | null = null;
+    let rawHz: number | null = null;
+    let clarity = 0;
+    if (rms >= MIN_RMS) {
+      // Try YIN first (more accurate), fall back to AMDF if YIN can't lock.
+      const yin = detectYin(buffer);
+      const amdf = (yin && yin >= MIN_HZ && yin <= MAX_HZ) ? null : detectAmdf(buffer);
+      const candidate = yin && yin >= MIN_HZ && yin <= MAX_HZ ? yin : amdf;
+      rawHz = yin ?? amdf ?? null;
+      if (candidate && candidate >= MIN_HZ && candidate <= MAX_HZ) {
+        hz = candidate;
+        clarity = Math.min(1, rms * 8);
+      }
+    }
+    return { hz, rms, clarity, rawHz };
+  };
+}
+
 export async function startPitchDetect(
   audioContext: AudioContext,
   onPitch: PitchListener,
@@ -49,18 +90,11 @@ export async function startPitchDetect(
 
   const source = audioContext.createMediaStreamSource(stream);
   const analyser = audioContext.createAnalyser();
-  analyser.fftSize = 2048;
+  analyser.fftSize = DETECT_WINDOW;
   source.connect(analyser);
 
   const buffer = new Float32Array(analyser.fftSize);
-  // YIN is accurate when it locks; AMDF is more forgiving on voice. Try both, prefer YIN.
-  const detectYin = YIN({ sampleRate: audioContext.sampleRate, threshold: 0.2 });
-  const detectAmdf = AMDF({
-    sampleRate: audioContext.sampleRate,
-    minFrequency: MIN_HZ,
-    maxFrequency: MAX_HZ,
-    sensitivity: 0.1,
-  });
+  const detect = createVoiceDetector(audioContext.sampleRate);
 
   let running = true;
   let rafId = 0;
@@ -90,31 +124,15 @@ export async function startPitchDetect(
 
     analyser.getFloatTimeDomainData(buffer);
 
-    let sumSq = 0;
-    for (let i = 0; i < buffer.length; i++) sumSq += buffer[i] * buffer[i];
-    const rms = Math.sqrt(sumSq / buffer.length);
+    const sample = detect(buffer);
 
     if (!heardAnything) {
-      if (sumSq > 0) heardAnything = true;
+      // A real room is never exactly zero; a dead stream is.
+      if (sample.rms > 0) heardAnything = true;
       else if ((ungatedMs += dt) >= SILENT_MIC_MS) reportDead();
     }
 
-    let hz: number | null = null;
-    let rawHz: number | null = null;
-    let clarity = 0;
-    if (rms >= MIN_RMS) {
-      // Try YIN first (more accurate), fall back to AMDF if YIN can't lock.
-      const yin = detectYin(buffer);
-      const amdf = (yin && yin >= MIN_HZ && yin <= MAX_HZ) ? null : detectAmdf(buffer);
-      const candidate = yin && yin >= MIN_HZ && yin <= MAX_HZ ? yin : amdf;
-      rawHz = yin ?? amdf ?? null;
-      if (candidate && candidate >= MIN_HZ && candidate <= MAX_HZ) {
-        hz = candidate;
-        clarity = Math.min(1, rms * 8);
-      }
-    }
-
-    onPitch({ hz, rms, clarity, rawHz });
+    onPitch(sample);
     rafId = requestAnimationFrame(tick);
   };
   rafId = requestAnimationFrame(tick);
