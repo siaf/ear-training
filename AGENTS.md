@@ -56,7 +56,7 @@ Adding a tool or page: add its `build:tool:*` script to `build:tools`, add it to
 ## Test
 
 ```bash
-npm test             # unit tests (Vitest), about 2 seconds
+npm test             # unit tests (Vitest), about 10 seconds
 npm run test:e2e     # browser tests (Playwright), about 90 seconds
 npx tsc --noEmit     # type check of src/
 ```
@@ -86,6 +86,7 @@ Run all three before deploying. Nothing runs them for you: there's no CI for tes
 | `share.spec.ts` | Sharing a medal, "your week" on the stats screen and the 7-day streak prompt: the picture, X, Reddit as a text post, and Escape |
 | `paths.spec.ts` | The course switcher, and Read Music and Guitar lessons finished by reading the staff or neck the learner sees, including chord and scale shapes |
 | `courses.spec.ts` | All six courses in the switcher; Rhythm counting and tapping (in time, steadily late, and out of time); a Theory and a History lesson finished by reading; Bass on a four-string neck; the path screen's side cards following the chosen course; unreleased courses locked as "coming soon" for learners but open to the owner's account |
+| `voice-lessons.spec.ts` | The studio's tools in the path's singing lessons: the pitch stage in Match the Pitch and the pattern lessons; Find Home never showing its answer's band; the Siren as the first singing lesson; and (Chromium only, with a made-up voice) Hold It Steady passing a held note, waiting for "next" and filling the voice record, Eyes Closed, and Sing Ode to Joy asking a line per question |
 | `voice.spec.ts` | The voice studio (`src/voice/`): hidden from learners while unreleased; opening from its card on the ear-training path (no tab of its own) and a refused microphone; the card saying what today holds; a free learner's view, where Pro drills and songs lead to the plans; the home cards; and, with a made-up voice (`singer` in `fixtures.ts`, Chromium only), measuring a range, an Echo drill narrowing the allowance, a missed note followed by a round with help, judging your own note with the stage covered, a song line followed by practice on the jump that slipped, and a full daily tune-up with its events |
 | `mascots.spec.ts` | The animated mascots: a lesson intro's mascot at its size, greeting and playing a move when tapped; the path screen's small mascots; Major on stats; a lesson's mascot reacting only after an answer, and one mascot at a time with the medal; Pulse moving on each click at a rhythm lesson's tempo and never to a rhythm; the mascot showing which way a higher-or-lower sound went; and keeping still for reduced motion |
 
@@ -120,17 +121,24 @@ Saved progress is stored by lesson id: the completed list (in the browser and in
 - **Rhythm tap questions never play the rhythm first** (that would give the answer away), and `gradeTapsSteady` in `src/lib/rhythmGrader.ts` forgives one steady delay (touch screens, Bluetooth) but not uneven timing. Every rhythm in a lesson's `rhythmPool` must fill its bar exactly; `src/rhythm/model.test.ts` checks.
 - **History facts** are in `src/history/content.ts`, right answer first. Keep to well-established facts, and soften anything sources disagree on. The listening passages (`src/history/styles.ts`) are generated to show one hallmark each and play on the learner's instrument; the lessons say so.
 
-## Voice studio
+## Voice studio and singing
 
-The voice studio (`src/voice/`, home screen `src/routes/Voice.tsx` at `/voice`) teaches singing in tune: the learner's voice is drawn as a line against the note, and a coach picks each next round from what it measured. `docs/voice-studio.md` explains the teaching, the research and every round; read it before changing anything there. It is a room off the path, not a tab or a course: the card on the ear-training path screen (`src/voice/VoiceCard.tsx`) opens it.
+Everything that listens to a learner sing shares one set of tools in `src/voice/`: the pitch stage (the voice drawn as a line against the note), the rounds that judge it, and the learner's voice record. `docs/voice-studio.md` explains the teaching, the research, every round and how it was tested; read it before changing anything there. The tools show up in two places:
 
-- **It is not released.** `VOICE_STUDIO_RELEASED` in `src/voice/access.ts` is false, so it is open only in local dev and to the owner's signed-in account, like the unreleased courses. The doc lists what to do before turning it on, starting with a real voice on a real iPhone, which nothing has tested yet.
-- The logic is plain functions with tests beside them: `trace.ts` (measuring a sung line), `rounds.ts` (the round kinds), `profile.ts` (range, daily measures, the allowance in cents), `coach.ts` (focus, the daily tune-up, follow-up rounds) and `songs.ts`. Change behaviour there, not in the screens.
-- The learner's voice record is in the browser only, under `fifths.voice.v1`. It isn't synced, and clearing local progress clears it. If it ever goes to Supabase, add it to the account-deletion function and the privacy page.
-- Notes are played with `audioEngine.playGuide` (a soft, voice-like tone that marks the microphone as not listening while it sounds), never the lesson instrument.
-- The lesson design rules hold here too: the band shows where the note is, and mint and coral appear only once the voice has been judged.
+- **In the ear-training path.** Match the Pitch, Find Home and the pattern lessons draw the voice on the stage (`src/components/SingPrompt.tsx`, `SingSequence.tsx`). Six lessons in the Voice section are made of studio rounds (`acousticKind: 'voice_round'`, with `voiceRound` saying which): Siren, Hold It Steady, Clean Start, Sing Ode to Joy, Eyes Closed and Sing Twinkle, Twinkle. `src/voice/lessonRounds.ts` builds each question's round in the learner's range, and the lesson screen runs it with `<Session embedded>`. These are ordinary free lessons: they are **not** behind the studio's flag.
+- **In the studio** (`src/routes/Voice.tsx` at `/voice`): a room off the path, not a tab or a course, opened by the card on the ear-training path screen (`src/voice/VoiceCard.tsx`). A coach picks a daily tune-up from what it measured. **It is not released:** `VOICE_STUDIO_RELEASED` in `src/voice/access.ts` is false, so it is open only in local dev and to the owner's signed-in account, like the unreleased courses.
+
+Rules:
+
+- **Pitch detection is `src/lib/voicePitch.ts`,** written for voices heard through small microphones. `src/lib/pitchDetect.ts` opens the microphone and calls it once per frame. Before and after changing either, or the smoothing and measuring in `src/voice/trace.ts`, run the bench: `npx vite-node scripts/voice-bench.ts` (about two minutes) plays made-up singers (`src/voice/sim/`) through the detector and the rounds and prints how often each is heard, heard wrong, and judged wrongly. `src/voice/sim/sim.test.ts` holds its numbers in the unit tests. `npx vite-node scripts/voice-wav.ts clip.wav` does the same for a recording.
+- **Nobody's real voice is in those tests.** A made-up singer is a model. Tune on recordings of real people when there are some, and check singing changes on a real phone.
+- **Judge on the middle of the voice.** "In the band" and "steady" use the voice's pitch averaged over a fifth of a second (`createCentre` in `trace.ts`), so vibrato is neither out of tune nor unsteady. Where a note starts and settles use the raw line.
+- The logic is plain functions with tests beside them: `trace.ts`, `rounds.ts`, `profile.ts` (range, daily measures, the allowance in cents), `coach.ts` (focus, the daily tune-up, follow-up rounds), `songs.ts`, `lessonRounds.ts`. Change behaviour there, not in the screens.
+- The learner's voice record is in the browser only, under `fifths.voice.v1`. Singing in lessons and in the studio both write to it. It isn't synced, and clearing local progress clears it. If it ever goes to Supabase, add it to the account-deletion function and the privacy page.
+- The notes to sing are played with `audioEngine.playGuide`, on the learner's own instrument, with clicks to count a song in. It keeps the microphone shut until the instrument has rung out.
+- **Never show the answer.** The band shows where the note is only when the note was just played. Find Home keeps its band off the stage until the note is found (`hideTarget`). Mint and coral appear only once the voice has been judged.
 - Songs must be in the public domain, tune and words.
-- `src/voice/plan.ts` says what is free (finding your range, the whole daily tune-up, the voice print, Echo in the practice room, the first two songs) and what is Pro (the other drills and songs). No plan copy mentions the studio yet, which is right only while it is unreleased: releasing it, or changing the split, means updating the plan copy below in the same change.
+- `src/voice/plan.ts` says what is free in the studio (finding your range, the whole daily tune-up, the voice print, Echo in the practice room, the first two songs) and what is Pro (the other drills and songs). No plan copy mentions the studio yet, which is right only while it is unreleased: releasing it, or changing the split, means updating the plan copy below in the same change.
 
 ## Mascots
 

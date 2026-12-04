@@ -14,8 +14,27 @@ describe('skipping singing lessons', () => {
     expect(isSingOnlyLevel(level('found_consonance'))).toBe(false);
   });
 
-  it('offers singing next by default', () => {
-    expect(getCurrentLevel(finishedBasics, false).id).toBe('voice_match_pitch');
+  it('offers singing next by default: the siren, then matching a note', () => {
+    expect(getCurrentLevel(finishedBasics, false).id).toBe('voice_siren');
+    expect(getCurrentLevel([...finishedBasics, 'voice_siren'], false).id).toBe('voice_match_pitch');
+  });
+
+  it('spreads the voice studio\'s rounds through the voice section, each after what it builds on', () => {
+    const rounds = CURRICULUM.filter((l) => l.acousticKind === 'voice_round');
+    expect(rounds.map((l) => l.id)).toEqual([
+      'voice_siren', 'voice_hold_steady', 'voice_clean_start', 'voice_song_ode', 'voice_eyes_closed', 'voice_song_twinkle',
+    ]);
+    for (const l of rounds) {
+      expect(l.voiceRound, l.id).toBeDefined();
+      expect(isSingOnlyLevel(l), l.id).toBe(true);
+      expect(l.tier, l.id).toBeUndefined();
+      expect(l.intro, l.id).toBeDefined();
+    }
+    const pos = (id: string) => TEACHING_ORDER.indexOf(id);
+    expect(pos('voice_siren')).toBeLessThan(pos('voice_match_pitch'));
+    expect(pos('voice_hold_steady')).toBeGreaterThan(pos('voice_match_pitch'));
+    expect(pos('voice_song_ode')).toBeGreaterThan(pos('voice_step_down'));
+    expect(pos('voice_song_twinkle')).toBeGreaterThan(pos('voice_skip_fifth'));
   });
 
   it('moves on to a listening lesson when singing is skipped', () => {

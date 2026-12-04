@@ -1,5 +1,7 @@
 // Core types for the ear training application
 
+import type { LessonVoiceRound } from './voice/lessonRounds';
+import type { RoundSpec } from './voice/rounds';
 import type { VisualKind, VisualPrompt } from './notation/prompt';
 import type { ClefId } from './notation/theory';
 import type { SameDiffChange } from './lib/rhythmPatterns';
@@ -67,7 +69,8 @@ export type ExtensionLabel = '9' | '11' | '13' | '7b9' | '7s9' | '7s11' | '7b13'
 // Borrowed chords drawn from the parallel minor (in a major key).
 export type BorrowedChordLabel = 'iv' | 'bIII' | 'bVI' | 'bVII' | 'bII';
 
-export type AcousticKind = 'same_diff' | 'beating' | 'higher_lower' | 'consonance' | 'match_pitch' | 'sing_sequence' | 'sing_tonic';
+// 'voice_round' lessons ask a round from the voice studio per question (src/voice/lessonRounds.ts).
+export type AcousticKind = 'same_diff' | 'beating' | 'higher_lower' | 'consonance' | 'match_pitch' | 'sing_sequence' | 'sing_tonic' | 'voice_round';
 
 export type DiatonicScale = 'major' | 'natural_minor';
 
@@ -92,6 +95,7 @@ export interface Question {
   acousticSemis?: number; // Frozen semitone interval for higher_lower / consonance so replay matches the original.
   responseMode?: ResponseMode; // Defaults to 'select'.
   targetNotes?: string[]; // Notes the user must sing (for responseMode='sing'). Defaults to playedNotes.
+  voiceRound?: RoundSpec; // For acousticKind='voice_round': the studio round this question asks.
   // --- Rhythm questions ---
   rhythmKind?: RhythmKind; // Sub-kind of a 'rhythm' question.
   rhythmBpm?: number; // BPM the pattern was played at (also used for tap-back grading).
@@ -182,6 +186,7 @@ export interface CurriculumLevel {
   intervalDirection?: IntervalDirection; // For interval lessons
   intervalPresentation?: IntervalPresentation; // For interval lessons (harmonic vs melodic)
   acousticKind?: AcousticKind; // For acoustic lessons
+  voiceRound?: LessonVoiceRound; // For acousticKind='voice_round': which studio round each question asks.
   prerequisites?: string[]; // Lesson IDs that must be completed. Omit/empty = always unlocked.
   tier?: 'pro'; // Omit = free. 'pro' = Pro-only lesson. Free users see it with a PRO badge but it never blocks downstream lesson unlocks for them.
   maxQuestions?: number; // Total questions in a session. Defaults depend on lesson type (15 tonal / 8 non-tonal).

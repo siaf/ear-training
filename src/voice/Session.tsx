@@ -20,14 +20,15 @@ import {
   type StageTarget,
 } from './rounds';
 import { getSong, phraseLine, phraseNotes } from './songs';
-import { createSmoother, nearTo, voicedMs, type TracePoint } from './trace';
+import { createCentre, createSmoother, nearTo, voicedMs, type TracePoint } from './trace';
 import { useMic, type MicFrame } from './useMic';
 
 // A run of rounds: the tune-up, a practice set, or a song. It plays each round's note,
 // opens the stage for the learner's voice, says how it went, and (the part that makes it
 // a teacher rather than a quiz) slips in a round of help when one goes wrong.
 
-export type SessionMode = 'tuneup' | 'drill' | 'song';
+// 'lesson' is one round inside a lesson on the ear-training path (see `embedded`).
+export type SessionMode = 'tuneup' | 'drill' | 'song' | 'lesson';
 
 export interface SessionOutcome {
   results: Array<{ spec: RoundSpec; result: RoundResult }>;
@@ -42,6 +43,13 @@ interface Props {
   onProfile: (p: VoiceProfile) => void;
   onDone: (outcome: SessionOutcome) => void;
   onExit: () => void;
+  /**
+   * For a lesson on the path: just the round (its words, the stage and its buttons), with
+   * no page around it. It starts by itself, tells `onDone` as soon as the round is judged
+   * and then keeps the finished picture on show; the lesson screen says what happens next.
+   * No rounds of help are added: a lesson counts its own questions.
+   */
+  embedded?: boolean;
 }
 
 type Phase = 'ready' | 'listen' | 'think' | 'count' | 'sing' | 'judge' | 'result';
@@ -63,12 +71,14 @@ function singHeading(spec: RoundSpec, step: number): string {
     case 'steps': return `Sing note ${Math.min(step + 1, spec.notes.length)} of ${spec.notes.length}`;
     case 'phrase': {
       const song = getSong(spec.songId);
-      return song ? phraseLine(song, spec.phrase) : 'Sing the line';
+      if (!song) return 'Sing the line';
+      // A tune with no words is sung on "la": say so, not "line 1".
+      return song.lines ? phraseLine(song, spec.phrase) : `Line ${spec.phrase + 1}, on “la”`;
     }
   }
 }
 
-export default function Session({ mode, title, rounds, profile, onProfile, onDone, onExit }: Props) {
+export default function Session({ mode, title, rounds, profile, onProfile, onDone, onExit, embedded = false }: Props) {
   const mobile = useBreakpoint() !== 'desktop';
   const queue = useRef<RoundSpec[]>(rounds.map((r) => ({ ...r })));
   const [index, setIndex] = useState(0);
@@ -86,6 +96,7 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
 
   const run = useRef<Run | null>(null);
   const smoother = useRef(createSmoother());
+  const centre = useRef(createCentre());
   const trace = useRef<TracePoint[]>([]);
   const stage = useRef<StageView>({ targets: [], showTrace: true });
   /** performance.now() at the moment the learner may sing; the stage's clock counts from it. */
@@ -144,7 +155,7 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
     }
     outcomes.current.push({ spec: s, result: res });
 
-    const extra = followUp(s, res);
+    const extra = embedded ? [] : followUp(s, res);
     if (extra.length) queue.current.splice(indexRef.current + 1, 0, ...extra);
     inserted.current = extra.length;
 
@@ -162,6 +173,7 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
     setResult(res);
     setNotice(laneNote);
     setPhase('result');
+    if (embedded) onDone({ results: outcomes.current });
   };
 
   const replayReference = (s: RoundSpec) => {
@@ -183,7 +195,8 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
     r.push({ t, midi });
     const v = r.view(t);
     stage.current = { targets: v.targets, showTrace: v.showTrace };
-    trace.current.push({ t, midi: midi === null || v.foldTo === null ? midi : nearTo(midi, v.foldTo) });
+    const drawn = midi === null || v.foldTo === null ? midi : nearTo(midi, v.foldTo);
+    trace.current.push({ t, midi: drawn, mid: centre.current.push(drawn, t) });
     if (f.t - lastUi.current > 110) {
       lastUi.current = f.t;
       setLive({ hint: v.hint, progress: v.progress, step: v.targets.filter((tg) => tg.state === 'hit' || tg.state === 'miss').length });
@@ -287,6 +300,7 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
     const r = createRun(s);
     run.current = r;
     smoother.current = createSmoother();
+    centre.current = createCentre();
     trace.current = [];
     frozen.current = null;
     singStart.current = null;
@@ -304,12 +318,12 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
     // A new kind of round gets a moment to read what it asks, and so does a round of help;
     // more of the same just carries on.
     const help = s.kind === 'echo' && s.assist;
-    if (!retry && (!before || before.kind !== s.kind || help)) setPhase('ready');
+    if (!embedded && !retry && (!before || before.kind !== s.kind || help)) setPhase('ready');
     else void begin(s, retry);
   };
 
   useEffect(() => {
-    phCapture('voice_session_started', { mode, rounds: rounds.length });
+    if (!embedded) phCapture('voice_session_started', { mode, rounds: rounds.length });
     startRound(0);
     return () => {
       token.current += 1;
@@ -336,6 +350,11 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
   };
 
   const [low, high] = roundExtent(spec);
+  // The stage takes what the screen can give it: it is the lesson.
+  const screenH = typeof window === 'undefined' ? 700 : window.innerHeight;
+  const stageHeight = embedded
+    ? Math.round(Math.min(mobile ? 310 : 300, Math.max(190, screenH * (mobile ? 0.36 : 0.34))))
+    : Math.round(Math.min(mobile ? 400 : 380, Math.max(260, screenH * (mobile ? 0.42 : 0.4))));
   const last = index + 1 >= queue.current.length;
   const upNext = queue.current[index + 1];
   const taught = phase === 'result' && result && !result.passed && upNext
@@ -348,18 +367,21 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
 
   const heading =
     phase === 'ready' ? ROUND_TITLES[spec.kind]
-    : phase === 'listen' ? (mic.status === 'listening' ? 'Listen…' : 'Getting the microphone…')
+    : phase === 'listen' ? (mic.status === 'listening' ? (referenceNotes(spec).length || spec.kind === 'phrase' ? 'Listen…' : 'Get ready…') : 'Getting the microphone…')
     : phase === 'think' ? 'Hear it in your head…'
     : phase === 'count' ? 'Ready…'
     : phase === 'sing' ? singHeading(spec, live.step)
     : phase === 'judge' ? 'Where were you?'
+    // In a lesson the result is said once, by the lesson's own result bar.
+    : embedded ? ROUND_TITLES[spec.kind]
     : result?.headline ?? '';
 
   const sub =
     phase === 'ready' ? roundAsk(spec)
+    : embedded && phase === 'listen' && spec.kind !== 'phrase' ? roundAsk(spec)
     : phase === 'sing' ? (notice ?? live.hint ?? ' ')
     : phase === 'judge' ? 'Below the note, on it, or above it? Say what you heard before we show you.'
-    : phase === 'result' ? (result?.detail ?? ' ')
+    : phase === 'result' ? (embedded ? ' ' : result?.detail ?? ' ')
     : phase === 'count' ? 'Your first note, and four clicks. Sing after the fourth.'
     : spec.kind === 'phrase' && phase === 'listen' ? 'Listen to the line first.'
     : ' ';
@@ -373,9 +395,11 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
       data-kind={spec.kind}
       data-notes={notesAttr}
       data-step={live.step}
-      style={{ minHeight: '100vh', background: 'var(--page)', display: 'flex', flexDirection: 'column' }}
+      style={embedded
+        ? { width: '100%', display: 'flex', flexDirection: 'column' }
+        : { minHeight: '100vh', background: 'var(--page)', display: 'flex', flexDirection: 'column' }}
     >
-      <div style={{ padding: mobile ? '12px 18px' : '20px 40px', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div style={{ padding: mobile ? '12px 18px' : '20px 40px', display: embedded ? 'none' : 'flex', alignItems: 'center', gap: 12 }}>
         <button
           onClick={onExit}
           aria-label="Close"
@@ -406,34 +430,34 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: mobile ? 10 : 14,
-          padding: mobile ? '4px 18px 28px' : '8px 40px 40px',
+          gap: embedded ? (mobile ? 6 : 10) : mobile ? 10 : 14,
+          padding: embedded ? 0 : mobile ? '4px 18px 28px' : '8px 40px 40px',
           maxWidth: 760,
           width: '100%',
           margin: '0 auto',
           textAlign: 'center',
         }}
       >
-        <div style={{ fontSize: 10, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 600 }}>
+        <div style={{ fontSize: 10, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 600, display: embedded ? 'none' : undefined }}>
           {ROUND_TITLES[spec.kind]}
           {spec.kind === 'phrase' && getSong(spec.songId) ? ` · ${getSong(spec.songId)?.title}` : ''}
         </div>
         <h1
           aria-live="polite"
-          style={{ fontFamily: 'var(--disp)', fontStyle: 'italic', fontWeight: 600, fontSize: mobile ? 26 : 34, margin: 0, color: 'var(--ink-1)', lineHeight: 1.15, minHeight: mobile ? 30 : 40 }}
+          style={{ fontFamily: 'var(--disp)', fontStyle: 'italic', fontWeight: 600, fontSize: embedded ? (mobile ? 22 : 30) : mobile ? 26 : 34, margin: 0, color: 'var(--ink-1)', lineHeight: 1.15, minHeight: mobile ? 30 : 40 }}
         >
           {heading}
         </h1>
         <p
           aria-live="polite"
-          style={{ fontSize: mobile ? 14 : 15, color: 'var(--ink-2)', margin: 0, lineHeight: 1.45, maxWidth: 480, minHeight: mobile ? 40 : 44 }}
+          style={{ fontSize: mobile ? 14 : 15, color: 'var(--ink-2)', margin: 0, lineHeight: 1.4, maxWidth: 480, minHeight: embedded ? 38 : mobile ? 40 : 44 }}
         >
           {sub}
         </p>
 
         <div style={{ width: '100%' }}>
           <PitchStage
-            height={mobile ? 290 : 320}
+            height={stageHeight}
             low={low}
             high={high}
             clock={clock}
@@ -456,17 +480,21 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
 
         {mic.status === 'trouble' && <MicTrouble problem={mic.problem} error={mic.error} onRetry={mic.retry} />}
 
-        {phase === 'result' && notice && (
+        {phase === 'result' && notice && !embedded && (
           <div role="status" style={{ fontSize: 13, color: 'var(--ink-2)', maxWidth: 420, lineHeight: 1.45 }}>{notice}</div>
         )}
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4, minHeight: 48 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 4, minHeight: embedded ? 36 : 48 }}>
           {phase === 'ready' && <Bean tone="ink" size="md" onClick={() => void begin(spec, false)}>start</Bean>}
           {phase === 'sing' && referenceNotes(spec).length > 0 && spec.kind !== 'slide' && (
             <Bean tone="soft" size="sm" onClick={() => replayReference(spec)}>hear it again</Bean>
           )}
           {phase === 'sing' && run.current?.totalMs === null && (
             <Bean tone="ghost" size="sm" onClick={() => finish(clock())}>skip</Bean>
+          )}
+          {embedded && mic.status === 'trouble' && phase !== 'result' && (
+            // In a lesson, a microphone that won't open mustn't trap the learner on a question.
+            <Bean tone="ghost" size="sm" onClick={() => finish(clock())}>skip question</Bean>
           )}
           {phase === 'judge' && (
             <>
@@ -475,7 +503,7 @@ export default function Session({ mode, title, rounds, profile, onProfile, onDon
               <Bean tone="soft" size="md" onClick={() => finish(frozen.current ?? 0, 'above')}>above</Bean>
             </>
           )}
-          {phase === 'result' && (
+          {phase === 'result' && !embedded && (
             <>
               <Bean tone="soft" size="md" onClick={() => startRound(index, true)}>again</Bean>
               <Bean tone="ink" size="md" onClick={next}>{taught ?? (last ? 'finish' : 'next')}</Bean>

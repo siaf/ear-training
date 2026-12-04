@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
 import { audioEngine } from '../audioEngine';
 import MicTrouble from './MicTrouble';
 import { phCapture } from '../lib/posthog';
 import { SingAttemptRecorder } from '../lib/singTelemetry';
 import { classifyMicError, reportMicProblem, type MicProblem } from '../lib/micDiagnostics';
-import { Blob } from './primitives';
+import { liveHint } from '../lib/singCoach';
 import {
   centsFromTarget,
   centsFromTargetAnyOctave,
-  hzToMidi,
+  noteNameToMidi,
   type ListenHandle,
-  type PitchSample,
 } from '../lib/pitchDetect';
+import PitchStage, { type StageView } from '../voice/PitchStage';
+import type { StageTarget } from '../voice/rounds';
+import { createCentre, foldToward, hzToMidi, type TracePoint } from '../voice/trace';
 
 interface Props {
   targetNotes: string[];          // Full sequence to sing, in order.
@@ -29,38 +30,6 @@ interface Props {
 }
 
 type Status = 'idle' | 'permission' | 'listening' | 'trouble';
-type Zone = 'idle' | 'far' | 'close' | 'onTarget';
-
-function zoneFor(centsOff: number | null, tol: number): Zone {
-  if (centsOff === null) return 'idle';
-  const abs = Math.abs(centsOff);
-  if (abs <= tol) return 'onTarget';
-  // "close" = within ~2 semitones — you can see yourself getting warmer.
-  if (abs <= Math.max(tol * 3, 200)) return 'close';
-  return 'far';
-}
-
-// Convert a note name to its fundamental frequency in Hz.
-function noteToHz(name: string): number {
-  const match = name.match(/^([A-G])(#|b)?(-?\d+)$/);
-  if (!match) return 0;
-  const [, letter, accidental, octaveStr] = match;
-  const letterMap: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-  let semis = letterMap[letter];
-  if (accidental === '#') semis += 1;
-  if (accidental === 'b') semis -= 1;
-  const midi = semis + (parseInt(octaveStr, 10) + 1) * 12;
-  return 440 * Math.pow(2, (midi - 69) / 12);
-}
-
-function zoneColor(zone: Zone): string {
-  switch (zone) {
-    case 'onTarget': return 'var(--mint)';
-    case 'close': return 'var(--butter)';
-    case 'far': return 'var(--coral)';
-    case 'idle': return 'var(--ink-5)';
-  }
-}
 
 export default function SingSequence({
   targetNotes,
@@ -76,7 +45,6 @@ export default function SingSequence({
   onCancel,
 }: Props) {
   const [status, setStatus] = useState<Status>('idle');
-  const [sample, setSample] = useState<PitchSample>({ hz: null, rms: 0, clarity: 0, rawHz: null });
   const [smoothedHz, setSmoothedHz] = useState<number | null>(null);
   const [idx, setIdx] = useState(0);
   const [targetStartedAt, setTargetStartedAt] = useState<number>(performance.now());
@@ -96,6 +64,14 @@ export default function SingSequence({
   // What the mic and detector heard on this question, sent once as `sing_attempt`. See
   // singTelemetry.ts. Cents are against whichever note is being asked for at the time.
   const recorderRef = useRef<SingAttemptRecorder | null>(null);
+  // The picture: the voice as a line across the pattern's notes (voice/PitchStage). Each
+  // note waits as a band until it is sung or its time runs out, then stays behind as a bar.
+  const midis = targetNotes.map(noteNameToMidi);
+  const t0Ref = useRef(performance.now());
+  const traceRef = useRef<TracePoint[]>([]);
+  const centreRef = useRef(createCentre());
+  const barsRef = useRef<Array<{ from: number; to: number; hit: boolean }>>([]);
+  const noteFromRef = useRef(0);
 
   useEffect(() => {
     const recorder = new SingAttemptRecorder(
@@ -119,6 +95,9 @@ export default function SingSequence({
   const advance = (missed: boolean) => {
     const i = idxRef.current;
     hitsRef.current[i] = !missed;
+    const at = performance.now() - t0Ref.current;
+    barsRef.current[i] = { from: noteFromRef.current, to: at, hit: !missed };
+    noteFromRef.current = at;
     if (missed) missesRef.current += 1;
     const next = i + 1;
     idxRef.current = next;
@@ -143,7 +122,6 @@ export default function SingSequence({
     audioEngine
       .startListening((s) => {
         if (cancelled) return;
-        setSample(s);
 
         // Exponential moving average on detected hz — smooths out jittery single-frame readings.
         // Also sticky: if the detector briefly drops (common in voice — breath/consonants),
@@ -164,6 +142,16 @@ export default function SingSequence({
           smoothHzRef.current = null;
           lastGoodHzRef.current = null;
           setSmoothedHz(null);
+        }
+
+        // The line: drawn in the octave nearest the note being asked for, when any octave counts.
+        {
+          const tNow = nowMs - t0Ref.current;
+          const at = midis[Math.min(idxRef.current, midis.length - 1)];
+          const sung = smoothHzRef.current === null ? null : hzToMidi(smoothHzRef.current);
+          const drawn = sung === null ? null : anyOctave ? foldToward(sung, at) : sung;
+          traceRef.current.push({ t: tNow, midi: drawn, mid: centreRef.current.push(drawn, tNow) });
+          if (traceRef.current.length > 2400) traceRef.current.splice(0, 800);
         }
 
         if (matchedRef.current) return;
@@ -228,25 +216,21 @@ export default function SingSequence({
   const currentTarget = targetNotes[Math.min(idx, targetNotes.length - 1)];
   const centsFn = anyOctave ? centsFromTargetAnyOctave : centsFromTarget;
   const centsOff = smoothedHz !== null ? centsFn(smoothedHz, currentTarget) : null;
-  const zone = zoneFor(centsOff, toleranceCents);
-  const blobColor = zoneColor(zone);
-  const heardMidi = smoothedHz ? hzToMidi(smoothedHz) : null;
-  const targetHz = noteToHz(currentTarget);
+  const onTarget = centsOff !== null && Math.abs(centsOff) <= toleranceCents;
 
   // Timeout progress (0..1) — how much of the per-note window has elapsed.
   const timeoutPct = idx < targetNotes.length
     ? Math.min(1, (performance.now() - targetStartedAt) / perNoteTimeoutMs)
     : 0;
 
-  const proximity = centsOff === null
-    ? 0
-    : Math.max(0, 1 - Math.min(1, Math.abs(centsOff) / (toleranceCents * 3)));
-  const blobScale = 1 + 0.05 * sample.rms * 20 + 0.08 * proximity;
-  const blobSize = mobile ? 140 : 190;
-  const directionHint =
-    centsOff === null || zone === 'onTarget'
-      ? null
-      : centsOff > 0 ? 'down' : 'up';
+  const stageView = (): StageView => {
+    const targets: StageTarget[] = barsRef.current.map((b, n) => ({
+      midi: midis[n], startMs: b.from, endMs: b.to, lane: toleranceCents, state: b.hit ? 'hit' : 'miss',
+    }));
+    const i = idxRef.current;
+    if (i < midis.length) targets.push({ midi: midis[i], startMs: noteFromRef.current, endMs: Infinity, lane: toleranceCents, state: 'now' });
+    return { targets, showTrace: true };
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: mobile ? 10 : 14, width: '100%' }}>
@@ -289,88 +273,32 @@ export default function SingSequence({
         })}
       </div>
 
-      {/* Blob — current-target feedback */}
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', height: blobSize }}>
-        <div style={{ transform: `scale(${blobScale})`, transition: 'transform 140ms ease-out' }}>
-          <Blob size={blobSize} color={blobColor} />
-        </div>
-        {directionHint && (
-          <div
-            aria-hidden
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: mobile ? 40 : 56,
-              color: 'var(--ink-1)',
-              opacity: 0.9,
-              pointerEvents: 'none',
-              fontWeight: 700,
-            }}
-          >
-            {directionHint === 'up' ? '↑' : '↓'}
-          </div>
-        )}
-        {zone === 'onTarget' && (
-          <div
-            aria-hidden
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--mint-ink)',
-              pointerEvents: 'none',
-            }}
-          >
-            <Check size={mobile ? 40 : 56} strokeWidth={3} />
-          </div>
-        )}
+      {/* The voice as a line across the pattern's notes */}
+      <div style={{ width: '100%' }}>
+        <PitchStage
+          height={mobile ? 200 : 250}
+          low={Math.min(...midis)}
+          high={Math.max(...midis)}
+          clock={() => performance.now() - t0Ref.current}
+          trace={traceRef}
+          view={stageView}
+          frame="wait"
+        />
       </div>
 
-      {/* Debug readout */}
       <div
+        aria-live="polite"
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(5, auto)',
-          gap: '4px 12px',
-          fontSize: 11,
-          fontFamily: 'var(--mono)',
-          color: 'var(--ink-3)',
-          background: 'var(--card)',
-          border: '1px solid var(--hairline)',
-          borderRadius: 10,
-          padding: '8px 12px',
+          fontSize: mobile ? 13 : 15,
+          fontWeight: 700,
+          letterSpacing: 0.4,
+          textTransform: 'uppercase',
+          color: onTarget ? 'var(--mint-ink)' : 'var(--ink-2)',
+          minHeight: mobile ? 17 : 19,
+          textAlign: 'center',
         }}
       >
-        <span>target</span>
-        <span>you</span>
-        <span>raw</span>
-        <span>Δ</span>
-        <span>mic</span>
-        <span style={{ color: 'var(--ink-1)', fontWeight: 600 }}>
-          {currentTarget} · {targetHz.toFixed(1)}Hz
-        </span>
-        <span style={{ color: 'var(--ink-1)', fontWeight: 600 }}>
-          {smoothedHz ? `${heardMidi?.noteName} · ${smoothedHz.toFixed(1)}Hz` : sample.rms > 0.002 ? 'no lock' : '— silent —'}
-        </span>
-        <span style={{ color: 'var(--ink-3)' }}>
-          {sample.rawHz !== null ? `${sample.rawHz.toFixed(1)}Hz` : '—'}
-        </span>
-        <span
-          style={{
-            color: zone === 'onTarget' ? 'var(--mint-ink)' : zone === 'close' ? 'var(--butter-ink)' : 'var(--coral-ink)',
-            fontWeight: 600,
-          }}
-        >
-          {centsOff === null ? '—' : `${centsOff >= 0 ? '+' : ''}${Math.round(centsOff)}¢`}
-        </span>
-        <span style={{ color: sample.rms > 0.004 ? 'var(--mint-ink)' : 'var(--ink-3)', fontWeight: 600 }}>
-          {(sample.rms * 100).toFixed(1)}
-        </span>
+        {status === 'listening' && centsOff !== null ? liveHint(centsOff, toleranceCents) : ' '}
       </div>
 
       {/* Per-note timeout */}

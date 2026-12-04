@@ -653,7 +653,7 @@ class AudioEngine {
   }
 
   async playAcoustic(
-    kind: Exclude<AcousticKind, 'match_pitch' | 'sing_sequence' | 'sing_tonic'>,
+    kind: Exclude<AcousticKind, 'match_pitch' | 'sing_sequence' | 'sing_tonic' | 'voice_round'>,
     correctAnswer: string,
     rootNote: string,
     frozenSemis?: number, // pass the pre-chosen semis to make replay deterministic

@@ -290,10 +290,13 @@ test('a song line is sung in the learner’s key, and the jump that slipped gets
   await expect(session(page)).toHaveAttribute('data-kind', 'steps');
   await expect(page.getByText(/The jump that slipped in “twin”/)).toBeVisible();
   await expect(session(page)).toHaveAttribute('data-notes', '50,57');
+  // Quiet until the round is listening, so the first note is seen waiting before it is sung.
+  await voice.quiet();
   await page.getByRole('button', { name: 'start' }).click();
   await phase(page, 'sing');
   await expect(title(page)).toHaveText('Sing note 1 of 2');
-  await expect(title(page)).toHaveText('Sing note 2 of 2'); // still humming D3: the first note is held
+  await voice.sing(50);
+  await expect(title(page)).toHaveText('Sing note 2 of 2');
   await voice.sing(57);
   await phase(page, 'result');
   await expect(title(page)).toHaveText('Both notes in tune');

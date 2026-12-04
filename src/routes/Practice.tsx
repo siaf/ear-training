@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Flame, Music as MusicIcon, Play as PlayIcon, Settings as SettingsIcon, X as XIcon } from 'lucide-react';
 import { Bean, Blob, ColorPill, useTicker } from '../components/primitives';
 import { getDisplayName, pathOfLevel } from '../curriculum';
@@ -20,6 +20,9 @@ import { gradeGrid } from '../lib/rhythmGrader';
 import { encodeGrid } from '../lib/rhythmPatterns';
 import { SingDifficulty, effectiveSingTolerance } from './Settings';
 import { resultLine, type SingResult } from '../lib/singCoach';
+import VoiceSession from '../voice/Session';
+import { loadProfile as loadVoiceProfile, record as recordVoice, saveProfile as saveVoiceProfile } from '../voice/profile';
+import type { RoundResult } from '../voice/rounds';
 import { phCapture } from '../lib/posthog';
 import { DegreeNotation, DEFAULT_DEGREE_NOTATION, formatDegree, formatDegreeText } from '../lib/degreeNotation';
 import {
@@ -199,13 +202,28 @@ export default function Practice({
   const [singResult, setSingResult] = useState<SingResult | null>(null);
   const [ladderNote, setLadderNote] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  // What a voice-studio round came to (lessons of kind 'voice_round'), for the result line.
+  const [roundResult, setRoundResult] = useState<RoundResult | null>(null);
+  // The learner's voice record (voice/profile.ts). Singing in lessons feeds the same voice
+  // print the studio shows: how close, which way they lean, how clean the start.
+  const voiceProfile = useRef(loadVoiceProfile());
   useEffect(() => {
     setSequenceHits(null);
     setSingResult(null);
     setLadderNote(null);
+    setRoundResult(null);
   }, [question?.id]);
   const singAnswer = (result: SingResult, answer: string) => {
     setSingResult(result);
+    if (result.cents !== null && question?.acousticKind === 'match_pitch') {
+      const off = Math.abs(result.cents);
+      voiceProfile.current = recordVoice(
+        voiceProfile.current,
+        { accuracy: Math.min(300, off), ...(off <= 150 ? { bias: result.cents } : {}) },
+        Date.now(),
+      );
+      saveVoiceProfile(voiceProfile.current);
+    }
     setLadderNote(question?.acousticKind === 'match_pitch' ? onSingResult?.(result) ?? null : null);
     onAnswer(answer);
   };
@@ -573,7 +591,49 @@ export default function Practice({
           </div>
         )}
 
-        {isVisual ? (
+        {question?.voiceRound ? (
+          // A round from the voice studio: it plays its own note, listens, and draws the
+          // voice against it. It stays on show under the result, so the learner can look
+          // back at what they sang.
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              position: 'relative',
+              zIndex: 2,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '100%',
+              maxWidth: 720,
+            }}
+          >
+            <VoiceSession
+              key={question.id}
+              embedded
+              mode="lesson"
+              title={level.name}
+              rounds={[question.voiceRound]}
+              profile={voiceProfile.current}
+              onProfile={(p) => { voiceProfile.current = p; saveVoiceProfile(p); }}
+              onDone={(outcome) => {
+                const result = outcome.results[outcome.results.length - 1]?.result;
+                if (!result) return;
+                setRoundResult(result);
+                onAnswer(result.passed ? question.correctAnswer : '__skip__');
+              }}
+              onExit={() => {}}
+            />
+            {onSkipSinging && !showFeedback && (
+              <div style={{ textAlign: 'center', marginTop: 6 }}>
+                <Bean tone="ghost" size="sm" onClick={onSkipSinging}>
+                  {"can't sing right now? skip singing lessons"}
+                </Bean>
+              </div>
+            )}
+          </div>
+        ) : isVisual ? (
           <div
             style={{
               flex: 1,
@@ -803,7 +863,7 @@ export default function Practice({
           </div>
         )}
         {/* Sing mode — replaces the answer grid */}
-        {question?.responseMode === 'sing' ? (
+        {question?.voiceRound ? null : question?.responseMode === 'sing' ? (
           !showFeedback ? (
             <div style={{ marginTop: mobile ? 14 : 28, width: '100%', maxWidth: 520, zIndex: 2, position: 'relative' }}>
               {question.targetNotes && question.targetNotes.length > 1 ? (
@@ -823,6 +883,7 @@ export default function Practice({
               ) : (
                 <SingPrompt
                   label={question.acousticKind === 'sing_tonic' ? 'sing home' : undefined}
+                  hideTarget={question.acousticKind === 'sing_tonic'}
                   key={question.id}
                   levelId={level.id}
                   targetNote={question.correctAnswer}
@@ -1128,10 +1189,17 @@ export default function Practice({
               }}
             >
               {isCorrect ? <Check size={mobile ? 18 : 24} strokeWidth={3} /> : <XIcon size={mobile ? 18 : 24} strokeWidth={3} />}
-              {question.responseMode === 'sing' && question.acousticKind !== 'sing_sequence' && singResult
+              {roundResult
+                ? roundResult.headline
+                : question.responseMode === 'sing' && question.acousticKind !== 'sing_sequence' && singResult
                 ? resultLine(singResult)
                 : isCorrect ? 'nice!' : 'not quite'}
             </div>
+            {roundResult?.detail && (
+              <div role="status" style={{ flexBasis: '100%', fontSize: mobile ? 13 : 15, color: 'var(--ink-2)', lineHeight: 1.45 }}>
+                {roundResult.detail}
+              </div>
+            )}
             {ladderNote && (
               <div role="status" style={{ flexBasis: '100%', fontSize: mobile ? 13 : 15, color: 'var(--ink-2)', lineHeight: 1.45 }}>
                 {ladderNote}
@@ -1208,7 +1276,7 @@ export default function Practice({
                   );
                 })}
               </div>
-            ) : !isCorrect ? (
+            ) : !isCorrect && !question.voiceRound ? (
               <div style={{ fontSize: 12, color: 'var(--ink-2)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 actually —{' '}
                 {level.type === 'scale_degree' && !level.itemGroups ? (

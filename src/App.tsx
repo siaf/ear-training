@@ -43,13 +43,16 @@ import Settings, {
   SettingsState,
   VOICE_RANGE_BASE_OCTAVE,
   VOICE_RANGE_NOTES,
+  effectiveSingTolerance,
   homeNote,
 } from './routes/Settings';
 import { climbLadder, humToNote, ladderCents, ladderLine, matchPitchTarget } from './lib/singCoach';
 import Stats from './routes/Stats';
 import Voice from './routes/Voice';
 import { VOICE_STUDIO_RELEASED, setVoicePreview } from './voice/access';
-import { clearProfile as clearVoiceProfile } from './voice/profile';
+import { clearProfile as clearVoiceProfile, loadProfile as loadVoiceProfile } from './voice/profile';
+import { lessonRange, lessonRound, roundNote } from './voice/lessonRounds';
+import type { RoundSpec } from './voice/rounds';
 import Onboarding from './routes/Onboarding';
 import Paywall, { PlanId, PaywallNotice } from './routes/Paywall';
 import { registerProInterest } from './lib/proInterest';
@@ -131,6 +134,7 @@ const NON_TONAL_ACOUSTIC_KINDS: AcousticKind[] = [
   'higher_lower',
   'consonance',
   'match_pitch',
+  'voice_round',
 ];
 
 // Question types whose audio already establishes their own tonal frame
@@ -431,6 +435,7 @@ export default function App() {
   const settingsRef = useRef<SettingsState>(initial.settings);
   // The last Match the Pitch note, so the next question asks for a different one.
   const lastMatchTargetRef = useRef<string | null>(null);
+  const lastRoundNoteRef = useRef<number | null>(null);
   const hasEverPracticedRef = useRef<boolean>(initial.hasEverPracticed);
   // Per-item mastery map (Leitner box state + recent results buffer per (levelId, item)).
   // Used by the weighted picker in generateQuestion AND the Daily Review tile on Path.
@@ -850,6 +855,7 @@ export default function App() {
     let correctAnswer: string;
     let rootNote: string;
     let acousticSemis: number | undefined;
+    let voiceRound: RoundSpec | undefined;
     let pendingRhythmOnsets: number[] | undefined;
     let pendingRhythmGrid: boolean[] | undefined;
     let pendingRhythmPair: { a: number[]; b: number[] } | undefined;
@@ -945,6 +951,16 @@ export default function App() {
           itemType = 'match';
           correctAnswer = home;
           playedNotes = await audioEngine.playCadence(rootNote, 'half', 'major');
+        } else if (level.acousticKind === 'voice_round') {
+          // A round from the voice studio, in the learner's own range. It plays its own
+          // note and listens for itself on the lesson screen (Practice.tsx), so nothing
+          // sounds here.
+          const range = lessonRange(loadVoiceProfile().range, homeNote(settingsRef.current));
+          const lane = effectiveSingTolerance(level.singToleranceCents, settingsRef.current.singDifficulty, ladderCents(settingsRef.current.singLadder));
+          voiceRound = lessonRound(level.voiceRound ?? { kind: 'steady' }, totalQuestions, range, lane, lastRoundNoteRef.current);
+          lastRoundNoteRef.current = roundNote(voiceRound);
+          itemType = voiceRound.kind === 'phrase' ? `line_${voiceRound.phrase + 1}` : voiceRound.kind === 'slide' ? voiceRound.shape : 'match';
+          correctAnswer = 'match';
         } else if (level.acousticKind === 'sing_sequence') {
           const shape = level.sequenceShape ?? [0, 1, 0, -1, 0];
           const scale = level.sequenceScale ?? 'major';
@@ -1194,6 +1210,7 @@ export default function App() {
       acousticSemis,
       responseMode,
       targetNotes: singTargets,
+      ...(voiceRound ? { voiceRound } : {}),
       ...rhythmExtras,
       ...(melodySteps ? { melodySteps, melodyScale: level.melodyScale ?? 'major' } : {}),
     });
@@ -1473,6 +1490,8 @@ export default function App() {
             await audioEngine.playCadence(currentQuestion.rootNote, 'half', 'major');
           } else if (currentQuestion.acousticKind === 'sing_sequence') {
             await audioEngine.playSequence(currentQuestion.playedNotes);
+          } else if (currentQuestion.acousticKind === 'voice_round') {
+            // The round on screen replays its own note ("hear it again").
           } else if (currentQuestion.acousticKind) {
             await audioEngine.playAcoustic(
               currentQuestion.acousticKind,
@@ -1613,8 +1632,10 @@ export default function App() {
         audioEngine.playIncorrectBuzz();
         if (currentQuestion) autoPlayFeedback(currentQuestion, answer);
       }
-      // On correct, flash green briefly then advance automatically.
-      if (isCorrect) {
+      // On correct, flash green briefly then advance automatically. Not after a round
+      // from the voice studio: what it says about the note just sung is the lesson, so it
+      // waits for "next".
+      if (isCorrect && !currentQuestion?.voiceRound) {
         if (autoAdvanceTimerRef.current !== null) window.clearTimeout(autoAdvanceTimerRef.current);
         autoAdvanceTimerRef.current = window.setTimeout(() => {
           autoAdvanceTimerRef.current = null;
