@@ -883,6 +883,9 @@ export default function Path({
                 <PathSwitcher active={activePath} onSwitch={onSwitchPath} open={openPaths} mobile />
               </div>
             )}
+            {/* The way into the voice studio. Pinned here, not with the Today panel below:
+                the path opens scrolled to the next lesson, which hides what is above it. */}
+            {openVoice && <VoiceCard mobile onOpen={openVoice} />}
           </>
         ) : null}
         <div
@@ -966,7 +969,6 @@ export default function Path({
                       onOpenCustom={openCustom}
                       isPro={isPro}
                     />
-                    {openVoice && <VoiceCard mobile onOpen={openVoice} />}
                     {onUpsellClick && (
                       <UpsellCard mode={upsellMode} mobile onClick={onUpsellClick} />
                     )}

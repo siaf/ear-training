@@ -88,7 +88,7 @@ This is the "ability, not activity" picture that the stats screen lacks.
 
 ## Where it lives
 
-The studio is not a tab and not a course. It is a room off the path: a card on the ear-training path screen (`src/voice/VoiceCard.tsx`), under the Today panel, opens it at `/voice`, and "your path" at the top goes back. The card says what the studio has for this learner now: "Sing in tune" before their range is measured, today's tune-up and its song after that, and tomorrow's line once today's is sung. Other courses' paths don't show it.
+The studio is not a tab and not a course. It is a room off the path: a card on the ear-training path screen (`src/voice/VoiceCard.tsx`) opens it at `/voice`, and "your path" at the top goes back. On a wide screen the card is in the right rail under the Today panel. On a phone it is a slim strip pinned under the course switcher, because the path opens scrolled to the next lesson and would hide a card placed with the Today panel. The card says what the studio has for this learner now: "Sing in tune" before their range is measured, today's tune-up and its song after that, and tomorrow's line once today's is sung. Other courses' paths don't show it.
 
 ## Free and Pro
 
@@ -176,7 +176,7 @@ Be plain about this with anyone deciding whether to release it.
 - **The free and Pro split** above is a first proposal, built so it can be tried. It is two constants in `src/voice/plan.ts`.
 - **Sync.** The voice record is on the device only. A learner who signs in on another device starts again. Syncing means a column or table in Supabase, plus adding it to the account-deletion function and the privacy page.
 - **Streak and stats.** A tune-up doesn't count toward the app's streak or session history. It probably should, since it is the daily habit for a singer.
-- **Where singers enter.** Today it is the card on the ear-training path. On a phone the path opens scrolled to the learner's next lesson, so the card (like the Today panel above it) is a scroll up. Singers are the largest arriving group, so onboarding could offer "I want to sing in tune" and open the studio first. The singing lessons on the ear-training path could also hand off here after a miss.
+- **Where singers enter.** Today it is the card on the ear-training path. Singers are the largest arriving group, so onboarding could offer "I want to sing in tune" and open the studio first. The singing lessons on the ear-training path could also hand off here after a miss.
 - **Reminders.** The daily-nudge emails count lessons. A singer who only does tune-ups looks inactive to them.
 
 ## Releasing it
