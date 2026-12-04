@@ -13,6 +13,8 @@ import { BookOpen, Drum, Ear, Flag, Flame, GraduationCap, Guitar, Landmark, Lock
 import { getLessonIconRender, getSegmentIcon, type LessonIconRender } from '../lib/lessonIcons';
 import { mascotForColor, segmentColor } from '../lib/segmentColors';
 import { phCapture } from '../lib/posthog';
+import { useVoiceOpen } from '../voice/access';
+import VoiceCard from '../voice/VoiceCard';
 
 type NodeState = 'done' | 'current' | 'locked';
 
@@ -63,6 +65,7 @@ function PathRightRail({
   isPro,
   upsell,
   onUpsellClick,
+  onOpenVoice,
 }: {
   streakDays: number;
   todayMinutes: number;
@@ -76,6 +79,8 @@ function PathRightRail({
   isPro: boolean;
   upsell: UpsellMode;
   onUpsellClick?: () => void;
+  /** Opens the voice studio. Omitted hides its card. */
+  onOpenVoice?: () => void;
 }) {
   return (
     <aside style={{ width: 280, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -92,6 +97,7 @@ function PathRightRail({
         onOpenCustom={onOpenCustom}
         isPro={isPro}
       />
+      {onOpenVoice && <VoiceCard mobile={false} onOpen={onOpenVoice} />}
       {onUpsellClick && <UpsellCard mode={upsell} mobile={false} onClick={onUpsellClick} />}
     </aside>
   );
@@ -781,6 +787,9 @@ export default function Path({
   const onEar = activePath === 'ear';
   const startInterleave = onEar ? onStartInterleave : undefined;
   const openCustom = onEar ? onOpenCustom : undefined;
+  // The voice studio sits with ear training, for whoever it is open to (voice/access.ts).
+  const voiceOpen = useVoiceOpen();
+  const openVoice = onEar && voiceOpen ? () => onNavigate('voice') : undefined;
 
   const currentLevel = CURRICULUM.find((l) => l.id === currentLevelId) ?? segments[0]?.levels[0] ?? CURRICULUM[0];
   const currentSegment = segments.find((s) => s.id === currentLevel.segmentId);
@@ -957,6 +966,7 @@ export default function Path({
                       onOpenCustom={openCustom}
                       isPro={isPro}
                     />
+                    {openVoice && <VoiceCard mobile onOpen={openVoice} />}
                     {onUpsellClick && (
                       <UpsellCard mode={upsellMode} mobile onClick={onUpsellClick} />
                     )}
@@ -991,6 +1001,7 @@ export default function Path({
                 isPro={isPro}
                 upsell={upsellMode}
                 onUpsellClick={onUpsellClick}
+                onOpenVoice={openVoice}
               />
             )}
           </div>

@@ -86,7 +86,7 @@ Run all three before deploying. Nothing runs them for you: there's no CI for tes
 | `share.spec.ts` | Sharing a medal, "your week" on the stats screen and the 7-day streak prompt: the picture, X, Reddit as a text post, and Escape |
 | `paths.spec.ts` | The course switcher, and Read Music and Guitar lessons finished by reading the staff or neck the learner sees, including chord and scale shapes |
 | `courses.spec.ts` | All six courses in the switcher; Rhythm counting and tapping (in time, steadily late, and out of time); a Theory and a History lesson finished by reading; Bass on a four-string neck; the path screen's side cards following the chosen course; unreleased courses locked as "coming soon" for learners but open to the owner's account |
-| `voice.spec.ts` | The voice studio (`src/voice/`): hidden from learners while unreleased; opening from its tab and a refused microphone; the home cards; and, with a made-up voice (`singer` in `fixtures.ts`, Chromium only), measuring a range, an Echo drill narrowing the allowance, a missed note followed by a round with help, judging your own note with the stage covered, a song line followed by practice on the jump that slipped, and a full daily tune-up with its events |
+| `voice.spec.ts` | The voice studio (`src/voice/`): hidden from learners while unreleased; opening from its card on the ear-training path (no tab of its own) and a refused microphone; the card saying what today holds; a free learner's view, where Pro drills and songs lead to the plans; the home cards; and, with a made-up voice (`singer` in `fixtures.ts`, Chromium only), measuring a range, an Echo drill narrowing the allowance, a missed note followed by a round with help, judging your own note with the stage covered, a song line followed by practice on the jump that slipped, and a full daily tune-up with its events |
 | `mascots.spec.ts` | The animated mascots: a lesson intro's mascot at its size, greeting and playing a move when tapped; the path screen's small mascots; Major on stats; a lesson's mascot reacting only after an answer, and one mascot at a time with the medal; Pulse moving on each click at a rhythm lesson's tempo and never to a rhythm; the mascot showing which way a higher-or-lower sound went; and keeping still for reduced motion |
 
 Useful forms: `npx playwright test e2e/audio.spec.ts --project=webkit`, `npx playwright test -g "paywall"`, `npx playwright show-trace test-results/<folder>/trace.zip`.
@@ -122,7 +122,7 @@ Saved progress is stored by lesson id: the completed list (in the browser and in
 
 ## Voice studio
 
-The voice studio (`src/voice/`, home screen `src/routes/Voice.tsx`, the "Sing" tab at `/voice`) teaches singing in tune: the learner's voice is drawn as a line against the note, and a coach picks each next round from what it measured. `docs/voice-studio.md` explains the teaching, the research and every round; read it before changing anything there.
+The voice studio (`src/voice/`, home screen `src/routes/Voice.tsx` at `/voice`) teaches singing in tune: the learner's voice is drawn as a line against the note, and a coach picks each next round from what it measured. `docs/voice-studio.md` explains the teaching, the research and every round; read it before changing anything there. It is a room off the path, not a tab or a course: the card on the ear-training path screen (`src/voice/VoiceCard.tsx`) opens it.
 
 - **It is not released.** `VOICE_STUDIO_RELEASED` in `src/voice/access.ts` is false, so it is open only in local dev and to the owner's signed-in account, like the unreleased courses. The doc lists what to do before turning it on, starting with a real voice on a real iPhone, which nothing has tested yet.
 - The logic is plain functions with tests beside them: `trace.ts` (measuring a sung line), `rounds.ts` (the round kinds), `profile.ts` (range, daily measures, the allowance in cents), `coach.ts` (focus, the daily tune-up, follow-up rounds) and `songs.ts`. Change behaviour there, not in the screens.
@@ -130,7 +130,7 @@ The voice studio (`src/voice/`, home screen `src/routes/Voice.tsx`, the "Sing" t
 - Notes are played with `audioEngine.playGuide` (a soft, voice-like tone that marks the microphone as not listening while it sounds), never the lesson instrument.
 - The lesson design rules hold here too: the band shows where the note is, and mint and coral appear only once the voice has been judged.
 - Songs must be in the public domain, tune and words.
-- Free or Pro isn't decided. When it is, update the plan copy below in the same change.
+- `src/voice/plan.ts` says what is free (finding your range, the whole daily tune-up, the voice print, Echo in the practice room, the first two songs) and what is Pro (the other drills and songs). No plan copy mentions the studio yet, which is right only while it is unreleased: releasing it, or changing the split, means updating the plan copy below in the same change.
 
 ## Mascots
 

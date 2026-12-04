@@ -1,24 +1,21 @@
 import { Brand } from './primitives';
-import { useVoiceOpen } from '../voice/access';
 
-export type SidebarTab = 'path' | 'voice' | 'stats' | 'settings';
+export type SidebarTab = 'path' | 'stats' | 'settings';
 
 interface Props {
   active: SidebarTab;
   onNavigate: (tab: SidebarTab) => void;
+  /** The screen is a room inside the active tab (the voice studio, off the path): tapping that tab goes back to it. */
+  inside?: boolean;
 }
 
 const NAV: Array<{ key: SidebarTab; label: string }> = [
   { key: 'path', label: 'Path' },
-  // The voice studio: only while it's open to this learner (voice/access.ts).
-  { key: 'voice', label: 'Sing' },
   { key: 'stats', label: 'Stats' },
   { key: 'settings', label: 'Settings' },
 ];
 
-export default function DesktopSidebar({ active, onNavigate }: Props) {
-  const voiceOpen = useVoiceOpen();
-  const nav = NAV.filter((n) => n.key !== 'voice' || voiceOpen);
+export default function DesktopSidebar({ active, onNavigate, inside = false }: Props) {
   return (
     <aside
       style={{
@@ -34,12 +31,12 @@ export default function DesktopSidebar({ active, onNavigate }: Props) {
     >
       <Brand />
       <div style={{ marginTop: 26, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {nav.map((n) => {
+        {NAV.map((n) => {
           const isActive = n.key === active;
           return (
             <button
               key={n.key}
-              onClick={() => !isActive && onNavigate(n.key)}
+              onClick={() => (!isActive || inside) && onNavigate(n.key)}
               style={{
                 textAlign: 'left',
                 padding: '10px 14px',

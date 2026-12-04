@@ -2107,9 +2107,10 @@ export default function App() {
     );
   }
 
-  // The voice studio draws its own tab bar, and hides it while a session is running.
+  // The voice studio is a room off the path (its card is on the path screen). It draws its
+  // own tab bar, and hides it while a session is running.
   if (route === 'voice' && voiceOpen) {
-    return <Voice onNavigate={(tab) => setRoute(tab)} />;
+    return <Voice onNavigate={(tab) => setRoute(tab)} unlocked={proActive || unlockAll} onOpenPaywall={() => setRoute('paywall')} />;
   }
 
   if (route === 'stats') {

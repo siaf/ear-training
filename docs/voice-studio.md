@@ -1,6 +1,6 @@
 # How the voice studio teaches singing in tune
 
-The voice studio is a separate part of the app for people who want to sing on pitch. It is not a course of questions. The learner sings, sees their own voice as a line against the note, and a coach picks what to practise next from what it measured. This file covers the idea, the research behind it, each exercise, how the coach decides, what has not been tested, and what to build next. Read it before changing `src/voice/`.
+The voice studio is a room off the ear-training path for people who want to sing on pitch. It is not a course of questions, and not a tab. The learner sings, sees their own voice as a line against the note, and a coach picks what to practise next from what it measured. This file covers the idea, the research behind it, each exercise, how the coach decides, what has not been tested, and what to build next. Read it before changing `src/voice/`.
 
 It is not released. Learners can't see it until `VOICE_STUDIO_RELEASED` in `src/voice/access.ts` is true (see "Releasing it").
 
@@ -86,13 +86,31 @@ The home screen (`src/routes/Voice.tsx`) shows this as the **voice print**: six 
 
 This is the "ability, not activity" picture that the stats screen lacks.
 
+## Where it lives
+
+The studio is not a tab and not a course. It is a room off the path: a card on the ear-training path screen (`src/voice/VoiceCard.tsx`), under the Today panel, opens it at `/voice`, and "your path" at the top goes back. The card says what the studio has for this learner now: "Sing in tune" before their range is measured, today's tune-up and its song after that, and tomorrow's line once today's is sung. Other courses' paths don't show it.
+
+## Free and Pro
+
+`src/voice/plan.ts` holds the split.
+
+| Free | Pro |
+|---|---|
+| Finding your range, and measuring it again | Every drill in the practice room, whenever you like (Echo is free) |
+| The whole daily tune-up, with its help rounds and its line of a song | Every song in the songbook (the first two are free) |
+| The voice print, with then and now | |
+
+The reasoning: free is everything needed to get a little better every day, because coming back is what the app most needs from new learners, and the voice print is the proof that it is working. Pro is practising as much as you like. The tune-up is never cut short for a free learner, so it may ask a round kind or a song line that is Pro in the practice room.
+
+A free learner who taps a Pro drill or song is shown the plans (`voice_pro_tapped`). In local dev everything is open while debug mode is on, as Pro lessons are.
+
 ## The coach
 
 `src/voice/coach.ts` decides what happens next. It is plain rules, with tests, and no network.
 
 **What to work on (`pickFocus`).** Until the learner settles within 60 cents of a note, the focus is pitch. Being roughly on the note comes before everything else. After that it is whichever skill is furthest from "solid", and a skill that has never been measured counts as fairly needy, so everything gets tried.
 
-**Today's tune-up (`planTuneUp`).** About five minutes, seven rounds:
+**Today's tune-up (`planTuneUp`).** About four minutes, seven rounds:
 
 1. a Siren to warm up,
 2. an Echo on the learner's home note (an easy win),
@@ -134,13 +152,15 @@ Rules for adding one:
 | `src/voice/RangeFinder.tsx` | Measuring the range |
 | `src/voice/useMic.ts` | One microphone session for a whole screen, and its trouble states |
 | `src/voice/access.ts` | Who can see the studio |
+| `src/voice/plan.ts` | What is free and what is Pro |
+| `src/voice/VoiceCard.tsx` | The card on the path screen that opens the studio |
 | `src/routes/Voice.tsx` | The studio's home, the voice print and the session summary |
 
 The first five have unit tests beside them. `e2e/voice.spec.ts` drives the screens with a made-up voice (`singer` in `e2e/fixtures.ts`, an oscillator the test can tune).
 
 Pitch detection is the app's existing detector (`src/lib/pitchDetect.ts`), unchanged. `createSmoother` in `trace.ts` cleans its output: a three-frame median, and an octave jump that lasts under eight frames is pulled back to the note.
 
-PostHog events: `voice_opened`, `voice_range_started`, `voice_range_found`, `voice_session_started`, `voice_round` (with `mode`, `kind`, `heard`, `passed`, `score`, `cents`, `lane`, `assist` and `taught_next`) and `voice_session_completed`.
+PostHog events: `voice_opened`, `voice_range_started`, `voice_range_found`, `voice_session_started`, `voice_round` (with `mode`, `kind`, `heard`, `passed`, `score`, `cents`, `lane`, `assist` and `taught_next`), `voice_session_completed`, and `voice_pro_tapped` (with `what`: drill or song, and `id`) when a free learner taps something that is Pro.
 
 ## What hasn't been tested
 
@@ -153,20 +173,20 @@ Be plain about this with anyone deciding whether to release it.
 
 ## Open decisions
 
-- **Free or Pro.** Nothing is locked today. One option that fits the plans: the range finder, the daily tune-up and the first song free; the practice room, the rest of the songbook and the voice print's history in Pro. Whatever is chosen, update every place in "Free and Pro copy" in `AGENTS.md` in the same change.
+- **The free and Pro split** above is a first proposal, built so it can be tried. It is two constants in `src/voice/plan.ts`.
 - **Sync.** The voice record is on the device only. A learner who signs in on another device starts again. Syncing means a column or table in Supabase, plus adding it to the account-deletion function and the privacy page.
 - **Streak and stats.** A tune-up doesn't count toward the app's streak or session history. It probably should, since it is the daily habit for a singer.
-- **Where singers enter.** Today it is a tab ("Sing"). Singers are the largest arriving group, so onboarding could offer "I want to sing in tune" and open the studio first. The singing lessons on the ear-training path could also hand off here after a miss.
+- **Where singers enter.** Today it is the card on the ear-training path. On a phone the path opens scrolled to the learner's next lesson, so the card (like the Today panel above it) is a scroll up. Singers are the largest arriving group, so onboarding could offer "I want to sing in tune" and open the studio first. The singing lessons on the ear-training path could also hand off here after a miss.
 - **Reminders.** The daily-nudge emails count lessons. A singer who only does tune-ups looks inactive to them.
 
 ## Releasing it
 
 1. Try it on an iPhone and an Android phone, with a real voice, with and without headphones.
-2. Decide free or Pro, and update the plan copy.
-3. Set `VOICE_STUDIO_RELEASED = true` in `src/voice/access.ts`. The tab then shows for everyone, and `/voice` opens.
+2. Confirm the free and Pro split (see "Free and Pro"), and add the studio to every place that describes the plans: the list is "Free and Pro copy" in `AGENTS.md`. None of them mention it today, which is right only while learners can't see it.
+3. Set `VOICE_STUDIO_RELEASED = true` in `src/voice/access.ts`. The card then shows on everyone's ear-training path, and `/voice` opens.
 4. Update the first test in `e2e/voice.spec.ts`, which checks that learners can't see it.
 
-Until then it is open in local dev and to the owner's signed-in account, like the unreleased courses. One rough edge: the owner reloading on `/voice` is sent to the path for a moment before the account is recognised, and has to tap the tab again.
+Until then it is open in local dev and to the owner's signed-in account, like the unreleased courses. One rough edge: the owner reloading on `/voice` is sent to the path before the account is recognised, and has to tap the card again.
 
 ## What to build next
 

@@ -1,8 +1,7 @@
 import { CSSProperties, ComponentType } from 'react';
-import { BarChart3, Map, Mic, Settings as SettingsIcon, type LucideProps } from 'lucide-react';
-import { useVoiceOpen } from '../voice/access';
+import { BarChart3, Map, Settings as SettingsIcon, type LucideProps } from 'lucide-react';
 
-export type BottomTabRoute = 'path' | 'voice' | 'stats' | 'settings';
+export type BottomTabRoute = 'path' | 'stats' | 'settings';
 
 interface Props {
   active: BottomTabRoute;
@@ -20,15 +19,11 @@ interface TabDef {
 
 const TABS: TabDef[] = [
   { key: 'path',     label: 'path',     Icon: Map,          tone: 'var(--coral)', ink: 'var(--coral-ink)' },
-  // The voice studio: only while it's open to this learner (voice/access.ts).
-  { key: 'voice',    label: 'sing',     Icon: Mic,          tone: 'var(--sky)',   ink: 'var(--sky-ink)' },
   { key: 'stats',    label: 'stats',    Icon: BarChart3,    tone: 'var(--lav)',   ink: 'var(--lav-ink)' },
   { key: 'settings', label: 'settings', Icon: SettingsIcon, tone: 'var(--mint)',  ink: 'var(--mint-ink)' },
 ];
 
 export default function BottomTabs({ active, onChange, style }: Props) {
-  const voiceOpen = useVoiceOpen();
-  const tabs = TABS.filter((t) => t.key !== 'voice' || voiceOpen);
   return (
     <nav
       aria-label="Primary"
@@ -49,12 +44,12 @@ export default function BottomTabs({ active, onChange, style }: Props) {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: `repeat(${tabs.length}, 1fr)`,
+          gridTemplateColumns: `repeat(${TABS.length}, 1fr)`,
           padding: '6px 8px',
           gap: 4,
         }}
       >
-        {tabs.map((t) => {
+        {TABS.map((t) => {
           const isActive = t.key === active;
           return (
             <button

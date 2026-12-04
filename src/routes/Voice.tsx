@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Lock } from 'lucide-react';
 import { audioEngine } from '../audioEngine';
 import BottomTabs from '../components/BottomTabs';
 import DesktopSidebar, { type SidebarTab } from '../components/DesktopSidebar';
@@ -23,18 +23,23 @@ import {
   type SkillView,
   type VoiceProfile,
 } from '../voice/profile';
+import { drillIsFree, songIsFree } from '../voice/plan';
 import RangeFinder, { RangeStrip } from '../voice/RangeFinder';
 import { ROUND_TITLES, type RoundKind, type RoundSpec } from '../voice/rounds';
 import Session, { type SessionMode, type SessionOutcome } from '../voice/Session';
 import { SONGS, fitsVoice, getSong, phraseLine } from '../voice/songs';
 import { midiName } from '../voice/trace';
 
-// The voice studio: where a learner's own voice is the instrument. Not a path of lessons.
+// The voice studio: where a learner's own voice is the instrument. Not a path of lessons,
+// and not a tab: it opens from its card on the path screen (voice/VoiceCard.tsx).
 // It measures the voice (range, how close, how steady), shows that back as the learner's
 // progress, and builds each day's practice from it. See docs/voice-studio.md.
 
 interface Props {
   onNavigate: (tab: SidebarTab) => void;
+  /** Pro, or everything unlocked in local dev. Free learners get what voice/plan.ts lists. */
+  unlocked: boolean;
+  onOpenPaywall: () => void;
 }
 
 type View =
@@ -59,9 +64,14 @@ const card = {
   boxShadow: 'var(--sh-sm)',
 } as const;
 
+const proTag = {
+  display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: 'var(--butter-ink)',
+  background: 'var(--butter)', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap', flexShrink: 0,
+} as const;
+
 const eyebrow = { fontSize: 10, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 600 } as const;
 
-export default function Voice({ onNavigate }: Props) {
+export default function Voice({ onNavigate, unlocked, onOpenPaywall }: Props) {
   const mobile = useBreakpoint() !== 'desktop';
   const [profile, setProfileState] = useState<VoiceProfile>(() => loadProfile());
   const [view, setView] = useState<View>({ name: 'home' });
@@ -81,6 +91,12 @@ export default function Voice({ onNavigate }: Props) {
     if (next.rounds.length === 0) return;
     void audioEngine.initialize().catch(() => {});
     setView(next);
+  };
+
+  /** A free learner tapped something Pro: say what, and show the plans. */
+  const askPro = (what: 'drill' | 'song', id: string) => {
+    phCapture('voice_pro_tapped', { what, id });
+    onOpenPaywall();
   };
 
   if (view.name === 'range') {
@@ -139,7 +155,7 @@ export default function Voice({ onNavigate }: Props) {
         background: 'var(--page)',
       }}
     >
-      {!mobile && <DesktopSidebar active="voice" onNavigate={onNavigate} />}
+      {!mobile && <DesktopSidebar active="path" inside onNavigate={onNavigate} />}
       <div style={{ flex: 1, overflowY: mobile ? undefined : 'auto', minWidth: 0 }}>
         <div
           style={{
@@ -151,6 +167,11 @@ export default function Voice({ onNavigate }: Props) {
             gap: mobile ? 16 : 22,
           }}
         >
+          <div style={{ marginBottom: mobile ? -8 : -12 }}>
+            <Bean tone="ghost" size="sm" onClick={() => onNavigate('path')} style={{ paddingLeft: 4 }}>
+              <ArrowLeft size={16} strokeWidth={2.4} /> your path
+            </Bean>
+          </div>
           <header style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <Mascot name="fable" view="bust" act="sing" actDelayMs={400} size={mobile ? 64 : 84} label="Fable the fox, singing" playOnTap style={{ flexShrink: 0 }} />
             <div>
@@ -167,15 +188,16 @@ export default function Voice({ onNavigate }: Props) {
             <Home
               profile={profile}
               mobile={mobile}
+              unlocked={unlocked}
               onTuneUp={() => start({ name: 'session', mode: 'tuneup', title: 'Today’s tune-up', rounds: planTuneUp(profile) })}
-              onDrill={(kind) => start({ name: 'session', mode: 'drill', title: ROUND_TITLES[kind], rounds: drill(kind, profile), kind })}
-              onSong={(songId) => start({ name: 'session', mode: 'song', title: getSong(songId)?.title ?? 'Song', rounds: songRounds(songId, profile), songId })}
+              onDrill={(kind) => (!unlocked && !drillIsFree(kind) ? askPro('drill', kind) : start({ name: 'session', mode: 'drill', title: ROUND_TITLES[kind], rounds: drill(kind, profile), kind }))}
+              onSong={(songId) => (!unlocked && !songIsFree(songId) ? askPro('song', songId) : start({ name: 'session', mode: 'song', title: getSong(songId)?.title ?? 'Song', rounds: songRounds(songId, profile), songId }))}
               onRange={() => { void audioEngine.initialize().catch(() => {}); setView({ name: 'range' }); }}
             />
           )}
         </div>
       </div>
-      {mobile && <BottomTabs active="voice" onChange={onNavigate} />}
+      {mobile && <BottomTabs active="path" onChange={onNavigate} />}
     </div>
   );
 }
@@ -230,10 +252,11 @@ function SkillRow({ skill }: { skill: SkillView }) {
 }
 
 function Home({
-  profile, mobile, onTuneUp, onDrill, onSong, onRange,
+  profile, mobile, unlocked, onTuneUp, onDrill, onSong, onRange,
 }: {
   profile: VoiceProfile;
   mobile: boolean;
+  unlocked: boolean;
   onTuneUp: () => void;
   onDrill: (kind: RoundKind) => void;
   onSong: (songId: string) => void;
@@ -301,7 +324,10 @@ function Home({
               onClick={() => onDrill(kind)}
               style={{ ...card, padding: 14, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 4 }}
             >
-              <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-1)' }}>{ROUND_TITLES[kind]}</span>
+              <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink-1)' }}>{ROUND_TITLES[kind]}</span>
+                {!unlocked && !drillIsFree(kind) && <span data-voice-pro style={proTag}><Lock size={11} strokeWidth={2.6} aria-hidden /> Pro</span>}
+              </span>
               <span style={{ fontSize: 12, color: 'var(--ink-2)', lineHeight: 1.4 }}>{what}</span>
             </button>
           ))}
@@ -335,6 +361,7 @@ function Home({
                     best {Math.round(best * 100)}%
                   </span>
                 )}
+                {!unlocked && !songIsFree(s.id) && <span data-voice-pro style={proTag}><Lock size={11} strokeWidth={2.6} aria-hidden /> Pro</span>}
                 <ChevronRight size={18} color="var(--ink-3)" aria-hidden />
               </button>
             );

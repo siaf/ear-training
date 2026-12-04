@@ -39,13 +39,19 @@ test('learners don’t see the voice studio until it’s released', async ({ pag
   await openApp(page, `${ACCOUNTS_APP}/voice`);
   await expect(page).toHaveURL(/\/path$/);
   await expect(page.getByRole('button', { name: /^path$/i }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: /^sing$/i })).toHaveCount(0);
+  await expect(page.locator('[data-voice-entry]')).toHaveCount(0);
 });
 
-test('the studio opens from its tab and starts by finding the voice', async ({ page }) => {
+test('the studio opens from its card on the path, not from a tab, and starts by finding the voice', async ({ page }) => {
   await fakeMic(page, 'denied');
   await openApp(page, '/path');
-  await page.getByRole('button', { name: /^sing$/i }).click();
+  // It is a room off the path: no tab of its own.
+  await expect(page.getByRole('button', { name: /^sing$/i })).toHaveCount(0);
+  const entry = page.locator('[data-voice-entry]:visible');
+  await expect(entry).toHaveCount(1);
+  await expect(entry).toHaveAttribute('data-voice-entry', 'new');
+  await expect(entry).toContainText('Sing in tune');
+  await entry.click();
   await expect(page).toHaveURL(/\/voice$/);
   await expect(page.getByRole('heading', { name: 'Your voice', exact: true })).toBeVisible();
   // No range yet: nothing to practise until it's measured.
@@ -57,6 +63,56 @@ test('the studio opens from its tab and starts by finding the voice', async ({ p
   await expect(page.getByText(/microphone/i).first()).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: 'find my voice' })).toBeVisible();
+
+  // And back to the path, where the card is.
+  await page.getByRole('button', { name: 'your path' }).click();
+  await expect(page).toHaveURL(/\/path$/);
+  await expect(page.locator('[data-voice-entry]:visible')).toHaveCount(1);
+});
+
+test('the card on the path says what the studio has today, and only beside ear training', async ({ page }) => {
+  await seedVoice(page);
+  await openApp(page, '/path');
+  const entry = page.locator('[data-voice-entry]:visible');
+  await expect(entry).toHaveAttribute('data-voice-entry', 'tuneup');
+  await expect(entry).toContainText('Finding the note');
+  await expect(entry).toContainText('Ode to Joy');
+
+  // Another course's path has no voice card.
+  await page.getByRole('tab', { name: /rhythm/i }).click();
+  await expect(page.locator('[data-voice-entry]')).toHaveCount(0);
+});
+
+test('a free learner gets the tune-up, Echo and the first songs; the rest lead to the plans', async ({ page }) => {
+  await fakeMic(page, 'denied');
+  await seedVoice(page);
+  // Local dev opens everything (debug mode). Turn that off to see the studio as a free learner does.
+  await page.addInitScript(() => {
+    localStorage.setItem('fifths.v1', JSON.stringify({ hasOnboarded: true, hasEverPracticed: true, completedLevels: [], debugMode: false }));
+    (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = [];
+  });
+  await openApp(page, '/voice');
+  await expect(page.locator('[data-voice-card="tuneup"]').getByRole('button', { name: 'start' })).toBeVisible();
+  await expect(page.locator('[data-voice-card="print"]')).toBeVisible();
+
+  // Echo and the first two songs are open; the other five drills and four songs say Pro.
+  await expect(page.locator('[data-voice-drill="echo"] [data-voice-pro]')).toHaveCount(0);
+  await expect(page.locator('[data-voice-drill] [data-voice-pro]')).toHaveCount(5);
+  await expect(page.locator('[data-voice-song="ode_to_joy"] [data-voice-pro]')).toHaveCount(0);
+  await expect(page.locator('[data-voice-song="twinkle"] [data-voice-pro]')).toHaveCount(0);
+  await expect(page.locator('[data-voice-song] [data-voice-pro]')).toHaveCount(4);
+
+  // A free drill starts.
+  await page.locator('[data-voice-drill="echo"]').click();
+  await expect(session(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  // A Pro song shows the plans instead.
+  await page.locator('[data-voice-song="amazing_grace"]').click();
+  await expect(page).toHaveURL(/paywall/);
+  const sent = await page.evaluate(() => JSON.stringify((window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents));
+  expect(sent).toContain('voice_pro_tapped');
+  expect(sent).toContain('amazing_grace');
 });
 
 test('with a range measured, the studio shows the tune-up, the voice print, the practice room and the songbook', async ({ page }) => {
