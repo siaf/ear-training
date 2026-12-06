@@ -120,3 +120,20 @@ One entry per check, newest last. Aggregates only: no names, emails or account i
 - Worst quits (window): Stable or Unstable 4 (1 person, 7 of 11 finished), Match the Pitch 2 (7 of 20 finished; most of the rest iPhone mic refusals), Beating 2, Consonance 2. Stable or Unstable 59% over 31 runs (7 days).
 - Sentry: new FIFTHS-WEB-27, one "Failed to fetch" to Supabase on /path (a network drop, like WEB-26). Nothing from the new release.
 - Dashboard refreshed (all 11 datasets).
+
+## 2026-12-06 ~16:36 UTC (window since 2026-12-03 20:09 UTC, ~68 h)
+
+- Sign-ups (Supabase): 18, all confirmed (16 Google, 2 email); 107 accounts in total. 5 Dec had 10, the most in a day.
+- Signed-in learners: 22 synced 243 lessons (avg accuracy 76%). Returning: 5 learners did 97 lessons. Returning learners per day, 30 Nov to 5 Dec: 4, 4, 5, 5, 4, 4 (flat while sign-ups grow). "Missed a day" emails: 41 sent, 13 opened, 5 clicked in total.
+- Traffic (PostHog): 310 people on fifths.io (apps-to-sing-in-tune 84, Circle of Fifths tool 55, best-ear-training-apps 37, home 36), 74 in the app, 46 straight into a lesson (28 of them from apps-to-sing-in-tune into Match the Pitch); 63 started a lesson, 42 finished; 273 lessons finished; 36 used a free tool.
+- Plans and purchases: 2 saw the plans, no checkouts, no purchases.
+- Growth: week of 30 Nov (ends tonight): 71 new learners (60 the week before), 34 confirmed sign-ups (27, which includes some owner test accounts on 28 Nov), activation 53% (49%), 8 habit learners (2). 23 Nov cohort: 6 of 60 came back within 7 days (completes tonight); nobody from it in week 2 so far. Last 7×24 h against the 7 before (Supabase): learners 40 vs 24, lessons 523 vs 261, sign-ups 36 vs 28.
+- Sign-in wall, 30 days: 54 met it, 16 signed up, 12 kept going, 26 left (3 Dec: 39, 9, 11, 19).
+- Silent-switch fix (live 3 Dec 00:39 UTC), Higher or Lower on iPhone: 5 started, 1 quit (3 times, once with nothing answered). 14 days before: 23 started, 12 quit, 9 quits with nothing answered. iPhone learners matched 159 Match the Pitch notes (13 people), so the mic works in the app.
+- Correction: earlier notes called the 14 unanswered quits "mostly iPhone"; 9 were on iPhone, 5 elsewhere. The 3 Dec entry's "most of the rest iPhone mic refusals" for Match the Pitch isn't supported either (3 failures by 2 people).
+- Find Home is the new worst quit: 17 of 34 finished, 12 quits by 6 people (11 on iPhone); 6 quits in the 7 days before. Questions left on iPhone had ~15 s of singing, 2–3 semitones off: heard, but lost.
+- Other quits (window): Match the Pitch 44 of 84 finished, 11 quits by 8; Harmonic 4ths & 5ths 6 by 1; Stable or Unstable 5 by 5. Reached 80% in 7 days (signed in): Consonance 13 of 26 learners, Stable or Unstable 9 of 18, Harmonic 4ths & 5ths 1 of 6.
+- `no_sound_hint_shown`: 54 times for 17 people, mostly past the first lesson. The fix is on branch sound-hint-first-lesson, not deployed.
+- Mic failures: 9 people. 2 used "ask again": one then sang, one tapped it 7 times without getting the mic (Chrome on Android).
+- Sentry: FIFTHS-WEB-29 (vocal range tool, iPhone): "AudioSession category is not compatible with audio capture", 1 person, 4 tries, straight after a lesson in the app. Likely a side effect of the silent-switch fix: the app leaves Safari in playback mode and the tool doesn't ask for play-and-record. FIFTHS-WEB-28 and 2A: single network drops to Supabase.
+- Dashboard refreshed (all 11 datasets).
