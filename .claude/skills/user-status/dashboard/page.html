@@ -1,14 +1,12 @@
-<meta name="dash-one-writer">
-<meta name="dash-form" content="dashboard">
 <style>
-  .lp { display: grid; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
-  .lp-head h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: clamp(30px, 4vw, 44px); line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 var(--cds-gap-sm); }
+  .lp { display: grid; gap: var(--cds-gap-xl); font-family: var(--font-sans); color: var(--color-fg); }
+  .lp-head h1 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(30px, 4vw, 44px); line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 var(--cds-gap-sm); }
   .lp-take { font-size: 18px; line-height: 1.45; margin: 0 0 var(--cds-gap-xs); max-width: 62ch; }
   .lp-asof, .lp-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; line-height: 1.5; }
   .lp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5em, 1fr)); gap: var(--cds-gap-md); }
   .lp-tile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md) var(--cds-pad-lg); min-width: 0; }
   .lp-tile-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: 4px; }
-  .lp-tile-value { font-family: var(--font-anthropic-serif); font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; min-height: 38px; }
+  .lp-tile-value { font-family: var(--font-serif); font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; min-height: 38px; }
   .lp-tile-delta { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); min-height: 18px; font-variant-numeric: tabular-nums; }
   .lp-good { color: var(--color-ok); font-weight: 600; }
   .lp-bad { color: var(--color-bad); font-weight: 600; }
@@ -45,11 +43,11 @@
   .lp-watch-item p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--color-fg-muted); }
   .lp-watch-item p.lp-base { color: var(--color-fg); margin-top: 4px; }
   .lp-fail { color: var(--color-bad); font-size: 14px; }
-  .lp-section { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 28px; line-height: 1.15; letter-spacing: -0.01em; margin: var(--cds-gap-md) 0 var(--cds-gap-xs); padding-top: var(--cds-gap-lg); border-top: 1px solid var(--color-border-line); }
+  .lp-section { font-family: var(--font-serif); font-weight: 400; font-size: 28px; line-height: 1.15; letter-spacing: -0.01em; margin: var(--cds-gap-md) 0 var(--cds-gap-xs); padding-top: var(--cds-gap-lg); border-top: 1px solid var(--color-border-line); }
   .lp-gcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr)); gap: var(--cds-gap-md); }
   .lp-gcard { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md) var(--cds-pad-lg); min-width: 0; display: flex; flex-direction: column; }
   .lp-gcard .lp-note { margin-top: auto; padding-top: var(--cds-gap-sm); }
-  .lp-gval { font-family: var(--font-anthropic-serif); font-size: 40px; line-height: 1.05; font-variant-numeric: tabular-nums; min-height: 42px; }
+  .lp-gval { font-family: var(--font-serif); font-size: 40px; line-height: 1.05; font-variant-numeric: tabular-nums; min-height: 42px; }
   .lp-gwhen { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
   .lp-mini { position: relative; min-height: 104px; margin-top: var(--cds-gap-sm); }
   .lp-mini svg { display: block; width: 100%; }

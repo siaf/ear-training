@@ -165,14 +165,12 @@ Append one entry to [history.md](history.md): the date and time (UTC), the windo
 
 ## 9. Refresh the dashboard
 
-The owner's dashboard, **Fifths learner pulse**: https://claude.ai/artifact/R3cRDddY3A7BRnLw77vjpi (a Data artifact, private to the owner). It can't query Supabase, PostHog or Sentry itself (those connections live in Claude Code, not claude.ai), so each check refreshes its files. Everything is in [dashboard/](dashboard/); aggregates only, never names, emails or ids.
+The owner's dashboard, **Fifths learner pulse**, is a local file: `dashboard/learner-pulse.html`. It's one self-contained page (the rows and d3 are inside it), so it opens from disk with no server or network. The owner asked for local HTML instead of claude.ai artifacts on 2026-12-06: don't publish or refresh the old artifact. Everything is in [dashboard/](dashboard/); aggregates only, never names, emails or ids.
 
 1. Run each query in `dashboard/queries/` as written: `posthog_*.sql` with PostHog `execute-sql`, `supabase_*.sql` with Supabase `execute_sql`. Save each answer in `dashboard/raw/` under the same name: PostHog's table exactly as printed (`.psv`, header first), Supabase's array as `.json`. Sentry: `search_issues` with `is:unresolved`, period `7d`, saved as `raw/sentry_issues.json` (`shortId, title, culprit, occurrences, usersImpacted, firstSeen, lastSeen`; shorten long titles). Then `date -u +%FT%H:%M:00Z > dashboard/raw/ran_at.txt`.
 2. Add this check's row to `dashboard/checks.json` (same fields as the others; `null` where the check didn't count it), and bring `dashboard/watch.json` up to date: drop what's settled, add what the latest change should move, with its "before" figure.
-3. `node .claude/skills/user-status/dashboard/build.mjs` writes `dashboard/data/*.json`.
-4. Upload each `dashboard/data/*.json` to the dashboard, one Artifact call each (`url` above, `asset: true`, `file_path`). Put each returned `/_blob/…` address in `dashboard/uploads.json` under its dataset's name.
-5. `node .claude/skills/user-status/dashboard/docs.mjs` writes the store documents into `dashboard/docs/`. List the dashboard's `datasets` (ArtifactData `list`) for each one's `version`, then one ArtifactData `batch` of `set` writes, each with `file_path` `dashboard/docs/datasets__<id>.json` and `if_version`. Include `files/index.html` only if `dashboard/index.html` changed.
-6. Read `data/users/me/check` in the dashboard's store: it should say `passed` with an `at` after your write (a `runs` document there lists anything wrong). Then delete the previous check's uploads (their ids are the old `uploads.json` values: `git diff`), Artifact `delete` with `url` and `path` set to the id.
-7. Give the dashboard link at the end of the report.
+3. `node .claude/skills/user-status/dashboard/build.mjs` writes `dashboard/data/*.json` and `dashboard/learner-pulse.html`. The page isn't committed (git ignores it); the data it's built from is.
+4. Check the page before handing it over: load the file in Playwright's Chromium and make sure there are no console errors, no "didn't draw" or "didn't load", and that the date at the top is this check's.
+5. `open .claude/skills/user-status/dashboard/learner-pulse.html` shows it to the owner. Give the file's path at the end of the report.
 
-A new section on the page: change `dashboard/index.html` (read the type's guide first, `artifact-type/reference/one-writer.md` and `design-defaults.md`, via Artifact `read` with `path`), and any query, build step and dataset it needs.
+A new section on the page: change `dashboard/page.html` (the sections and charts), and any query, build step and dataset it needs. `dashboard/shell.html` holds the colours, light and dark, and the small `dash` helper the page draws with (`dash.data`, `dash.calc`, `dash.draw`, `dash.colors`).

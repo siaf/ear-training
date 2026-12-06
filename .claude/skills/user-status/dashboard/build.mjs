@@ -5,7 +5,8 @@
 //   raw/ran_at.txt  when the queries ran (ISO, UTC)
 //   checks.json, watch.json  kept by hand, one entry added or changed per check
 //
-// Writes data/<dataset>.json as {rows, meta}. Aggregates only: no names, emails or ids.
+// Writes data/<dataset>.json as {rows, meta}, then learner-pulse.html: page.html in shell.html with the
+// rows and d3 inside, so it opens from disk with no server or network. Aggregates only: no names, emails or ids.
 // Run from anywhere: node .claude/skills/user-status/dashboard/build.mjs
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -27,15 +28,15 @@ function psv(p) {
 }
 
 const ranAt = read('raw/ran_at.txt').trim();
-const self = read('build.mjs');
 const query = (name, lang = 'sql') => ({ label: `queries/${name}`, value: read(`queries/${name}`), type: 'code', lang });
 const meta = (...queries) => [
   { label: 'Ran', value: ranAt },
   { label: 'Leaves out', value: "The owner's own account (matched by its Supabase id)." },
   ...queries,
-  { label: 'build.mjs', value: self, type: 'code', lang: 'javascript' },
 ];
+const datasets = {};
 const out = (name, rows, m) => {
+  datasets[name] = rows;
   writeFileSync(join(here, 'data', `${name}.json`), JSON.stringify({ rows, meta: m }, null, 1) + '\n');
   console.log(`data/${name}.json  ${rows.length} rows`);
 };
@@ -175,3 +176,12 @@ const channels = psv('raw/growth_channels.psv')
 out('channels', channels, meta(query('growth_channels.sql')));
 
 out('wall', psv('raw/growth_wall.psv'), meta(query('growth_wall.sql')));
+
+// ---- The dashboard itself ----
+// Functions as replacements: d3's code holds "$&"-like text that a plain string would expand.
+const html = read('shell.html')
+  .replace('/*D3*/', () => read('vendor/d3-7.9.0.min.js'))
+  .replace('/*DATA*/', () => JSON.stringify(datasets).replace(/</g, '\\u003c'))
+  .replace('<!--PAGE-->', () => read('page.html'));
+writeFileSync(join(here, 'learner-pulse.html'), html);
+console.log(`learner-pulse.html  ${Math.round(html.length / 1024)} KB  open ${join(here, 'learner-pulse.html')}`);

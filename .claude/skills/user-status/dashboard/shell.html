@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fifths learner pulse</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-serif: ui-serif, "New York", Georgia, serif;
+    --bg: #f9f9f7; --color-panel: #ffffff; --color-fg: #0b0b0b; --color-fg-muted: #5c5b57;
+    --color-border-line: #e1e0d9; --color-ok: #006300; --color-bad: #c22f2f;
+    --chart-0: #2a78d6; --chart-1: #d9541e; --chart-2: #15906a; --chart-3: #8a5cd0;
+    --cds-chart-muted: #d5d4cc; --cds-chart-grid: #e8e7e0; --cds-chart-axis: #c3c2b7; --cds-chart-reference: #898781;
+    --cds-chart-status-critical: #d03b3b; --cds-text-secondary: #5c5b57;
+    --cds-surface-popover: #ffffff; --cds-border: #d5d4cc; --cds-shadow-popover: 0 4px 14px rgb(0 0 0 / .12);
+    --cds-font-size-caption: 13px; --cds-font-size-heading: 17px; --cds-font-weight-medium: 600;
+    --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 16px; --cds-gap-lg: 20px; --cds-gap-xl: 28px;
+    --cds-pad-md: 12px; --cds-pad-lg: 16px; --cds-radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d0d0d; --color-panel: #1a1a19; --color-fg: #ffffff; --color-fg-muted: #b5b3aa;
+      --color-border-line: #2f2f2d; --color-ok: #35b835; --color-bad: #f07070;
+      --chart-0: #4a90e8; --chart-1: #e56a35; --chart-2: #22a67c; --chart-3: #a17be0;
+      --cds-chart-muted: #45443f; --cds-chart-grid: #2c2c2a; --cds-chart-axis: #45443f; --cds-chart-reference: #898781;
+      --cds-chart-status-critical: #e05555; --cds-text-secondary: #b5b3aa;
+      --cds-surface-popover: #262624; --cds-border: #45443f; --cds-shadow-popover: 0 4px 14px rgb(0 0 0 / .5);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--color-fg); font-family: var(--font-sans); line-height: 1.45; }
+  main { max-width: 1240px; margin: 0 auto; padding: 36px 24px 64px; }
+  @media (max-width: 600px) { main { padding: 20px 14px 40px; } }
+</style>
+<script>/*D3*/</script>
+<script>
+  // What page.html draws with: the check's rows, figures worked out from them, and the chart colours.
+  const dash = (() => {
+    const rows = /*DATA*/;
+    const calcs = {}, draws = {};
+    const data = (id) => {
+      if (rows[id]) return { status: 'ok', data: rows[id] };
+      if (calcs[id]) return { status: 'ok', data: calcs[id].fn(...calcs[id].inputs.map((i) => data(i).data)) };
+      return { status: 'error', data: null };
+    };
+    const drawAll = () => document.querySelectorAll('[data-draw]').forEach((el) => {
+      try { draws[el.dataset.draw](el); } catch (err) { console.error(`Couldn't draw ${el.dataset.draw}`, err); el.textContent = 'This part didn’t draw.'; }
+    });
+    let width = 0;
+    const redraw = () => { if (innerWidth !== width) { width = innerWidth; drawAll(); } };
+    addEventListener('DOMContentLoaded', redraw);
+    addEventListener('resize', redraw);
+    return { data, calc: (id, c) => { calcs[id] = c; }, draw: (id, fn) => { draws[id] = fn; }, colors: [0, 1, 2, 3].map((i) => `var(--chart-${i})`) };
+  })();
+</script>
+</head>
+<body>
+<main>
+<!--PAGE-->
+</main>
+</body>
+</html>
