@@ -13,6 +13,11 @@
 //      home: stable or unstable? (What reviews and the lesson's last step ask.)
 //
 // Three right in a row moves up a step; two wrong in a row moves back down.
+//
+// Harmonic: Fourths, Fifths and Octaves uses the same moves over two steps (`brokenFirst`):
+// learners named 4ths and 5ths 80-83% right one note after the other, but 49-53% played
+// together (Dec 2026). So step 1 plays the low note, the high note, then both; step 2 plays
+// them together only.
 
 export type StabilityStep = 1 | 2 | 3;
 
@@ -21,22 +26,24 @@ export const WRONG_TO_STEP_DOWN = 2;
 
 export interface StabilityRamp {
   step: StabilityStep;
+  /** The last step: 3 for Stable or Unstable, 2 for the harmonic intervals. */
+  last: 2 | 3;
   rightInARow: number;
   wrongInARow: number;
   /** The highest step reached this lesson. Passing needs step 3 at least once. */
   topStep: StabilityStep;
 }
 
-export function startRamp(): StabilityRamp {
-  return { step: 1, rightInARow: 0, wrongInARow: 0, topStep: 1 };
+export function startRamp(last: 2 | 3 = 3): StabilityRamp {
+  return { step: 1, last, rightInARow: 0, wrongInARow: 0, topStep: 1 };
 }
 
 export function nextRamp(r: StabilityRamp, correct: boolean): StabilityRamp {
   if (correct) {
     const right = r.rightInARow + 1;
-    if (right >= RIGHT_TO_STEP_UP && r.step < 3) {
+    if (right >= RIGHT_TO_STEP_UP && r.step < r.last) {
       const step = (r.step + 1) as StabilityStep;
-      return { step, rightInARow: 0, wrongInARow: 0, topStep: Math.max(r.topStep, step) as StabilityStep };
+      return { ...r, step, rightInARow: 0, wrongInARow: 0, topStep: Math.max(r.topStep, step) as StabilityStep };
     }
     return { ...r, rightInARow: right, wrongInARow: 0 };
   }
@@ -64,6 +71,13 @@ export function stabilityStepLine(step: StabilityStep, moved: 'up' | 'down' | nu
   if (moved === 'up') return step === 2 ? 'Three in a row. Now just the note, after the chord.' : 'Three in a row. Now the note over the home chord.';
   if (moved === 'down') return step === 1 ? 'Back to the tune for a moment.' : 'Back to the note after the chord for a moment.';
   return `Step ${step} of 3`;
+}
+
+/** The line under a harmonic interval question at its two steps (`brokenFirst`). */
+export function brokenStepLine(step: StabilityStep, moved: 'up' | 'down' | null): string {
+  if (moved === 'up') return 'Three in a row. Now both notes together.';
+  if (moved === 'down') return 'Back to one note at a time for a moment.';
+  return step === 1 ? 'Step 1 of 2: one note, then the other, then both' : 'Step 2 of 2: both notes together';
 }
 
 /** Semitones above the tonic of degree 1–9 (8 and 9 an octave up) in a 7-note scale. */

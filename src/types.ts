@@ -86,8 +86,8 @@ export interface Question {
   timestamp: number;
   context?: ScaleDegreeContext; // For scale degree questions
   overTonicChord?: boolean; // Scale degree played over the home chord (from the lesson), so Replay sounds the same
-  stabilityStep?: 1 | 2 | 3; // Stable or Unstable lessons: which step asked it (src/lib/stabilityRamp.ts), so Replay and the labels match
-  stabilityMove?: 'up' | 'down'; // The step changed just before this question
+  rampStep?: 1 | 2 | 3; // Lessons in steps (src/lib/stabilityRamp.ts): which step asked it, so Replay, feedback and the labels match
+  rampMove?: 'up' | 'down'; // The step changed just before this question
   intervalDirection?: IntervalDirection; // For interval questions
   intervalPresentation?: IntervalPresentation; // For interval questions
   acousticKind?: AcousticKind; // For acoustic questions
@@ -202,6 +202,7 @@ export interface CurriculumLevel {
   overTonicChord?: boolean; // scale_degree lessons: hold the home chord under each note, and after a wrong answer play the note resolving (src/lib/stability.ts).
   stabilityRamp?: boolean; // With overTonicChord: start on tunes, then the note alone, then over the chord (src/lib/stabilityRamp.ts). Passing needs the last step.
   detour?: string; // A lesson to offer instead after a second failed attempt, one that doesn't need this one.
+  brokenFirst?: boolean; // Harmonic intervals in two steps: first one note, the other, then both; then together only (src/lib/stabilityRamp.ts). Passing needs step 2.
   responseModes?: ResponseMode[]; // Allowed response modes for prompts in this level. Defaults to ['select']. e.g. ['sing'] = pure sing-back, ['select','sing'] = mixed.
   singProbability?: number; // When responseModes includes both, probability (0..1) that a prompt is sing-mode. Defaults to 0.5.
   singAcceptAnyOctave?: boolean; // Sing mode: accept any octave of the target note. Defaults to true (easier); set false when octave accuracy is part of the drill.

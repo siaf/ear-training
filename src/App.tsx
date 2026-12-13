@@ -432,7 +432,7 @@ export default function App() {
   // Stable or Unstable's steps (src/lib/stabilityRamp.ts): null outside those lessons.
   const rampRef = useRef<StabilityRamp | null>(null);
   const rampMoveRef = useRef<'up' | 'down' | null>(null);
-  const [rampTopStep, setRampTopStep] = useState<StabilityStep | null>(null);
+  const [rampResult, setRampResult] = useState<{ top: StabilityStep; last: 2 | 3 } | null>(null);
   // Timbre-rotation state. Engages mid-session once accuracy crosses the floor on a
   // not-yet-completed lesson. Reset on startSession.
   const timbreRotationRef = useRef<TimbreRotationState>(createRotationState());
@@ -671,9 +671,9 @@ export default function App() {
       setRoute('practice');
       cancelStreakReminder().catch(() => {});
       const level = CURRICULUM.find((l) => l.id === levelId);
-      rampRef.current = level?.stabilityRamp ? startRamp() : null;
+      rampRef.current = level?.stabilityRamp ? startRamp(3) : level?.brokenFirst ? startRamp(2) : null;
       rampMoveRef.current = null;
-      setRampTopStep(null);
+      setRampResult(null);
       phCapture('session_started', {
         level_id: levelId,
         level_type: level?.type ?? null,
@@ -852,8 +852,8 @@ export default function App() {
     let pendingRhythmGrid: boolean[] | undefined;
     let pendingRhythmPair: { a: number[]; b: number[] } | undefined;
     let melodySteps: number[] | undefined;
-    let stabilityStep: StabilityStep | undefined;
-    let stabilityMove: 'up' | 'down' | undefined;
+    let rampStep: StabilityStep | undefined;
+    let rampMove: 'up' | 'down' | undefined;
 
     // Review / interleave mode override: when a queue-driven session is active, the queue
     // carries (levelId, item) tuples picked by the scheduler / sampler. We force the item
@@ -867,6 +867,12 @@ export default function App() {
         : is && is.cursor < is.queue.length && is.queue[is.cursor].levelId === level.id
         ? is.queue[is.cursor].item
         : null;
+    // Lessons in steps ask at the learner's current step; reviews and mixed practice ask the last one.
+    if ((level.stabilityRamp || level.brokenFirst) && rampRef.current && !rs && !is) {
+      rampStep = rampRef.current.step;
+      rampMove = rampMoveRef.current ?? undefined;
+      rampMoveRef.current = null;
+    }
     const pickItem = (items: string[]): string => {
       if (forcedItem !== null) return forcedItem;
       return pickItemWithDedupe(level.id, items, recentItemTypesRef.current, masteryRef.current, seenThisSessionRef.current);
@@ -920,14 +926,8 @@ export default function App() {
       itemType = randomDegree;
       correctAnswer = resolveGroupedAnswer(randomDegree, level.itemGroups);
       rootNote = currentScaleRoot;
-      // Lessons with steps ask at the learner's current step; reviews and mixed practice ask the last one.
-      if (level.stabilityRamp && rampRef.current && !rs && !is) {
-        stabilityStep = rampRef.current.step;
-        stabilityMove = rampMoveRef.current ?? undefined;
-        rampMoveRef.current = null;
-      }
       try {
-        playedNotes = await audioEngine.playScaleDegree(currentScaleRoot, parseInt(randomDegree) - 1, level.context!, { overTonicChord: level.overTonicChord, stabilityStep });
+        playedNotes = await audioEngine.playScaleDegree(currentScaleRoot, parseInt(randomDegree) - 1, level.context!, { overTonicChord: level.overTonicChord, stabilityStep: rampStep });
       } catch (err) {
         console.error('playScaleDegree error:', err);
       }
@@ -1130,6 +1130,7 @@ export default function App() {
               itemType as keyof typeof INTERVALS,
               level.intervalDirection || 'ascending',
               level.intervalPresentation || 'melodic',
+              { broken: rampStep === 1 },
             );
             break;
           case 'triad':
@@ -1194,7 +1195,7 @@ export default function App() {
       timestamp: Date.now(),
       context: level.context,
       overTonicChord: level.overTonicChord,
-      ...(stabilityStep ? { stabilityStep, stabilityMove } : {}),
+      ...(rampStep ? { rampStep, rampMove } : {}),
       intervalDirection: level.intervalDirection,
       intervalPresentation: level.intervalPresentation,
       acousticKind: level.acousticKind,
@@ -1232,8 +1233,8 @@ export default function App() {
     setInterleaveCategoryAttempt(null);
     // Lessons with steps pass only once the learner has reached the last one.
     const ramp = inQueueSession ? null : rampRef.current;
-    setRampTopStep(ramp ? ramp.topStep : null);
-    const unlocked = !inQueueSession && canUnlockNextLevel(currentLevel.id, finalStats.accuracy) && (!ramp || ramp.topStep === 3);
+    setRampResult(ramp ? { top: ramp.topStep, last: ramp.last } : null);
+    const unlocked = !inQueueSession && canUnlockNextLevel(currentLevel.id, finalStats.accuracy) && (!ramp || ramp.topStep === ramp.last);
     const firstUnlock = unlocked && !completedLevels.includes(currentLevel.id);
     if (unlocked) {
       setCompletedLevels((prev) => (prev.includes(currentLevel.id) ? prev : [...prev, currentLevel.id]));
@@ -1458,7 +1459,7 @@ export default function App() {
           await audioEngine.playMelody(currentQuestion.rootNote, currentQuestion.melodySteps ?? [], currentQuestion.melodyScale ?? 'major');
           break;
         case 'scale_degree':
-          await audioEngine.playScaleDegree(currentQuestion.rootNote, parseInt(currentQuestion.itemType) - 1, currentQuestion.context!, { overTonicChord: currentQuestion.overTonicChord, stabilityStep: currentQuestion.stabilityStep });
+          await audioEngine.playScaleDegree(currentQuestion.rootNote, parseInt(currentQuestion.itemType) - 1, currentQuestion.context!, { overTonicChord: currentQuestion.overTonicChord, stabilityStep: currentQuestion.rampStep });
           break;
         case 'interval':
           await audioEngine.playInterval(
@@ -1466,6 +1467,7 @@ export default function App() {
             currentQuestion.itemType as keyof typeof INTERVALS,
             currentQuestion.intervalDirection || 'ascending',
             currentQuestion.intervalPresentation || 'melodic',
+            { broken: currentQuestion.rampStep === 1 && currentQuestion.intervalPresentation === 'harmonic' },
           );
           break;
         case 'triad':
@@ -1580,7 +1582,7 @@ export default function App() {
 
   const playFeedbackSound = (q: Question, sound: FeedbackSound) => {
     if (sound.kind === 'interval') {
-      return audioEngine.playInterval(q.rootNote, sound.item as keyof typeof INTERVALS, q.intervalDirection || 'ascending', q.intervalPresentation || 'melodic');
+      return audioEngine.playInterval(q.rootNote, sound.item as keyof typeof INTERVALS, q.intervalDirection || 'ascending', q.intervalPresentation || 'melodic', { broken: q.rampStep === 1 && q.intervalPresentation === 'harmonic' });
     }
     return audioEngine.playDegreeResolution(q.rootNote, parseInt(q.itemType, 10), q.context === 'natural_minor' ? 'natural_minor' : 'major');
   };
@@ -1591,7 +1593,8 @@ export default function App() {
     if (!plan) return;
     cancelFeedbackSounds();
     const speed = settings.playbackSpeed || 1;
-    const each = (q.type === 'interval' && q.intervalPresentation === 'harmonic' ? 1.5 : 2.6) / speed;
+    const broken = q.rampStep === 1 && q.intervalPresentation === 'harmonic';
+    const each = (q.type === 'interval' && q.intervalPresentation === 'harmonic' && !broken ? 1.5 : 2.6) / speed;
     plan.sounds.forEach((sound, i) => {
       feedbackSoundTimersRef.current.push(window.setTimeout(() => {
         void playFeedbackSound(q, sound).catch((err) => console.warn('feedback sound', err));
@@ -1685,14 +1688,14 @@ export default function App() {
     recordMasteryAnswer(masteryRef.current, currentLevel.id, currentQuestion.itemType, isCorrect);
     saveMastery(masteryRef.current);
 
-    // Stable or Unstable's steps: three right moves up, two wrong moves back.
-    if (currentQuestion.stabilityStep && rampRef.current) {
+    // Lessons in steps: three right moves up, two wrong moves back.
+    if (currentQuestion.rampStep && rampRef.current) {
       const before = rampRef.current;
       const after = nextRamp(before, isCorrect);
       rampRef.current = after;
       if (after.step !== before.step) {
         rampMoveRef.current = after.step > before.step ? 'up' : 'down';
-        phCapture('stability_step', { level_id: currentLevel.id, from: before.step, to: after.step, answered: analytics.getSessionStats().totalQuestions });
+        phCapture('lesson_step', { level_id: currentLevel.id, from: before.step, to: after.step, answered: analytics.getSessionStats().totalQuestions });
       }
     }
 
@@ -1970,7 +1973,7 @@ export default function App() {
       : drillFromMistakes(stats.confusionMatrix ?? [], lastSessionKind === 'lesson' ? currentLevel.id : undefined);
     // Stable or Unstable passes only from its last step.
     const reachedTarget = lastSessionKind === 'lesson' && canUnlockNextLevel(currentLevel.id, stats.accuracy);
-    const needsLastStep = reachedTarget && rampTopStep !== null && rampTopStep < 3;
+    const needsLastStep = reachedTarget && rampResult !== null && rampResult.top < rampResult.last;
     const passedHere = reachedTarget && !needsLastStep;
     // A second failed attempt at a lesson that names a detour: another lesson to try (src/lib/detour.ts).
     const detourLevel = lastSessionKind === 'lesson'
@@ -1983,7 +1986,10 @@ export default function App() {
           stats={stats}
           insights={analytics.getInsights()}
           canUnlock={passedHere}
-          needsLastStep={needsLastStep}
+          needsLastStep={needsLastStep && rampResult ? {
+            step: rampResult.last,
+            what: currentLevel.brokenFirst ? 'both notes together' : 'the note over the home chord',
+          } : null}
           detour={detourLevel && {
             level: detourLevel,
             onStart: () => {

@@ -1,8 +1,14 @@
 [
  {
   "item": "Harmonic 4ths & 5ths quits",
-  "why": "6–13 Dec: 23 of 45 starts finished, 11 quits by 10 people, 59% accuracy on synced runs; on a Mac 3 of 11 starts finished. New this week as a place people stop.",
-  "baseline": "11 quits by 10 people in the 7 days to 13 Dec",
+  "why": "Built 13 Dec, not yet deployed: two steps (one note, the other, then both; then together only), passing only from step 2 (brokenFirst). Check: 4th and 5th accuracy (49% and 53% to 13 Dec), people finishing, quits, lesson_step moves.",
+  "baseline": "18 days to 13 Dec: 15 of 49 people finished, 28 quits; 4th 49%, 5th 53%, octave 81% right",
+  "since": "2026-12-13"
+ },
+ {
+  "item": "Lesson buttons on tools and posts",
+  "why": "Built 13 Dec, not yet deployed: Circle of Fifths lesson button after 6 chords (tool_lesson_prompt_shown, utm_content=listening) and its ear check into Tonic Triads (level_4); Interval Ear Trainer into melodic 4ths and 5ths; top buttons on circle-of-fifths-explained, what-is-solfege, musical-intervals-explained, ToneGym and EarMaster alternatives.",
+  "baseline": "30 days to 13 Dec: Circle of Fifths 404 visitors, 18 opened the app; circle-of-fifths-explained 35/5; ToneGym alternatives 26/4; EarMaster alternatives 25/4; what-is-solfege 16/1",
   "since": "2026-12-13"
  },
  {
@@ -61,7 +67,7 @@
  },
  {
   "item": "Stable or Unstable in steps",
-  "why": "Deployed 13 Dec (deploy/app/2026-12-13-236d338): a tune (finished or not?), then the note alone, then over the home chord; passes only from step 3; a detour offered after a second failed attempt. Check: first-try passes, runs ending there and coming back, stability_step moves (how many reach step 3), session_completed top_step, detour_clicked.",
+  "why": "Deployed 13 Dec (deploy/app/2026-12-13-236d338): a tune (finished or not?), then the note alone, then over the home chord; passes only from step 3; a detour offered after a second failed attempt. Check: first-try passes, runs ending there and coming back, lesson_step moves (stability_step on 13 Dec before the rename) (how many reach step 3), session_completed top_step, detour_clicked.",
   "baseline": "To 13 Dec: 64% accuracy (every note 62-66%), 12 of 32 passed on a first try, ended 13 of 33 runs that reached it in 14 days, 0 of 10 came back within a week",
   "since": "2026-12-13"
  },

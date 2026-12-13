@@ -28,6 +28,12 @@ describe('stability ramp', () => {
     expect(answer(top, false, true, false).step).toBe(3);
   });
 
+  it('a two-step ramp (harmonic intervals) stops at step 2, and step 2 is the top', () => {
+    const r = answer(startRamp(2), ...Array(9).fill(true));
+    expect(r).toMatchObject({ step: 2, topStep: 2, last: 2 });
+    expect(answer(r, false, false)).toMatchObject({ step: 1, topStep: 2 });
+  });
+
   it('never goes below step 1 or above step 3', () => {
     expect(answer(startRamp(), false, false, false, false).step).toBe(1);
     expect(answer(startRamp(), ...Array(20).fill(true)).step).toBe(3);

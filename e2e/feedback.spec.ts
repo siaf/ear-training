@@ -30,7 +30,7 @@ test('Stable or Unstable starts with a tune, and a miss resolves the note', asyn
   const finished = page.getByRole('button', { name: 'Finished', exact: true });
   await expect(finished).toBeEnabled({ timeout: 20_000 });
   await expect(page.getByText('Does the tune sound finished?')).toBeVisible();
-  await expect(page.getByTestId('stability-step')).toHaveText('Step 1 of 3');
+  await expect(page.getByTestId('lesson-step')).toHaveText('Step 1 of 3');
   await expect.poll(() => degrees.length).toBeGreaterThan(0);
   expect(['1', '2', '7']).toContain(degrees[degrees.length - 1]);
 
@@ -89,17 +89,17 @@ test('three right moves up a step, two wrong moves back, and the last step asks 
 
   let asked = 0;
   for (let i = 0; i < 3; i++) asked = await answerStability(page, degrees, asked, true);
-  await expect(page.getByTestId('stability-step')).toHaveText('Three in a row. Now just the note, after the chord.', { timeout: 20_000 });
+  await expect(page.getByTestId('lesson-step')).toHaveText('Three in a row. Now just the note, after the chord.', { timeout: 20_000 });
   await expect(page.getByText('Does the note sound finished?')).toBeVisible();
   for (let i = 0; i < 3; i++) asked = await answerStability(page, degrees, asked, true);
-  await expect(page.getByTestId('stability-step')).toHaveText('Three in a row. Now the note over the home chord.', { timeout: 20_000 });
+  await expect(page.getByTestId('lesson-step')).toHaveText('Three in a row. Now the note over the home chord.', { timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Unstable', exact: true })).toBeVisible();
   for (let i = 0; i < 2; i++) asked = await answerStability(page, degrees, asked, false);
-  await expect(page.getByTestId('stability-step')).toHaveText('Back to the note after the chord for a moment.', { timeout: 20_000 });
+  await expect(page.getByTestId('lesson-step')).toHaveText('Back to the note after the chord for a moment.', { timeout: 20_000 });
   await expect(page.getByRole('button', { name: 'Not finished', exact: true })).toBeVisible();
 
   const steps = await page.evaluate(() => (window as unknown as { __fifthsEvents: { event: string; from: number; to: number }[] }).__fifthsEvents
-    .filter((e) => e.event === 'stability_step').map((e) => [e.from, e.to]));
+    .filter((e) => e.event === 'lesson_step').map((e) => [e.from, e.to]));
   expect(steps).toEqual([[1, 2], [2, 3], [3, 2]]);
 });
 
@@ -121,6 +121,39 @@ test('Stable or Unstable passes only from the last step', async ({ page }) => {
   await expect(page.getByText('reach step 3', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/To pass, reach step 3/)).toBeVisible();
   await expect(page.getByRole('button', { name: /next lesson/ })).toHaveCount(0);
+});
+
+// Harmonic 4ths and 5ths start with the notes one at a time, then together (src/lib/stabilityRamp.ts).
+test('harmonic 4ths and 5ths play one note, the other, then both, until three are right', async ({ page }) => {
+  test.setTimeout(90_000);
+  const asked: string[] = [];
+  page.on('console', (m) => {
+    const d = /Playing (perfect_4th|perfect_5th|octave) \(ascending, harmonic\)/.exec(m.text());
+    if (d) asked.push(d[1]);
+  });
+  await openApp(page, '/?start=int_harmonic_4ths_5ths', ['found_higher_lower', 'found_same_diff', 'found_beating', 'found_consonance', 'int_harmonic_5ths_octaves']);
+  await pastIntro(page);
+  const name = { perfect_4th: /^Perfect 4th/, perfect_5th: /^Perfect 5th/, octave: /^Octave/ } as const;
+
+  await expect(page.getByTestId('lesson-step')).toHaveText('Step 1 of 2: one note, then the other, then both', { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: /^Octave/ })).toBeEnabled({ timeout: 20_000 });
+  // Replay plays four notes: low, high, then both.
+  await page.waitForTimeout(2500);
+  const before = await started(page);
+  await page.getByLabel('Replay').dispatchEvent('click');
+  await expect.poll(() => started(page)).toBeGreaterThanOrEqual(before + 4);
+
+  // Replay logs the question again, so wait for each new question by count.
+  for (let i = 1; i <= 3; i++) {
+    const seen = asked.length;
+    const answer = page.getByRole('button', { name: name[asked[seen - 1] as keyof typeof name] });
+    await expect(answer).toBeEnabled({ timeout: 20_000 });
+    await answer.click();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => asked.length, { timeout: 20_000 }).toBeGreaterThan(seen);
+    if (i < 3) await expect(page.getByTestId('lesson-step')).toHaveText(/Step 1 of 2/);
+  }
+  await expect(page.getByTestId('lesson-step')).toHaveText('Three in a row. Now both notes together.', { timeout: 20_000 });
 });
 
 test('a wrong interval offers the right one and yours, side by side', async ({ page }) => {

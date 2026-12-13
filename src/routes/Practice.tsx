@@ -21,7 +21,7 @@ import { encodeGrid } from '../lib/rhythmPatterns';
 import { SingDifficulty, effectiveSingTolerance } from './Settings';
 import { resultLine, type SingResult } from '../lib/singCoach';
 import { phCapture } from '../lib/posthog';
-import { stabilityAnswerLabel, stabilityPrompt, stabilityStepLine, type StabilityStep } from '../lib/stabilityRamp';
+import { brokenStepLine, stabilityAnswerLabel, stabilityPrompt, stabilityStepLine, type StabilityStep } from '../lib/stabilityRamp';
 import { DegreeNotation, DEFAULT_DEGREE_NOTATION, formatDegree, formatDegreeText } from '../lib/degreeNotation';
 import {
   INTERLEAVE_CATEGORY_LABELS,
@@ -715,13 +715,13 @@ export default function Practice({
                   textAlign: 'center',
                 }}
               >
-                {isPlayingScale ? 'New key — listen' : question?.stabilityStep ? stabilityPrompt(question.stabilityStep) : 'What did you hear?'}
+                {isPlayingScale ? 'New key — listen' : question?.rampStep && level.stabilityRamp ? stabilityPrompt(question.rampStep) : 'What did you hear?'}
               </div>
             )}
-            {question?.stabilityStep && !isPlayingScale && (
-              // Which of the three steps, or that it just changed. Says nothing about the answer.
-              <div data-testid="stability-step" style={{ fontSize: mobile ? 13 : 15, color: 'var(--ink-2)', textAlign: 'center', marginTop: 4 }}>
-                {stabilityStepLine(question.stabilityStep, question.stabilityMove ?? null)}
+            {question?.rampStep && !isPlayingScale && (
+              // Which step, or that it just changed. Says nothing about the answer.
+              <div data-testid="lesson-step" style={{ fontSize: mobile ? 13 : 15, color: 'var(--ink-2)', textAlign: 'center', marginTop: 4 }}>
+                {(level.brokenFirst ? brokenStepLine : stabilityStepLine)(question.rampStep, question.rampMove ?? null)}
               </div>
             )}
             {noSoundHint && !showFeedback && (
@@ -915,11 +915,11 @@ export default function Practice({
             display: 'grid',
             gridTemplateColumns:
               isVisual
-                ? options.some((o) => answerLabel(o, level, notation, question?.stabilityStep).length > 24)
+                ? options.some((o) => answerLabel(o, level, notation, question?.rampStep).length > 24)
                   ? mobile
                     ? '1fr' // sentence-length answers (History) get the full width
                     : 'repeat(2, 1fr)'
-                  : options.some((o) => answerLabel(o, level, notation, question?.stabilityStep).length > 4)
+                  : options.some((o) => answerLabel(o, level, notation, question?.rampStep).length > 4)
                   ? mobile
                     ? `repeat(${Math.min(options.length, options.length > 6 ? 3 : 2)}, 1fr)`
                     : `repeat(${Math.min(options.length, 4)}, 1fr)`
@@ -1069,7 +1069,7 @@ export default function Practice({
                     fontSize={mobile ? 26 : 36}
                   />
                 ) : (
-                  answerLabel(opt, level, notation, question?.stabilityStep)
+                  answerLabel(opt, level, notation, question?.rampStep)
                 )}
               </button>
             );
@@ -1234,7 +1234,7 @@ export default function Practice({
                     />
                   </b>
                 ) : (
-                  <b style={{ color: 'var(--ink-1)' }}>{answerLabel(question.correctAnswer, level, notation, question.stabilityStep)}</b>
+                  <b style={{ color: 'var(--ink-1)' }}>{answerLabel(question.correctAnswer, level, notation, question.rampStep)}</b>
                 )}
                 {question.intervalDirection && ` · ${question.intervalDirection === 'ascending' ? '↑' : '↓'}`}
                 {question.intervalPresentation && ` · ${question.intervalPresentation}`}

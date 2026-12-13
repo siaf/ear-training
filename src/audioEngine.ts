@@ -429,7 +429,8 @@ class AudioEngine {
     rootNote: string, 
     intervalType: keyof typeof INTERVALS,
     direction: 'ascending' | 'descending' = 'ascending',
-    presentation: 'harmonic' | 'melodic' = 'melodic'
+    presentation: 'harmonic' | 'melodic' = 'melodic',
+    opts: { broken?: boolean } = {},
   ) {
     await this.initialize();
     
@@ -460,7 +461,18 @@ class AudioEngine {
     
     const now = Tone.now();
     
-    if (presentation === 'harmonic') {
+    if (presentation === 'harmonic' && opts.broken) {
+      // The first step of a harmonic lesson (src/lib/stabilityRamp.ts): the low note, the
+      // high note, then both together, so the distance is heard before the blend.
+      const gap = this.getAdjustedTime(0.6);
+      const each = this.getAdjustedTime(0.55);
+      const together = this.getAdjustedTime(1.2);
+      this.synth.triggerAttackRelease(root, each, now);
+      this.synth.triggerAttackRelease(second, each, now + gap);
+      this.synth.triggerAttackRelease(root, together, now + gap * 2.2);
+      this.synth.triggerAttackRelease(second, together, now + gap * 2.2);
+      this.markPlayback(gap * 2.2 + together);
+    } else if (presentation === 'harmonic') {
       // Play both notes together
       this.synth.triggerAttackRelease(root, '2n', now);
       this.synth.triggerAttackRelease(second, '2n', now);

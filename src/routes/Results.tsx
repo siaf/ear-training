@@ -33,8 +33,8 @@ interface Props {
   mascotWaits?: boolean;
   /** Once a day, after a free learner's third session: what Pro adds. Null otherwise. */
   proOffer?: { onOpen: () => void; onDismiss: () => void } | null;
-  /** Reached the target but not the lesson's last step (Stable or Unstable), so not passed. */
-  needsLastStep?: boolean;
+  /** Reached the target but not the lesson's last step, so not passed: which step, and what it plays. */
+  needsLastStep?: { step: number; what: string } | null;
   /** After a second failed attempt: another lesson to try, one that doesn't need this one. */
   detour?: { level: CurriculumLevel; onStart: () => void } | null;
 }
@@ -99,7 +99,7 @@ export default function Results({
   onDismissMilestone,
   mascotWaits = false,
   proOffer = null,
-  needsLastStep = false,
+  needsLastStep = null,
   detour = null,
 }: Props) {
   const mobile = useBreakpoint() !== 'desktop';
@@ -210,7 +210,7 @@ export default function Results({
           {sessionLabel ? (
             <Scorecard label="Type" value="Practice" sub="unlocks nothing" bg="var(--coral)" />
           ) : (
-            <Scorecard label="Target" value={`${level.unlockRequirement}%`} sub={canUnlock ? 'passed' : needsLastStep ? 'reach step 3' : `−${shortfall.toFixed(0)}%`} bg="var(--coral)" />
+            <Scorecard label="Target" value={`${level.unlockRequirement}%`} sub={canUnlock ? 'passed' : needsLastStep ? `reach step ${needsLastStep.step}` : `−${shortfall.toFixed(0)}%`} bg="var(--coral)" />
           )}
           <Scorecard
             label="Session"
@@ -503,7 +503,7 @@ export default function Results({
 
         {needsLastStep && (
           <p style={{ fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.5, margin: '0 0 14px' }}>
-            To pass, reach step 3, the note over the home chord. Three right in a row moves you up a step.
+            To pass, reach step {needsLastStep.step}, {needsLastStep.what}. Three right in a row moves you up a step.
           </p>
         )}
         {detour && (

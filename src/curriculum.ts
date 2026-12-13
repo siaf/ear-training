@@ -705,6 +705,10 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
         type: 'interval',
         items: ['perfect_4th', 'perfect_5th', 'octave'],
         intervalPresentation: 'harmonic',
+        // Learners named 4ths and 5ths 80-83% right one note after the other, 49-53% together
+        // (Dec 2026). So it starts with the notes one at a time, then together
+        // (src/lib/stabilityRamp.ts), and passes only from the together step.
+        brokenFirst: true,
         unlockRequirement: 75,
         description: 'Recognize perfect 4ths, 5ths and octaves played together',
         segmentId: 'intervals',
@@ -718,7 +722,7 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
           {
             idea: 'The 5th rests. The 4th leans.',
             purpose: "Both are open and hollow, but the 5th sounds finished, while in a 4th the top note seems to want to step down. That lean is the thing to listen for.",
-            expectation: "Tap which interval you heard. Miss one and you'll hear both side by side.",
+            expectation: "First you'll hear the low note, the high note, then both. Three right in a row and they come together only. Miss one and you'll hear both side by side.",
           },
         ],
       },
