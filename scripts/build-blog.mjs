@@ -80,12 +80,12 @@ function articlePage(post) {
   // lesson, and `top_cta_button` changes its words. Readers sent here by an AI assistant
   // leave within seconds, so the comparison posts put the try-it button above the table.
   // With `top_quiz: true` the box holds the three-question ear test (site/ear-quiz.js),
-  // which ends with its own lesson link.
+  // which ends with its own lesson link: `top_cta_lesson` and `top_cta_button` set that one.
   const topCtaHtml = topCta && topQuiz
     ? `<aside class="article-cta article-cta-top">
-      <div class="ear-quiz" data-ear-quiz data-campaign="${escape(slug)}">
+      <div class="ear-quiz" data-ear-quiz data-campaign="${escape(slug)}"${topLesson ? ` data-lesson="${escape(topLesson)}"` : ''}${topButton ? ` data-button="${escape(topButton)}"` : ''}>
         <p>${escape(topCta)}</p>
-        <a href="https://app.fifths.io/?utm_source=fifths.io&utm_medium=blog&utm_campaign=${slug}&utm_content=top" class="btn btn-coral" data-ph-track data-ph-cta="article-top">Start a free lesson →</a>
+        <a href="https://app.fifths.io/?${topLesson ? `start=${encodeURIComponent(topLesson)}&` : ''}utm_source=fifths.io&utm_medium=blog&utm_campaign=${slug}&utm_content=top" class="btn btn-coral" data-ph-track data-ph-cta="article-top">Start a free lesson →</a>
       </div>
     </aside>
     <script defer src="/ear-quiz.js"></script>`

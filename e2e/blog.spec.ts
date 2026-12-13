@@ -34,8 +34,9 @@ test('the ear test plays three questions and ends on a lesson link', async ({ pa
   }
 
   await expect(page.getByText(/You got [0-3] of 3\./)).toBeVisible();
-  await expect(page.getByRole('link', { name: /Keep training free in Fifths/ }))
-    .toHaveAttribute('href', /app\.fifths\.io\/.*utm_campaign=best-ear-training-apps.*utm_content=quiz/);
+  // On to the lesson that trains what the test asked (1, 3, 5 in a key), not the app's home.
+  await expect(page.getByRole('link', { name: /Train 1, 3 and 5 in a free lesson/ }))
+    .toHaveAttribute('href', /app\.fifths\.io\/\?start=scale_degree_major_1&.*utm_campaign=best-ear-training-apps.*utm_content=quiz/);
   // Each question is a four-chord cadence plus the target note, two oscillators per note.
   expect(await page.evaluate(() => (window as unknown as { __notes: number }).__notes)).toBeGreaterThan(3 * 2 * 10);
 

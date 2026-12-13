@@ -88,8 +88,13 @@
 
   function mount(root) {
     var campaign = root.getAttribute('data-campaign') || 'blog';
-    var appUrl = 'https://app.fifths.io/?utm_source=fifths.io&utm_medium=blog&utm_campaign=' +
-      encodeURIComponent(campaign) + '&utm_content=quiz';
+    // data-lesson starts that lesson straight away. The test is "hear a key, name 1, 3 or 5",
+    // so the post sends readers on to the lesson that trains exactly that, not to the app's
+    // home screen: posts whose button starts a lesson send far more readers into the app.
+    var lesson = root.getAttribute('data-lesson');
+    var appUrl = 'https://app.fifths.io/?' + (lesson ? 'start=' + encodeURIComponent(lesson) + '&' : '') +
+      'utm_source=fifths.io&utm_medium=blog&utm_campaign=' + encodeURIComponent(campaign) + '&utm_content=quiz';
+    var nextLabel = root.getAttribute('data-button') || 'Keep training free in Fifths →';
     var audio = null;
     var questions = [];
     var index = 0;
@@ -183,7 +188,7 @@
         el('p', { class: 'ear-quiz-title', text: 'You got ' + score + ' of ' + QUESTIONS + '.' }),
         el('p', { class: 'ear-quiz-copy', text: verdict }),
         el('div', { class: 'ear-quiz-actions' }, [
-          lessonLink('Keep training free in Fifths →'),
+          lessonLink(nextLabel),
           el('button', { type: 'button', class: 'btn-link', onclick: start, text: 'Try three more' }),
         ]),
         shareRow(),

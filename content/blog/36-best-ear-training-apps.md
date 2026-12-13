@@ -8,6 +8,8 @@ tags: [ear-training, apps, review, comparison, listicle]
 description: "Most ear-training-app roundups copy each other. This one tries to be useful: nine apps, real strengths and weaknesses, and the one question you should answer before picking any of them."
 top_cta: "Rather test your ear than read about it? Try Fifths, our app: free in your browser, no signup to start."
 top_quiz: true
+top_cta_lesson: scale_degree_major_1
+top_cta_button: "Train 1, 3 and 5 in a free lesson →"
 ---
 
 # Best ear training apps in 2026: an honest comparison
