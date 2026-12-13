@@ -61,10 +61,10 @@
    "since": "2026-11-30"
   },
   {
-   "item": "Stable or Unstable accuracy",
-   "why": "Two choices, so 50% is guessing. 6–13 Dec: 64% over 28 synced runs; 27 of 37 starts finished, 11 quits by 6. It ends more runs of lessons than any other lesson: 13 of 33 runs that reached it in the last 14 days (4 of 16 in the 14 before), and none of the 10 learners whose run ended there 8+ days ago came back within a week.",
-   "baseline": "52% over 27 runs (7 days to 1 Dec); 62% over 25 to 2 Dec; 59% over 31 to 3 Dec; 59% over 48 to 6 Dec",
-   "since": "2026-11-25"
+   "item": "Stable or Unstable in steps",
+   "why": "Deployed 13 Dec (deploy/app/2026-12-13-236d338): a tune (finished or not?), then the note alone, then over the home chord; passes only from step 3; a detour offered after a second failed attempt. Check: first-try passes, runs ending there and coming back, stability_step moves (how many reach step 3), session_completed top_step, detour_clicked.",
+   "baseline": "To 13 Dec: 64% accuracy (every note 62-66%), 12 of 32 passed on a first try, ended 13 of 33 runs that reached it in 14 days, 0 of 10 came back within a week",
+   "since": "2026-12-13"
   },
   {
    "item": "Real iPhone check (singing and silent switch)",
