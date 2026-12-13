@@ -21,6 +21,7 @@ import { encodeGrid } from '../lib/rhythmPatterns';
 import { SingDifficulty, effectiveSingTolerance } from './Settings';
 import { resultLine, type SingResult } from '../lib/singCoach';
 import { phCapture } from '../lib/posthog';
+import { stabilityAnswerLabel, stabilityPrompt, stabilityStepLine, type StabilityStep } from '../lib/stabilityRamp';
 import { DegreeNotation, DEFAULT_DEGREE_NOTATION, formatDegree, formatDegreeText } from '../lib/degreeNotation';
 import {
   INTERLEAVE_CATEGORY_LABELS,
@@ -84,7 +85,8 @@ interface Props {
   onExit: () => void;
 }
 
-function answerLabel(item: string, level: CurriculumLevel, notation: DegreeNotation): string {
+function answerLabel(item: string, level: CurriculumLevel, notation: DegreeNotation, step?: StabilityStep): string {
+  if (level.itemGroups && step) return stabilityAnswerLabel(item, step); // "Finished" on the first two steps
   if (level.itemGroups) return getDisplayName(item); // "Stable", "Tonic", etc.
   if (level.type === 'scale_degree') return formatDegreeText(item, level.context, notation);
   return getDisplayName(item);
@@ -713,7 +715,13 @@ export default function Practice({
                   textAlign: 'center',
                 }}
               >
-                {isPlayingScale ? 'New key — listen' : 'What did you hear?'}
+                {isPlayingScale ? 'New key — listen' : question?.stabilityStep ? stabilityPrompt(question.stabilityStep) : 'What did you hear?'}
+              </div>
+            )}
+            {question?.stabilityStep && !isPlayingScale && (
+              // Which of the three steps, or that it just changed. Says nothing about the answer.
+              <div data-testid="stability-step" style={{ fontSize: mobile ? 13 : 15, color: 'var(--ink-2)', textAlign: 'center', marginTop: 4 }}>
+                {stabilityStepLine(question.stabilityStep, question.stabilityMove ?? null)}
               </div>
             )}
             {noSoundHint && !showFeedback && (
@@ -907,11 +915,11 @@ export default function Practice({
             display: 'grid',
             gridTemplateColumns:
               isVisual
-                ? options.some((o) => answerLabel(o, level, notation).length > 24)
+                ? options.some((o) => answerLabel(o, level, notation, question?.stabilityStep).length > 24)
                   ? mobile
                     ? '1fr' // sentence-length answers (History) get the full width
                     : 'repeat(2, 1fr)'
-                  : options.some((o) => answerLabel(o, level, notation).length > 4)
+                  : options.some((o) => answerLabel(o, level, notation, question?.stabilityStep).length > 4)
                   ? mobile
                     ? `repeat(${Math.min(options.length, options.length > 6 ? 3 : 2)}, 1fr)`
                     : `repeat(${Math.min(options.length, 4)}, 1fr)`
@@ -1061,7 +1069,7 @@ export default function Practice({
                     fontSize={mobile ? 26 : 36}
                   />
                 ) : (
-                  answerLabel(opt, level, notation)
+                  answerLabel(opt, level, notation, question?.stabilityStep)
                 )}
               </button>
             );
@@ -1226,7 +1234,7 @@ export default function Practice({
                     />
                   </b>
                 ) : (
-                  <b style={{ color: 'var(--ink-1)' }}>{getDisplayName(question.correctAnswer)}</b>
+                  <b style={{ color: 'var(--ink-1)' }}>{answerLabel(question.correctAnswer, level, notation, question.stabilityStep)}</b>
                 )}
                 {question.intervalDirection && ` · ${question.intervalDirection === 'ascending' ? '↑' : '↓'}`}
                 {question.intervalPresentation && ` · ${question.intervalPresentation}`}

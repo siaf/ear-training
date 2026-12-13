@@ -2,7 +2,8 @@ import * as Tone from 'tone';
 import type { AcousticKind } from './types';
 import { startPitchDetect, type ListenHandle, type PitchListener } from './lib/pitchDetect';
 import { midiToNote } from './lib/pitch';
-import { degreeSemitones, resolutionDegree } from './lib/stability';
+import { resolutionDegree } from './lib/stability';
+import { placedSemitones, resolutionSemitones, tuneSemitones, type StabilityStep } from './lib/stabilityRamp';
 import { audioSessionForListening, audioSessionForPlayback } from './lib/audioSession';
 
 // Note frequencies and intervals
@@ -868,7 +869,8 @@ class AudioEngine {
     const minor = context === 'natural_minor';
     const now = Tone.now();
     const hold = this.getAdjustedTime(1.1);
-    const from = midiToNote(tonicMidi + degreeSemitones(degree, scale)).label;
+    // Where the question placed it (src/lib/stabilityRamp.ts), so the note sounds the same.
+    const from = midiToNote(tonicMidi + placedSemitones(degree, scale)).label;
     const target = resolutionDegree(degree);
     if (target === null) {
       const long = this.getAdjustedTime(2);
@@ -877,7 +879,7 @@ class AudioEngine {
       this.markPlayback(long);
       return long;
     }
-    const to = midiToNote(tonicMidi + degreeSemitones(target, scale)).label;
+    const to = midiToNote(tonicMidi + resolutionSemitones(degree, target, scale)).label;
     const rest = this.getAdjustedTime(1.6);
     this.playTonicChordUnder(rootNote, minor, hold + rest, now);
     this.synth.triggerAttackRelease(from, hold, now);
@@ -886,12 +888,54 @@ class AudioEngine {
     return hold + rest;
   }
 
+  /**
+   * A "Stable or Unstable" question at one of its three steps (src/lib/stabilityRamp.ts):
+   * 1, the home chord then a three-note tune stepping down to the note; 2, the home chord then
+   * the note alone; 3, the note entering over the held home chord. Returns the notes played.
+   */
+  async playStabilityQuestion(rootNote: string, degree: number, minor: boolean, step: StabilityStep): Promise<string[]> {
+    await this.initialize();
+    const scale = minor ? MODES.aeolian : MODES.ionian;
+    const tonicMidi = 60 + NOTES.indexOf(rootNote);
+    const at = (semis: number) => midiToNote(tonicMidi + semis).label;
+    console.log(`🎵 Playing scale degree ${degree} in ${minor ? 'natural_minor' : 'major'}, step ${step}`);
+    const now = Tone.now();
+    if (step === 3) {
+      // The note comes in after the chord, so it's heard as a note: 1 melts into the
+      // chord's top note, 7 rubs a semitone under it.
+      const enter = this.getAdjustedTime(0.4);
+      const hold = this.getAdjustedTime(1.8);
+      const note = at(placedSemitones(degree, scale));
+      this.playTonicChordUnder(rootNote, minor, enter + hold, now);
+      this.synth.triggerAttackRelease(note, hold, now + enter);
+      this.markPlayback(enter + hold);
+      return [note];
+    }
+    const chord = this.getAdjustedTime(1.1);
+    const gap = this.getAdjustedTime(0.25);
+    this.playTonicChordUnder(rootNote, minor, chord, now);
+    const notes = (step === 1 ? tuneSemitones(degree, scale) : [placedSemitones(degree, scale)]).map(at);
+    const step_ = this.getAdjustedTime(0.45);
+    const last = this.getAdjustedTime(1.4);
+    let t = now + chord + gap;
+    notes.forEach((n, i) => {
+      const dur = i === notes.length - 1 ? last : step_ * 0.9;
+      this.synth.triggerAttackRelease(n, dur, t);
+      t += step_;
+    });
+    this.markPlayback(chord + gap + step_ * (notes.length - 1) + last);
+    return notes;
+  }
+
   async playScaleDegree(
     rootNote: string,
     degree: number, // 0-6 for scale degrees 1-7
     context: 'major' | 'natural_minor' | 'major_triads' | 'minor_triads' | 'major_7ths' | 'minor_7ths',
-    opts: { overTonicChord?: boolean } = {},
+    opts: { overTonicChord?: boolean; stabilityStep?: StabilityStep } = {},
   ): Promise<string[]> {
+    if (opts.overTonicChord && (context === 'major' || context === 'natural_minor')) {
+      return this.playStabilityQuestion(rootNote, degree + 1, context === 'natural_minor', opts.stabilityStep ?? 3);
+    }
     await this.initialize();
 
     const octave = 4;
@@ -915,15 +959,8 @@ class AudioEngine {
       console.log(`🎵 Playing scale degree ${degree + 1} in ${context}:`, note);
 
       const now = Tone.now();
-      if (opts.overTonicChord) {
-        const hold = this.getAdjustedTime(1.8);
-        this.playTonicChordUnder(rootNote, context === 'natural_minor', hold, now);
-        this.synth.triggerAttackRelease(note, hold, now);
-        this.markPlayback(hold);
-      } else {
-        this.synth.triggerAttackRelease(note, '1n', now);
-        this.markPlayback(2); // '1n' at 120bpm ≈ 2s
-      }
+      this.synth.triggerAttackRelease(note, '1n', now);
+      this.markPlayback(2); // '1n' at 120bpm ≈ 2s
       playedNotes.push(note);
     }
     // Harmonic context: play the triad or 7th chord built on that degree

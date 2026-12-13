@@ -5,6 +5,8 @@ import { buildVisualQuestion } from './notation/questions';
 import { AnalyticsEngine } from './analytics';
 import { Answer, Question } from './types';
 import { feedbackPlan, type FeedbackSound } from './lib/feedbackSounds';
+import { pickDetour } from './lib/detour';
+import { nextRamp, startRamp, type StabilityRamp, type StabilityStep } from './lib/stabilityRamp';
 import { DEFAULT_DEGREE_NOTATION, formatDegreeText } from './lib/degreeNotation';
 import { filterDiatonicItems } from './scaleContext';
 import { realizeDiatonicSequence, sequenceStartDegreeForQuestion } from './lib/diatonic';
@@ -427,6 +429,10 @@ export default function App() {
   const masteryRef = useRef<MasteryMap>(loadMastery());
   // Adjacent-question dedupe ring buffer (most-recent-last). Reset on startSession.
   const recentItemTypesRef = useRef<string[]>([]);
+  // Stable or Unstable's steps (src/lib/stabilityRamp.ts): null outside those lessons.
+  const rampRef = useRef<StabilityRamp | null>(null);
+  const rampMoveRef = useRef<'up' | 'down' | null>(null);
+  const [rampTopStep, setRampTopStep] = useState<StabilityStep | null>(null);
   // Timbre-rotation state. Engages mid-session once accuracy crosses the floor on a
   // not-yet-completed lesson. Reset on startSession.
   const timbreRotationRef = useRef<TimbreRotationState>(createRotationState());
@@ -665,6 +671,9 @@ export default function App() {
       setRoute('practice');
       cancelStreakReminder().catch(() => {});
       const level = CURRICULUM.find((l) => l.id === levelId);
+      rampRef.current = level?.stabilityRamp ? startRamp() : null;
+      rampMoveRef.current = null;
+      setRampTopStep(null);
       phCapture('session_started', {
         level_id: levelId,
         level_type: level?.type ?? null,
@@ -843,6 +852,8 @@ export default function App() {
     let pendingRhythmGrid: boolean[] | undefined;
     let pendingRhythmPair: { a: number[]; b: number[] } | undefined;
     let melodySteps: number[] | undefined;
+    let stabilityStep: StabilityStep | undefined;
+    let stabilityMove: 'up' | 'down' | undefined;
 
     // Review / interleave mode override: when a queue-driven session is active, the queue
     // carries (levelId, item) tuples picked by the scheduler / sampler. We force the item
@@ -909,8 +920,14 @@ export default function App() {
       itemType = randomDegree;
       correctAnswer = resolveGroupedAnswer(randomDegree, level.itemGroups);
       rootNote = currentScaleRoot;
+      // Lessons with steps ask at the learner's current step; reviews and mixed practice ask the last one.
+      if (level.stabilityRamp && rampRef.current && !rs && !is) {
+        stabilityStep = rampRef.current.step;
+        stabilityMove = rampMoveRef.current ?? undefined;
+        rampMoveRef.current = null;
+      }
       try {
-        playedNotes = await audioEngine.playScaleDegree(currentScaleRoot, parseInt(randomDegree) - 1, level.context!, { overTonicChord: level.overTonicChord });
+        playedNotes = await audioEngine.playScaleDegree(currentScaleRoot, parseInt(randomDegree) - 1, level.context!, { overTonicChord: level.overTonicChord, stabilityStep });
       } catch (err) {
         console.error('playScaleDegree error:', err);
       }
@@ -1177,6 +1194,7 @@ export default function App() {
       timestamp: Date.now(),
       context: level.context,
       overTonicChord: level.overTonicChord,
+      ...(stabilityStep ? { stabilityStep, stabilityMove } : {}),
       intervalDirection: level.intervalDirection,
       intervalPresentation: level.intervalPresentation,
       acousticKind: level.acousticKind,
@@ -1212,7 +1230,10 @@ export default function App() {
     if (inInterleave) setInterleaveSession(null);
     setInterleaveCategoryPicked(false);
     setInterleaveCategoryAttempt(null);
-    const unlocked = !inQueueSession && canUnlockNextLevel(currentLevel.id, finalStats.accuracy);
+    // Lessons with steps pass only once the learner has reached the last one.
+    const ramp = inQueueSession ? null : rampRef.current;
+    setRampTopStep(ramp ? ramp.topStep : null);
+    const unlocked = !inQueueSession && canUnlockNextLevel(currentLevel.id, finalStats.accuracy) && (!ramp || ramp.topStep === 3);
     const firstUnlock = unlocked && !completedLevels.includes(currentLevel.id);
     if (unlocked) {
       setCompletedLevels((prev) => (prev.includes(currentLevel.id) ? prev : [...prev, currentLevel.id]));
@@ -1250,6 +1271,7 @@ export default function App() {
         completed_levels_count: completedLevels.length + (firstUnlock ? 1 : 0),
         is_signed_in: isSignedIn,
         is_pro: proActive,
+        ...(ramp ? { top_step: ramp.topStep } : {}),
       });
       if (firstUnlock) {
         phCapture('level_unlocked', {
@@ -1436,7 +1458,7 @@ export default function App() {
           await audioEngine.playMelody(currentQuestion.rootNote, currentQuestion.melodySteps ?? [], currentQuestion.melodyScale ?? 'major');
           break;
         case 'scale_degree':
-          await audioEngine.playScaleDegree(currentQuestion.rootNote, parseInt(currentQuestion.itemType) - 1, currentQuestion.context!, { overTonicChord: currentQuestion.overTonicChord });
+          await audioEngine.playScaleDegree(currentQuestion.rootNote, parseInt(currentQuestion.itemType) - 1, currentQuestion.context!, { overTonicChord: currentQuestion.overTonicChord, stabilityStep: currentQuestion.stabilityStep });
           break;
         case 'interval':
           await audioEngine.playInterval(
@@ -1662,6 +1684,17 @@ export default function App() {
     // mid-session crash doesn't lose progress. The Daily Review tile reads the same map.
     recordMasteryAnswer(masteryRef.current, currentLevel.id, currentQuestion.itemType, isCorrect);
     saveMastery(masteryRef.current);
+
+    // Stable or Unstable's steps: three right moves up, two wrong moves back.
+    if (currentQuestion.stabilityStep && rampRef.current) {
+      const before = rampRef.current;
+      const after = nextRamp(before, isCorrect);
+      rampRef.current = after;
+      if (after.step !== before.step) {
+        rampMoveRef.current = after.step > before.step ? 'up' : 'down';
+        phCapture('stability_step', { level_id: currentLevel.id, from: before.step, to: after.step, answered: analytics.getSessionStats().totalQuestions });
+      }
+    }
 
     // Reveal — immediate or after a delay (#8 desirable-difficulty per Metcalfe / Kornell-Finn).
     // Batched mode falls back to delayed_short for v1; per-block summary UI is a follow-up.
@@ -1935,13 +1968,29 @@ export default function App() {
     const missedSel = lastSessionKind === 'custom'
       ? null
       : drillFromMistakes(stats.confusionMatrix ?? [], lastSessionKind === 'lesson' ? currentLevel.id : undefined);
+    // Stable or Unstable passes only from its last step.
+    const reachedTarget = lastSessionKind === 'lesson' && canUnlockNextLevel(currentLevel.id, stats.accuracy);
+    const needsLastStep = reachedTarget && rampTopStep !== null && rampTopStep < 3;
+    const passedHere = reachedTarget && !needsLastStep;
+    // A second failed attempt at a lesson that names a detour: another lesson to try (src/lib/detour.ts).
+    const detourLevel = lastSessionKind === 'lesson'
+      ? pickDetour(currentLevel, CURRICULUM, completedLevels, getAllSessions().filter((x) => x.levelId === currentLevel.id).length, passedHere)
+      : null;
     return (
       <>
         <Results
           level={currentLevel}
           stats={stats}
           insights={analytics.getInsights()}
-          canUnlock={lastSessionKind === 'lesson' && canUnlockNextLevel(currentLevel.id, stats.accuracy)}
+          canUnlock={passedHere}
+          needsLastStep={needsLastStep}
+          detour={detourLevel && {
+            level: detourLevel,
+            onStart: () => {
+              phCapture('detour_clicked', { level_id: currentLevel.id, to: detourLevel.id, accuracy: stats.accuracy });
+              signInFirst(() => { void startSession(detourLevel.id); }, 'detour');
+            },
+          }}
           sessionLabel={
             lastSessionKind === 'custom' ? lastCustomMetaRef.current.name
             : lastSessionKind === 'review' ? "Today's review"

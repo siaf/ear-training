@@ -33,6 +33,10 @@ interface Props {
   mascotWaits?: boolean;
   /** Once a day, after a free learner's third session: what Pro adds. Null otherwise. */
   proOffer?: { onOpen: () => void; onDismiss: () => void } | null;
+  /** Reached the target but not the lesson's last step (Stable or Unstable), so not passed. */
+  needsLastStep?: boolean;
+  /** After a second failed attempt: another lesson to try, one that doesn't need this one. */
+  detour?: { level: CurriculumLevel; onStart: () => void } | null;
 }
 
 export interface MissedDrill {
@@ -95,6 +99,8 @@ export default function Results({
   onDismissMilestone,
   mascotWaits = false,
   proOffer = null,
+  needsLastStep = false,
+  detour = null,
 }: Props) {
   const mobile = useBreakpoint() !== 'desktop';
 
@@ -204,7 +210,7 @@ export default function Results({
           {sessionLabel ? (
             <Scorecard label="Type" value="Practice" sub="unlocks nothing" bg="var(--coral)" />
           ) : (
-            <Scorecard label="Target" value={`${level.unlockRequirement}%`} sub={canUnlock ? 'passed' : `−${shortfall.toFixed(0)}%`} bg="var(--coral)" />
+            <Scorecard label="Target" value={`${level.unlockRequirement}%`} sub={canUnlock ? 'passed' : needsLastStep ? 'reach step 3' : `−${shortfall.toFixed(0)}%`} bg="var(--coral)" />
           )}
           <Scorecard
             label="Session"
@@ -495,6 +501,16 @@ export default function Results({
           </section>
         )}
 
+        {needsLastStep && (
+          <p style={{ fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.5, margin: '0 0 14px' }}>
+            To pass, reach step 3, the note over the home chord. Three right in a row moves you up a step.
+          </p>
+        )}
+        {detour && (
+          <p style={{ fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.5, margin: '0 0 14px' }}>
+            This one takes a few goes for most people. You can come back to it: {detour.level.name} doesn't need it.
+          </p>
+        )}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingBottom: 32 }}>
           {nextLevel && canUnlock && (
             <Bean tone="coral" size="lg" onClick={onNextLesson}>
@@ -508,6 +524,11 @@ export default function Results({
               {repeatLabel}
             </span>
           </Bean>
+          {detour && (
+            <Bean tone="ink" size="lg" onClick={detour.onStart}>
+              try {detour.level.name} →
+            </Bean>
+          )}
           <Bean tone="soft" size="lg" onClick={onBackToPath}>
             done for today
           </Bean>

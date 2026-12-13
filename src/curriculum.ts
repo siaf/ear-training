@@ -408,14 +408,17 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
         type: 'scale_degree',
         context: 'major',
         // Starts with the clearest contrast: home against the notes either side of it.
-        // 3, 4, 5 and 6 come in the next lesson. Each note sounds over the home chord, so
-        // stable notes blend and unstable ones rub; a wrong answer plays the note resolving.
+        // 3, 4, 5 and 6 come in the next lesson. In three steps (src/lib/stabilityRamp.ts):
+        // a short tune ending on the note, then the note alone after the home chord, then the
+        // note over the chord. A wrong answer plays the note resolving.
         items: ['1', '2', '7'],
         itemGroups: {
           stable: ['1'],
           unstable: ['2', '7'],
         },
         overTonicChord: true,
+        stabilityRamp: true,
+        detour: 'int_harmonic_5ths_octaves',
         unlockRequirement: 75,
         description: 'Over the home chord, does the note rest or want to move?',
         segmentId: 'tonality',
@@ -430,8 +433,8 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
           },
           {
             idea: 'Start with home and its two neighbours.',
-            purpose: 'Home (1) melts into the chord. The note just above it (2) and the note just below it (7) rub against the chord and lean back home.',
-            expectation: "Tap stable or unstable. Miss one and you'll hear where the note wanted to go.",
+            purpose: 'A tune that ends on home (1) sounds finished. End it on the note just above (2) or just below (7) and it hangs, leaning back home.',
+            expectation: "First short tunes: finished or not? Then just the note, then the note over the home chord. Miss one and you'll hear where the note wanted to go.",
           },
         ],
       },
@@ -446,6 +449,9 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
           unstable: ['2', '4', '6', '7'],
         },
         overTonicChord: true,
+        // No tune steps here: a tune ending on 5 (7-6-5) sounds unfinished, though 5 rests
+        // over the home chord, so "finished or not?" would teach the wrong answer.
+        detour: 'ton_is_tonic',
         unlockRequirement: 75,
         description: 'All seven notes of the key: which rest and which lean?',
         segmentId: 'tonality',
