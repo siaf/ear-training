@@ -7,6 +7,18 @@
    "since": "2026-12-13"
   },
   {
+   "item": "Ear test readers starting the 1-3-5 lesson",
+   "why": "13 Dec: the best-ear-training-apps post's ear test now ends in Major Scale Degrees 1-3-5 (start=scale_degree_major_1) instead of the app's home. Check: readers who open the app (deep_link_start with utm_campaign=best-ear-training-apps), and how many finish that lesson.",
+   "baseline": "7 days to 13 Dec: 68 readers landed on the post, 8 opened the app; 30 days: 30 finished the test, about 9 clicked on",
+   "since": "2026-12-13"
+  },
+  {
+   "item": "Cancelled Google sign-in",
+   "why": "13 Dec: backing out of Google's page no longer opens the \"link already used\" sheet. auth_failed (step redirect, access_denied) still counts it; check those learners sign up another way or keep practising.",
+   "baseline": "13 times by 5 learners to 6 Dec, 2 of whom signed up",
+   "since": "2026-12-13"
+  },
+  {
    "item": "Find Home quits",
    "why": "3–6 Dec: 17 of 34 starts finished, 12 quits by 6 people (11 on iPhone); people who left a question had sung about 15 s and were 2–3 semitones off. 6–13 Dec: 21 of 41 finished, 5 quits by 5 people; it ended 9 runs of lessons in 28 days, and 1 of 5 of those learners came back within a week.",
    "baseline": "6 quits in the 7 days before",
@@ -14,15 +26,15 @@
   },
   {
    "item": "Vocal range tool's mic on iPhone",
-   "why": "6 Dec, FIFTHS-WEB-29: one iPhone visitor came from a lesson in the app and the tool's mic failed 4 times (\"AudioSession category is not compatible with audio capture\"). Likely a side effect of the 3 Dec silent-switch fix. Not seen again 6–13 Dec; not fixed yet.",
+   "why": "Fixed 13 Dec (deploy/site/2026-12-13-1d7ccb0): the tool asks Safari for play-and-record before opening the mic. Check that FIFTHS-WEB-29 stays gone and iPhone visitors reach a range result (tool_range_*).",
    "baseline": "This error was not seen before 3 Dec; the app itself has not had it",
-   "since": "2026-12-06"
+   "since": "2026-12-13"
   },
   {
    "item": "\"Can't hear anything?\" hint",
-   "why": "6–13 Dec: 98 times for 34 people, mostly past their first lesson. A change that limits it to a learner's first lesson is ready on branch sound-hint-first-lesson, not deployed.",
-   "baseline": "13 times for 4 people on its first day",
-   "since": "2026-12-03"
+   "why": "Deployed 13 Dec ~17:30 UTC (deploy/app/2026-12-13-1d7ccb0): now only in a learner's first lesson ever. Check that it falls to a few people a week, all in their first lesson.",
+   "baseline": "98 times for 34 people in the 7 days to 13 Dec, mostly past the first lesson",
+   "since": "2026-12-13"
   },
   {
    "item": "Match the Pitch finish rate",
