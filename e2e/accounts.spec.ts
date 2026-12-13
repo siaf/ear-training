@@ -366,6 +366,21 @@ test('back from a used sign-in link while already signed in, nothing is asked', 
   await expect(page.getByRole('dialog', { name: /sign in/i })).toBeHidden();
 });
 
+// Backing out of Google's sign-in page returns access_denied with no code. It isn't a used email
+// link, so the app mustn't say it is (seen 13 times by 5 learners before Dec 2026).
+test('back from a cancelled Google sign-in, nothing claims an email link was used', async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await openApp(page, `${ACCOUNTS_APP}/path#error=access_denied&error_description=The+user+denied+access`);
+  await expect(page.getByRole('button', { name: /continue/i }).first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(page.getByRole('dialog', { name: /sign in/i })).toBeHidden();
+  await expect(page.getByText('That sign-in link has already been used.')).toHaveCount(0);
+  const events = await page.evaluate(() => (window as unknown as { __fifthsEvents: { event: string }[] }).__fifthsEvents);
+  expect(events.filter((e) => e.event === 'auth_failed')).toEqual([
+    expect.objectContaining({ step: 'redirect', reason: 'access_denied' }),
+  ]);
+});
+
 // iOS 15 Safari has no AbortSignal.timeout. The check before Google sign-in used it, so it
 // threw there and Google sign-in always said it was unavailable (FIFTHS-WEB-22, 2026-11-28).
 for (const browser of ['old Safari', 'a current browser']) {

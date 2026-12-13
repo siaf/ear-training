@@ -388,17 +388,21 @@ const landingUrlParams =
 
 /**
  * What went wrong when Supabase sent someone back from a sign-in link, if anything.
- * 'link_used': an email link that was already used or has expired. Each one works once,
- * and email scanners, link previews and a second tap or browser all use it up.
+ * 'link_used': an email link that was already used or has expired (Supabase says otp_expired).
+ * Each one works once, and email scanners, link previews and a second tap or browser all use it up.
+ * 'cancelled': access_denied with no code, which is Google's answer when the learner backs out of
+ * its sign-in page. Telling them their email link was used confused them (13 times by 5 people, to Dec 2026).
  */
-export type LandingAuthError = 'link_used' | 'other';
+export type LandingAuthError = 'link_used' | 'cancelled' | 'other';
 export function getLandingAuthError(): LandingAuthError | null {
   const params = landingUrlParams;
   if (!params) return null;
   const error = params.get('error') || params.get('error_code');
   if (!error) return null;
   const code = params.get('error_code') ?? '';
-  return code === 'otp_expired' || error === 'access_denied' ? 'link_used' : 'other';
+  if (code === 'otp_expired') return 'link_used';
+  if (error === 'access_denied' && !code) return 'cancelled';
+  return 'other';
 }
 
 function reportAuthRedirectError(): void {
@@ -408,8 +412,9 @@ function reportAuthRedirectError(): void {
   const error = params.get('error') || params.get('error_code') || '';
   const description = params.get('error_description') ?? '';
   phCapture('auth_failed', { step: 'redirect', reason: error, error_code: params.get('error_code') ?? undefined });
-  // A used or expired link is expected (the app says so and offers a code), so it isn't a bug report.
-  if (kind === 'link_used') return;
+  // A used or expired link (the app says so and offers a code) and a cancelled Google sign-in are
+  // expected, so they aren't bug reports.
+  if (kind === 'link_used' || kind === 'cancelled') return;
   reportError('auth', new Error(`Auth redirect error: ${error} ${description}`.trim()), { step: 'redirect' });
 }
 
