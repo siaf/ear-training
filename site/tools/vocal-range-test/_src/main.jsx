@@ -145,6 +145,19 @@ function micHelp(reason) {
 }
 
 // ---------------- Mic + analysis ----------------
+// Safari's audio session (navigator.audioSession, iOS 16.4+) must allow recording before the
+// mic opens. The app (src/lib/audioSession.ts) sets it to "playback" so lessons sound through
+// the silent switch, and on an iPhone that can carry over to this page, where getUserMedia then
+// fails with "AudioSession category is not compatible with audio capture" (FIFTHS-WEB-29).
+// So ask for play-and-record while listening, and put back what was there when the mic closes.
+function sessionForListening() {
+  const s = typeof navigator !== 'undefined' ? navigator.audioSession : null;
+  if (!s || typeof s !== 'object' || !('type' in s)) return () => {};
+  const before = s.type;
+  try { if (s.type !== 'play-and-record') s.type = 'play-and-record'; } catch (_) { /* older WebKit */ }
+  return () => { try { if (s.type !== before) s.type = before; } catch (_) { /* ignore */ } };
+}
+
 async function openMic() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !Ctx) {
@@ -154,21 +167,29 @@ async function openMic() {
   }
   // Raw signal: browser noise suppression treats a sustained sung tone as noise
   // and AGC flattens dynamics. Same constraints as the app's pitchDetector.ts.
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    video: false,
-  });
+  const releaseSession = sessionForListening();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      video: false,
+    });
+  } catch (e) {
+    releaseSession();
+    throw e;
+  }
   const ctx = new Ctx();
   if (ctx.state !== 'running') { try { await ctx.resume(); } catch (_) { /* ignore */ } }
   const source = ctx.createMediaStreamSource(stream);
   const analyser = ctx.createAnalyser();
   analyser.fftSize = BUFFER_SIZE;
   source.connect(analyser);
-  return { ctx, stream, source, analyser };
+  return { ctx, stream, source, analyser, releaseSession };
 }
 
 function closeMic(mic) {
   if (!mic) return;
+  try { mic.releaseSession(); } catch (_) { /* ignore */ }
   try { mic.source.disconnect(); } catch (_) { /* ignore */ }
   try { mic.stream.getTracks().forEach((t) => t.stop()); } catch (_) { /* ignore */ }
   try { mic.ctx.close(); } catch (_) { /* ignore */ }
