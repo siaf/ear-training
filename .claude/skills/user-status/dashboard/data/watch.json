@@ -1,6 +1,12 @@
 {
  "rows": [
   {
+   "item": "Question traces arriving",
+   "why": "Live 13 Dec ~19:10 UTC (deploy/app/2026-12-13-e243ffb): PostHog question_trace for every question, Supabase question_traces for signed-in learners. Check: traces per lesson question roughly match questions answered; check_ok = false is a lesson playing the wrong thing (Sentry question_trace_mismatch); rows appear in question_traces for signed-in learners. Also: octaves now play as octaves (they were unisons), so octave accuracy in interval lessons may drop.",
+   "baseline": "No traces before 13 Dec. Octave accuracy (as a unison): 81% in both harmonic lessons",
+   "since": "2026-12-13"
+  },
+  {
    "item": "Harmonic 4ths & 5ths quits",
    "why": "Built 13 Dec, not yet deployed: two steps (one note, the other, then both; then together only), passing only from step 2 (brokenFirst). Check: 4th and 5th accuracy (49% and 53% to 13 Dec), people finishing, quits, lesson_step moves.",
    "baseline": "18 days to 13 Dec: 15 of 49 people finished, 28 quits; 4th 49%, 5th 53%, octave 81% right",
