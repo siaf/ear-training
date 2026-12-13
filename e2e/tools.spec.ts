@@ -72,3 +72,25 @@ test('the vocal range test asks Safari for recording before opening the mic', as
   await expect(page.getByRole('heading', { name: 'Sing your lowest comfortable note' })).toBeVisible();
   expect(await page.evaluate(() => (navigator as unknown as { audioSession: { type: string } }).audioSession.type)).toBe('play-and-record');
 });
+
+// Half the Circle of Fifths visitors click chords to hear them, but few found the ear check
+// below the wheel. After a few chords, a lesson button appears under the wheel.
+test('the circle of fifths offers a lesson once a visitor has been listening', async ({ page }) => {
+  await page.goto(`${SITE}/tools/circle-of-fifths/`);
+  // The outer ring's wedges (their labels sit on top, so click the wedge itself).
+  const wedges = page.locator('.cof-stage svg g[style*="cursor"] > path:first-child');
+  await expect(wedges.first()).toBeVisible();
+  const prompt = page.getByRole('region', { name: 'Train it by ear' });
+  for (let i = 0; i < 5; i++) await wedges.nth(i).dispatchEvent('click');
+  await expect(prompt).toHaveCount(0);
+  await wedges.nth(5).dispatchEvent('click');
+  await expect(prompt.getByRole('link', { name: /Hear major or minor in a free lesson/ }))
+    .toHaveAttribute('href', /app\.fifths\.io\/\?start=level_4&.*utm_campaign=circle-of-fifths&utm_content=listening/);
+});
+
+test('the interval ear trainer sends visitors to the matching melodic lesson', async ({ page }) => {
+  await page.goto(`${SITE}/tools/interval-ear-trainer/`);
+  for (const cta of ['tool-top', 'seo-bottom']) {
+    await expect(page.locator(`a[data-ph-cta="${cta}"]`)).toHaveAttribute('href', /start=int_melodic_4ths_5ths_asc&/);
+  }
+});

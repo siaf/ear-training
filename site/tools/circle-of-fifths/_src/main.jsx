@@ -1864,8 +1864,34 @@ const TWEAK_DEFAULTS = {
 
 // Ear-check quiz: plays a diatonic major or minor triad from the current key
 // and asks which it was. The tool's visitors come to look things up; this is
-// the bridge from looking to hearing, and into the app's matching lesson.
-const EAR_CHECK_APP_URL = 'https://app.fifths.io/?start=level_1&utm_source=fifths.io&utm_medium=tool&utm_campaign=circle-of-fifths';
+// the bridge from looking to hearing, and into the app's matching lesson:
+// Tonic Triads (I and vi), which asks the same thing, major or minor chord.
+const LESSON_URL = 'https://app.fifths.io/?start=level_4&utm_source=fifths.io&utm_medium=tool&utm_campaign=circle-of-fifths';
+const EAR_CHECK_APP_URL = LESSON_URL + '&utm_content=ear-check';
+
+// Half the visitors click chords to hear them, few find the ear check below the wheel, and
+// 18 of 404 opened the app (30 days to 13 Dec 2026). So once someone has been listening,
+// a lesson button appears right under the wheel, in the key they're in.
+const LISTENING_PROMPT_AFTER = 6;
+
+function ListeningPrompt({ tonic, mode, plays }) {
+  const shown = React.useRef(false);
+  React.useEffect(() => {
+    if (shown.current) return;
+    shown.current = true;
+    phCapture('tool_lesson_prompt_shown', { plays, tonic, mode });
+  }, [plays, tonic, mode]);
+  return (
+    <section className="cof-card cof-listening" aria-label="Train it by ear">
+      <p style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.5 }}>
+        You've heard {plays} chords from {tonic} {mode}. Seeing major and minor on the wheel comes first; hearing them without looking takes practice.
+      </p>
+      <a className="btn btn-coral" href={LESSON_URL + '&utm_content=listening'} data-ph-track data-ph-cta="tool-listening">
+        Hear major or minor in a free lesson →
+      </a>
+    </section>
+  );
+}
 
 function EarCheckCard({ tonic, mode, info, onPlay }) {
   const candidates = React.useMemo(
@@ -1989,6 +2015,7 @@ function App() {
   const info = useMemo(() => Theory.circleInfo(tonic, mode), [tonic, mode]);
 
   const [lastPlayedPc, setLastPlayedPc] = useState(null);
+  const [chordPlays, setChordPlays] = useState(0);
 
   useEffect(() => {
     setSticky(null); setActive(null); setHovered(null);
@@ -2021,6 +2048,7 @@ function App() {
       kind: kind === 'seventh' ? 'seventh' : 'triad',
       tonic, mode, view,
     });
+    setChordPlays((n) => n + 1);
     setActive(posIdx);
     setSticky(posIdx);
     setLastKind(kind === 'seventh' ? '7th chord' : 'triad');
@@ -2193,6 +2221,7 @@ function App() {
             />
             <KeySignatureCard tonic={tonic} mode={mode} />
           </div>
+          {chordPlays >= LISTENING_PROMPT_AFTER && <ListeningPrompt tonic={tonic} mode={mode} plays={chordPlays} />}
           <div className="cof-legend">
             <Legend />
           </div>

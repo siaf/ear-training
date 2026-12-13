@@ -5,6 +5,9 @@ date: 2026-05-05
 author: Fifths
 tags: [solfege, scale-degrees, sight-singing, pedagogy, history, glossary]
 description: "Solfège is the system of singing each note of a scale on a syllable — do, re, mi, fa, sol, la, ti. It has been the foundation of European music education since the 11th century. Here is what it is, how it works, and why it remains the single most effective way to train a tonal ear."
+top_cta: "Hear do, mi and sol for yourself: Fifths plays a key, then one note, and you name it. Free in your browser, no signup to start."
+top_cta_lesson: scale_degree_major_1
+top_cta_button: "Hear do, mi and sol in a free lesson →"
 ---
 
 # What is solfège? The 1,000-year-old system behind modern ear training

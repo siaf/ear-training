@@ -5,6 +5,9 @@ date: 2026-05-05
 author: Fifths
 tags: [intervals, ear-training, glossary, pedagogy, beginner]
 description: "A musical interval is the distance between two pitches. Learning to recognize them by ear is the first thing most ear-training apps drill — and there is a strong empirical case that drilling them in isolation is not how you build a working musical ear. This article explains what intervals are, what each one sounds like, and the right way to train them."
+top_cta: "Hear the first two intervals most people learn, the fifth and the octave, in a free lesson in your browser. No signup to start."
+top_cta_lesson: int_harmonic_5ths_octaves
+top_cta_button: "Hear your first intervals →"
 ---
 
 # Musical intervals explained: what they are, how to recognize them, and what most apps get wrong

@@ -7,6 +7,9 @@ author: Fifths
 tags: [circle-of-fifths, keys, harmony, glossary, beginner]
 image: /brand/screenshots/circle-of-fifths-tool.png
 description: "The circle of fifths is the visual map of all 12 major and minor keys, organized by ascending fifths. It is the most useful single diagram in Western music theory, and the one tool every musician eventually learns to read fluently. This article explains what it is, how it works, and what to actually do with it."
+top_cta: "Want to hear it, not just read it? Fifths plays a key's home chord and its relative minor and asks which you heard: free in your browser, no signup to start."
+top_cta_lesson: level_4
+top_cta_button: "Hear major or minor in a free lesson →"
 ---
 
 # The circle of fifths, explained: keys, chords, and what musicians actually use it for

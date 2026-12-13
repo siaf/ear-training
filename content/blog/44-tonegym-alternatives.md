@@ -6,6 +6,10 @@ updated: 2026-11-25
 author: Fifths
 tags: [tonegym, ear-training, apps, comparison, alternatives]
 description: "ToneGym's games and daily workouts work well for some musicians. Others want a lower price, less gamification, a structured curriculum, or a better phone app. Eight alternatives compared with current pricing."
+top_cta: "Rather test your ear than read about it? Try Fifths, our app: free in your browser, no signup to start."
+top_quiz: true
+top_cta_lesson: scale_degree_major_1
+top_cta_button: "Train 1, 3 and 5 in a free lesson →"
 ---
 
 # ToneGym alternatives in 2026: 8 ear training apps compared
