@@ -1,5 +1,6 @@
 <style>
   .lp { display: grid; gap: var(--cds-gap-xl); font-family: var(--font-sans); color: var(--color-fg); }
+  .lp > * { min-width: 0; }
   .lp-head h1 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(30px, 4vw, 44px); line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 var(--cds-gap-sm); }
   .lp-take { font-size: 18px; line-height: 1.45; margin: 0 0 var(--cds-gap-xs); max-width: 62ch; }
   .lp-asof, .lp-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; line-height: 1.5; }
@@ -32,6 +33,9 @@
   .lp-bar { display: flex; align-items: center; gap: 8px; min-width: 9em; }
   .lp-bar i { display: block; height: 8px; border-radius: 4px; background: var(--cds-chart-muted); flex: 1; position: relative; overflow: hidden; }
   .lp-bar i b { position: absolute; inset: 0 auto 0 0; border-radius: 4px; }
+  .lp-ends { display: flex; align-items: center; gap: 8px; min-width: 11em; }
+  .lp-ends span { display: flex; gap: 2px; height: 14px; }
+  .lp-ends i { display: block; height: 100%; border-radius: 2px; }
   .lp-src { display: grid; gap: 7px; }
   .lp-src-row { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) 3em; gap: 10px; align-items: center; font-size: 14px; }
   .lp-src-row span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -69,7 +73,7 @@
   <header class="lp-head" id="summary">
     <h1>Fifths learner pulse</h1>
     <p class="lp-take" data-draw="growthTake" data-source="growth">—</p>
-    <p class="lp-asof">Weeks start on Monday, UTC. From the user check on <span data-draw="ranat" data-source="weekly" data-field="ran_at" data-row="0">—</span>. The owner's own account is left out everywhere. Faded bars are weeks that haven't finished, or cohorts that haven't had their full week to come back.</p>
+    <p class="lp-asof">Weeks start on Monday, UTC. The weekly charts start on 26 Oct, just before growth picked up; earlier months are under Totals so far. From the user check on <span data-draw="ranat" data-source="weekly" data-field="ran_at" data-row="0">—</span>. The owner's own account is left out everywhere. Faded bars are weeks that haven't finished, or cohorts that haven't had their full week to come back.</p>
   </header>
 
   <section id="growth">
@@ -109,6 +113,32 @@
         <div class="lp-mini dash-skeleton" data-draw="gmini" data-metric="saw_plans" data-complete="week_complete" data-source="growth"></div>
         <p class="lp-note" data-draw="moneyNote" data-source="growth">—</p>
       </div>
+    </div>
+  </section>
+
+  <section id="totals">
+    <h2 class="lp-section" style="border-top: 0; padding-top: 0">Totals so far</h2>
+    <p class="lp-asof" style="margin-bottom: var(--cds-gap-md)">Everything since tracking began on 3 May 2026.</p>
+    <div class="lp-tiles">
+      <div class="lp-tile"><div class="lp-tile-label">People on fifths.io</div><div class="lp-tile-value dash-skeleton" data-draw="total" data-metric="site_visitors" data-source="totals"></div></div>
+      <div class="lp-tile"><div class="lp-tile-label">Opened the app</div><div class="lp-tile-value dash-skeleton" data-draw="total" data-metric="app_visitors" data-source="totals"></div></div>
+      <div class="lp-tile"><div class="lp-tile-label">Finished a lesson</div><div class="lp-tile-value dash-skeleton" data-draw="total" data-metric="finished_lesson" data-source="totals"></div></div>
+      <div class="lp-tile"><div class="lp-tile-label">Practised on 2 or more days</div><div class="lp-tile-value dash-skeleton" data-draw="total" data-metric="practised_2_days" data-source="totals"></div></div>
+      <div class="lp-tile"><div class="lp-tile-label">Lessons finished</div><div class="lp-tile-value dash-skeleton" data-draw="total" data-metric="lessons_completed" data-source="totals"></div></div>
+      <div class="lp-tile"><div class="lp-tile-label">Accounts</div><div class="lp-tile-value dash-skeleton" data-draw="total" data-metric="signups" data-source="totals"></div></div>
+      <div class="lp-tile"><div class="lp-tile-label">Saw the plans</div><div class="lp-tile-value dash-skeleton" data-draw="total" data-metric="saw_plans" data-source="totals"></div></div>
+      <div class="lp-tile"><div class="lp-tile-label">Opened checkout</div><div class="lp-tile-value dash-skeleton" data-draw="total" data-metric="started_checkout" data-source="totals"></div></div>
+      <div class="lp-tile"><div class="lp-tile-label">Bought Pro</div><div class="lp-tile-value dash-skeleton" data-draw="total" data-metric="bought" data-source="totals"></div></div>
+    </div>
+    <div class="lp-card" style="margin-top: var(--cds-gap-md)">
+      <h2>Month by month</h2>
+      <div class="lp-scroll">
+        <table class="lp-table" data-source="totals" data-row-key="period">
+          <thead><tr><th data-field="period">Month</th><th class="n" data-field="site_visitors">On fifths.io</th><th class="n" data-field="app_visitors">Opened the app</th><th class="n" data-field="finished_lesson">Finished a lesson</th><th class="n" data-field="practised_2_days">2+ days</th><th class="n" data-field="lessons_completed">Lessons</th><th class="n" data-field="signups">Accounts</th><th class="n" data-field="saw_plans">Saw the plans</th></tr></thead>
+          <tbody data-draw="monthRows"></tbody>
+        </table>
+      </div>
+      <p class="lp-note" style="margin-top: var(--cds-gap-sm)">People and lessons come from PostHog, accounts from Supabase (deleted accounts aren't counted). Someone active in two months counts in both, so the people columns add up to more than the totals. People are really browsers: the same person on a phone and a laptop, not signed in, counts twice. Before 25 Nov, blockers hid some people. Accounts include 3 the owner made for testing on 28 Nov.</p>
     </div>
   </section>
 
@@ -211,9 +241,23 @@
     </div>
   </section>
 
+  <section class="lp-card" id="runs">
+    <h2>Where runs of lessons end</h2>
+    <p data-draw="runsTake" data-source="runs">—</p>
+    <p class="lp-note">A run is one sitting with 3 or more different lessons finished (PostHog, last 28 days). It ends at the last lesson opened. Lessons where fewer than 2 runs ended are left out. Small numbers: a change of one or two runs means little.</p>
+    <div class="lp-legend"><span><i class="lp-sw" data-sw="1"></i>Failed it</span><span><i class="lp-sw" data-sw="2"></i>Left without finishing it</span><span><i class="lp-sw" data-sw="0"></i>Passed it, then stopped</span></div>
+    <div class="lp-scroll">
+      <table class="lp-table" data-source="runs" data-row-key="lesson_id">
+        <thead><tr><th data-field="lesson">Lesson</th><th data-field="ended">Runs that ended here</th><th class="n" data-field="reached">Reached it (ended here)</th><th class="n" data-field="ended_earlier">Earlier 14 days</th><th class="n" data-field="ended_recent">Last 14 days</th><th class="n" data-field="back_7d">Came back</th></tr></thead>
+        <tbody data-draw="runRows"></tbody>
+      </table>
+    </div>
+    <p class="lp-note" style="margin-top: var(--cds-gap-sm)">The two 14-day columns are runs that ended here out of runs that reached it, so they show whether a change to the lesson helped. Came back: a lesson on a later day within 7 days, out of runs that ended at least 8 days ago.</p>
+  </section>
+
   <section class="lp-card" id="lessons">
     <h2>Where people quit</h2>
-    <p class="lp-note">Last 7 days, most quits first (PostHog), with signed-in learners' average accuracy (Supabase). Lessons started fewer than 3 times are left out. Finished can top started: lessons begun the week before, and repeats.</p>
+    <p class="lp-note">Lessons left partway through, last 7 days, most quits first (PostHog), with signed-in learners' average accuracy (Supabase). Lessons started fewer than 3 times are left out. Finished can top started: lessons begun the week before, and repeats.</p>
     <div class="lp-scroll">
       <table class="lp-table" data-source="lessons" data-row-key="lesson_id">
         <thead><tr><th data-field="lesson">Lesson</th><th class="n" data-field="started">Started</th><th data-field="finish_rate">Finished</th><th class="n" data-field="quit">Quits</th><th class="n" data-field="quitters">People</th><th class="n" data-field="avg_accuracy">Accuracy</th></tr></thead>
@@ -802,6 +846,64 @@
       bar.append(track, document.createTextNode(r.finish_rate === null ? '—' : pct(r.finish_rate)));
       const td = (v, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; if (v instanceof Node) c.append(v); else c.textContent = v; return c; };
       tr.append(td(r.lesson), td(fmtN(r.started), 'n'), td(bar), td(fmtN(r.quit), 'n'), td(fmtN(r.quitters), 'n'), td(r.avg_accuracy === null ? '—' : r.avg_accuracy + '%', 'n'));
+      return tr;
+    }));
+  });
+
+  dash.draw('total', (el) => {
+    const d = dash.data('totals');
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    const r = d.status === 'ok' ? d.data.find((x) => x.period === 'all') : null;
+    el.textContent = r ? fmtN(r[el.dataset.metric]) : '—';
+  });
+
+  dash.draw('monthRows', (el) => {
+    const d = dash.data('totals');
+    if (!lpReady(el, d)) return;
+    const ran = dash.data('weekly').data[0].ran_at.slice(0, 7);
+    const months = d.data.filter((r) => r.period !== 'all').reverse();
+    el.replaceChildren(...months.map((r) => {
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-key', r.period);
+      const td = (v, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = v; return c; };
+      tr.append(td(d3.utcFormat('%b %Y')(parseDay(r.period + '-01')) + (r.period === ran ? ' so far' : '')),
+        ...['site_visitors', 'app_visitors', 'finished_lesson', 'practised_2_days', 'lessons_completed', 'signups', 'saw_plans'].map((k) => td(fmtN(r[k]), 'n')));
+      return tr;
+    }));
+  });
+
+  dash.draw('runsTake', (el) => {
+    const d = dash.data('runs');
+    if (!lpReady(el, d)) return;
+    const sum = (k) => d3.sum(d.data, (r) => +r[k]);
+    const n = sum('ended');
+    if (!n) { el.textContent = 'No runs of 3 or more lessons yet.'; return; }
+    el.textContent = `Of ${fmtN(n)} runs, ${sum('ended_failed')} ended on a lesson the learner failed, ${sum('ended_left')} on one they left without finishing, and ${sum('ended_passed')} on one they passed.`;
+  });
+
+  dash.draw('runRows', (el) => {
+    const d = dash.data('runs');
+    if (!lpReady(el, d)) return;
+    const rows = d.data.filter((r) => +r.ended >= 2);
+    const max = d3.max(rows, (r) => +r.ended) || 1;
+    const KINDS = [['ended_failed', 1, 'failed it'], ['ended_left', 2, 'left without finishing it'], ['ended_passed', 0, 'passed it, then stopped']];
+    const of = (a, b) => (+b ? `${a} of ${b}` : '—');
+    el.replaceChildren(...rows.map((r) => {
+      const tr = document.createElement('tr');
+      tr.setAttribute('data-key', encodeURIComponent(r.lesson_id));
+      const td = (v, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; if (v instanceof Node) c.append(v); else c.textContent = v; return c; };
+      const ends = document.createElement('div');
+      ends.className = 'lp-ends';
+      ends.title = KINDS.filter(([k]) => +r[k]).map(([k, , label]) => `${r[k]} ${label}`).join(', ');
+      const bar = document.createElement('span');
+      KINDS.filter(([k]) => +r[k]).forEach(([k, c]) => {
+        const i = document.createElement('i');
+        i.style.width = (130 * r[k] / max) + 'px';
+        i.style.background = dash.colors[c];
+        bar.append(i);
+      });
+      ends.append(bar, document.createTextNode(fmtN(r.ended)));
+      tr.append(td(r.lesson), td(ends), td(`${fmtN(r.reached)} (${pct(r.ended / r.reached)})`, 'n'), td(of(r.ended_earlier, r.reached_earlier), 'n'), td(of(r.ended_recent, r.reached_recent), 'n'), td(of(r.back_7d, r.back_of), 'n'));
       return tr;
     }));
   });

@@ -137,3 +137,22 @@ One entry per check, newest last. Aggregates only: no names, emails or account i
 - Mic failures: 9 people. 2 used "ask again": one then sang, one tapped it 7 times without getting the mic (Chrome on Android).
 - Sentry: FIFTHS-WEB-29 (vocal range tool, iPhone): "AudioSession category is not compatible with audio capture", 1 person, 4 tries, straight after a lesson in the app. Likely a side effect of the silent-switch fix: the app leaves Safari in playback mode and the tool doesn't ask for play-and-record. FIFTHS-WEB-28 and 2A: single network drops to Supabase.
 - Dashboard refreshed (all 11 datasets).
+- Follow-up, 21:15 UTC the same day (quick look, dashboard not refreshed; **the next check's window still starts at 16:36 UTC**):
+  - 16:36–21:15: 2 sign-ups, both confirmed (109 accounts); 4 signed-in learners synced 39 lessons, 2 of them returning (24 lessons). 18 people on fifths.io (39 in the same hours on 5 Dec), 9 in the app (15), 6 finished a lesson (9). No plans viewed.
+  - Sentry, every event in the last 48 h including archived: 13 events, nothing new since 14:32 UTC. 7 mic refused, 3 mic silent, 2 WEB-29, 1 WEB-2A. 13 more reports were dropped by the SDK's own processing, which matches the repeats PostHog has and Sentry doesn't (25 mic failures against 12); 1 was lost to a network error (6 Dec 11:00 UTC hour, content unknown).
+  - Supabase "Load failed"/"Failed to fetch" (WEB-1X, 26, 27, 28, 2A): connection drops. Progress stays on the device and is sent on the next save or visit, so none is lost.
+  - Silent mic on iPhone, people: 2 of 17 since the silent-switch fix, 4 of 36 before (from 15 Nov): no worse.
+  - Found: cancelling Google sign-in returns `access_denied`, which `getLandingAuthError` treats as a used email link, so the learner sees the "link already used" sheet. Seen twice for one learner on 5 Dec, who then signed up. Not fixed.
+
+## 2026-12-13 ~16:39 UTC (window since 2026-12-06 16:36 UTC, 7 days)
+
+- No deploys in the window: the app is still e2332f5 (3 Dec), the site 62863c9 (1 Dec).
+- Sign-ups (Supabase): 32, all confirmed (36 the 7 days before); 139 accounts (134 confirmed). Signed-in learners: 40 synced 431 lessons (41 and 525 before). Returning learners: 9 (6 before); a day, 7–12 Dec: 3, 4, 5, 3, 5, 6.
+- Traffic (PostHog, 7×24 h against the 7×24 h before): 673 people on fifths.io (709), 165 in the app (160), 87 finished a lesson (81), 481 lessons finished (590). Sources: direct 237, Google 229, ChatGPT 68, DuckDuckGo 41, Bing 37. Landing: apps-to-sing-in-tune 148 (50 opened the app), Circle of Fifths tool 124 (7), home 99 (32), best-ear-training-apps 68 (8).
+- Plans and purchases: 5 saw the plans; 1 opened checkout (10 Dec, Windows Chrome: home, then the plans, checkout and cancelled within 25 s, no lessons; possibly the owner); 0 purchases. All time: 36 saw the plans, 0 bought.
+- Growth (finished weeks): new learners 26, 23, 60, 76 for the weeks of 9 Nov to 30 Nov (43% a week compounded over three); the week of 7 Dec has 73 with 7 hours left, so flat. Confirmed sign-ups 27, 38, then 28 this week. Activation 54% (30 Nov week), 53% (7 Dec so far). Habit learners 2, 10, 8. Retention: 23 Nov cohort 6 of 60 came back within 7 days, 2 in week 2; 30 Nov cohort 7 of 76 (Supabase: 8 of 38 sign-ups). Sign-in wall, 30 days: 91 met it, 32 signed up, 14 kept going, 45 left.
+- Where runs end (28 days): Stable or Unstable 17 (11 failed); 13 of 33 runs that reached it in the last 14 days, 4 of 16 in the 14 before; 0 of 10 settled came back within 7 days. Match the Pitch 16 (7 of 11 came back), Find Home 9, Consonance 7, Harmonic 4ths & 5ths 7, Step Up 7.
+- Quits (7 days): Higher or Lower 13 by 10 (iPhone 8 by 5; all 5 finished other lessons, so sound plays: dropped from the watch list), Harmonic 4ths & 5ths 11 by 10 (23 of 45 finished, 59%), Stable or Unstable 11 by 6 (27 of 37, 64%), Match the Pitch 10 by 9 (77 of 133), Find Home 5 by 5 (21 of 41).
+- `no_sound_hint_shown`: 98 times for 34 people (branch sound-hint-first-lesson still not deployed). Mic: 10 people refused or blocked it, 5 tapped "ask again" (1 then sang); 7 heard nothing at some point, 6 of whom matched notes anyway.
+- Sentry (7 days): only Supabase connection drops (WEB-28 3 events, WEB-2A recurred, new WEB-2B), plus archived mic refusals (15 by 8) and silent mics (9 by 9). WEB-29 (vocal range tool) not seen again.
+- Dashboard refreshed (local file, all datasets).

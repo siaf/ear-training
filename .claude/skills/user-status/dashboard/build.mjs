@@ -69,6 +69,13 @@ const week = [
 week.push({ metric: 'accounts_total', label: 'Accounts in total', this_week: num(sb.accounts_total), last_week: null, better: 'up', source: 'Supabase', ran_at: ranAt });
 out('weekly', week, meta(query('posthog_weekly.sql'), query('supabase_weekly.sql')));
 
+// Everything so far, by month and in all ("all").
+const sbTotals = Object.fromEntries(json('raw/supabase_totals.json').map((r) => [r.period, r]));
+out('totals', psv('raw/posthog_totals.psv').map((r) => {
+  const s = sbTotals[r.period] ?? {};
+  return { ...r, signups: num(s.signups) ?? 0, confirmed: num(s.confirmed) ?? 0, signed_up_with_lesson: num(s.with_a_lesson) ?? 0 };
+}), meta(query('posthog_totals.sql'), query('supabase_totals.sql')));
+
 // Day by day, PostHog and Supabase side by side.
 const sbDaily = Object.fromEntries(json('raw/supabase_daily.json').map((r) => [r.day, r]));
 const newDaily = Object.fromEntries(psv('raw/posthog_new_daily.psv').map((r) => [r.day, r.new_learners]));
@@ -105,6 +112,11 @@ const lessons = psv('raw/posthog_lessons.psv')
   }))
   .sort((a, b) => b.quit - a.quit || b.started - a.started);
 out('lessons', lessons, meta(query('posthog_lessons.sql'), query('supabase_lessons.sql')));
+
+// Where runs of 3 or more lessons end, and how. Every run ends at one lesson, so "ended" adds up to all runs.
+out('runs', psv('raw/posthog_runs.psv').filter((r) => r.lesson_id).map((r) => ({
+  ...r, lesson: names[r.lesson_id] ?? r.lesson_id,
+})), meta(query('posthog_runs.sql')));
 
 const tidy = (s) => (s === 'google' ? 'Google (tagged)' : s.replace(/^www\./, '').replace(/^com\.google\.android\.googlequicksearchbox$/, 'Google app (Android)'));
 out('sources', psv('raw/posthog_sources.psv').map((r) => ({ source: tidy(r.source), people: r.people })), meta(query('posthog_sources.sql')));

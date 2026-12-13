@@ -1,0 +1,161 @@
+{
+ "rows": [
+  {
+   "period": "2026-05",
+   "site_visitors": 544,
+   "app_visitors": 84,
+   "started_lesson": 20,
+   "finished_lesson": 17,
+   "lessons_completed": 150,
+   "practised_2_days": 1,
+   "saw_plans": 2,
+   "started_checkout": 0,
+   "bought": 0,
+   "signups": 2,
+   "confirmed": 2,
+   "signed_up_with_lesson": 0
+  },
+  {
+   "period": "2026-06",
+   "site_visitors": 245,
+   "app_visitors": 66,
+   "started_lesson": 14,
+   "finished_lesson": 10,
+   "lessons_completed": 94,
+   "practised_2_days": 1,
+   "saw_plans": 1,
+   "started_checkout": 0,
+   "bought": 0,
+   "signups": 0,
+   "confirmed": 0,
+   "signed_up_with_lesson": 0
+  },
+  {
+   "period": "2026-07",
+   "site_visitors": 125,
+   "app_visitors": 11,
+   "started_lesson": 4,
+   "finished_lesson": 3,
+   "lessons_completed": 59,
+   "practised_2_days": 0,
+   "saw_plans": 1,
+   "started_checkout": 0,
+   "bought": 0,
+   "signups": 0,
+   "confirmed": 0,
+   "signed_up_with_lesson": 0
+  },
+  {
+   "period": "2026-08",
+   "site_visitors": 262,
+   "app_visitors": 21,
+   "started_lesson": 3,
+   "finished_lesson": 3,
+   "lessons_completed": 14,
+   "practised_2_days": 0,
+   "saw_plans": 0,
+   "started_checkout": 0,
+   "bought": 0,
+   "signups": 0,
+   "confirmed": 0,
+   "signed_up_with_lesson": 0
+  },
+  {
+   "period": "2026-09",
+   "site_visitors": 434,
+   "app_visitors": 29,
+   "started_lesson": 10,
+   "finished_lesson": 7,
+   "lessons_completed": 29,
+   "practised_2_days": 1,
+   "saw_plans": 1,
+   "started_checkout": 0,
+   "bought": 0,
+   "signups": 0,
+   "confirmed": 0,
+   "signed_up_with_lesson": 0
+  },
+  {
+   "period": "2026-10",
+   "site_visitors": 494,
+   "app_visitors": 37,
+   "started_lesson": 7,
+   "finished_lesson": 4,
+   "lessons_completed": 12,
+   "practised_2_days": 0,
+   "saw_plans": 1,
+   "started_checkout": 0,
+   "bought": 0,
+   "signups": 0,
+   "confirmed": 0,
+   "signed_up_with_lesson": 0
+  },
+  {
+   "period": "2026-11",
+   "site_visitors": 1501,
+   "app_visitors": 281,
+   "started_lesson": 217,
+   "finished_lesson": 131,
+   "lessons_completed": 1068,
+   "practised_2_days": 13,
+   "saw_plans": 23,
+   "started_checkout": 3,
+   "bought": 0,
+   "signups": 75,
+   "confirmed": 70,
+   "signed_up_with_lesson": 63
+  },
+  {
+   "period": "2026-12",
+   "site_visitors": 1232,
+   "app_visitors": 284,
+   "started_lesson": 233,
+   "finished_lesson": 145,
+   "lessons_completed": 960,
+   "practised_2_days": 19,
+   "saw_plans": 10,
+   "started_checkout": 1,
+   "bought": 0,
+   "signups": 62,
+   "confirmed": 62,
+   "signed_up_with_lesson": 60
+  },
+  {
+   "period": "all",
+   "site_visitors": 4742,
+   "app_visitors": 779,
+   "started_lesson": 492,
+   "finished_lesson": 312,
+   "lessons_completed": 2386,
+   "practised_2_days": 33,
+   "saw_plans": 36,
+   "started_checkout": 3,
+   "bought": 0,
+   "signups": 139,
+   "confirmed": 134,
+   "signed_up_with_lesson": 123
+  }
+ ],
+ "meta": [
+  {
+   "label": "Ran",
+   "value": "2026-12-13T16:39:00Z"
+  },
+  {
+   "label": "Leaves out",
+   "value": "The owner's own account (matched by its Supabase id)."
+  },
+  {
+   "label": "queries/posthog_totals.sql",
+   "value": "-- PostHog, everything since tracking began (3 May 2026): one row per month, and one for all of it (\"all\").\n-- People are counted once per row, so months don't add up to \"all\". Live sites only (no localhost or previews).\nWITH m AS (\n  SELECT person_id AS p, arrayJoin(['all', formatDateTime(timestamp, '%Y-%m')]) AS period,\n    countIf(properties.$host = 'fifths.io') AS site,\n    countIf(properties.$host = 'app.fifths.io') AS app,\n    countIf(event = 'session_started') AS started,\n    countIf(event = 'session_completed') AS lessons,\n    uniqIf(toDate(timestamp), event = 'session_completed') AS days,\n    countIf(event = 'paywall_viewed') AS plans,\n    countIf(event = 'purchase_started') AS checkout,\n    countIf(event = 'fifths_purchase') AS bought\n  FROM events\n  WHERE timestamp >= toDateTime('2026-05-01 00:00:00') AND timestamp < now()\n    AND properties.$host IN ('fifths.io', 'app.fifths.io')\n    AND person_id NOT IN (SELECT person_id FROM person_distinct_ids WHERE distinct_id = '31e003ab-f32e-4cd0-b45a-5e355d10aa5a')\n  GROUP BY p, period\n)\nSELECT period, countIf(site > 0) AS site_visitors, countIf(app > 0) AS app_visitors, countIf(started > 0) AS started_lesson,\n  countIf(lessons > 0) AS finished_lesson, sum(lessons) AS lessons_completed, countIf(days >= 2) AS practised_2_days,\n  countIf(plans > 0) AS saw_plans, countIf(checkout > 0) AS started_checkout, countIf(bought > 0) AS bought\nFROM m GROUP BY period ORDER BY period\n",
+   "type": "code",
+   "lang": "sql"
+  },
+  {
+   "label": "queries/supabase_totals.sql",
+   "value": "-- Supabase, accounts since the beginning: one row per month they signed up, and one for all of them (\"all\").\n-- Accounts that were deleted since aren't counted.\nselect coalesce(to_char(date_trunc('month', u.created_at at time zone 'utc'), 'YYYY-MM'), 'all') as period,\n  count(*) as signups, count(u.email_confirmed_at) as confirmed,\n  count(*) filter (where exists (select 1 from public.sessions s where s.user_id = u.id)) as with_a_lesson\nfrom auth.users u\nwhere u.id <> '31e003ab-f32e-4cd0-b45a-5e355d10aa5a' and u.created_at < now()\ngroup by grouping sets ((date_trunc('month', u.created_at at time zone 'utc')), ())\norder by period;\n",
+   "type": "code",
+   "lang": "sql"
+  }
+ ]
+}

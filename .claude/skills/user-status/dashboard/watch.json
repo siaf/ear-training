@@ -1,37 +1,37 @@
 [
  {
+  "item": "Harmonic 4ths & 5ths quits",
+  "why": "6–13 Dec: 23 of 45 starts finished, 11 quits by 10 people, 59% accuracy on synced runs; on a Mac 3 of 11 starts finished. New this week as a place people stop.",
+  "baseline": "11 quits by 10 people in the 7 days to 13 Dec",
+  "since": "2026-12-13"
+ },
+ {
   "item": "Find Home quits",
-  "why": "3–6 Dec: 17 of 34 starts finished, 12 quits by 6 people, 11 of them on iPhone. Those who left a question had sung about 15 s and were 2–3 semitones off, so they were heard but lost.",
+  "why": "3–6 Dec: 17 of 34 starts finished, 12 quits by 6 people (11 on iPhone); people who left a question had sung about 15 s and were 2–3 semitones off. 6–13 Dec: 21 of 41 finished, 5 quits by 5 people; it ended 9 runs of lessons in 28 days, and 1 of 5 of those learners came back within a week.",
   "baseline": "6 quits in the 7 days before",
   "since": "2026-12-06"
  },
  {
   "item": "Vocal range tool's mic on iPhone",
-  "why": "6 Dec, FIFTHS-WEB-29: one iPhone visitor came from a lesson in the app and the tool's mic failed 4 times (\"AudioSession category is not compatible with audio capture\"). Likely a side effect of the 3 Dec silent-switch fix: the app leaves Safari in playback mode and the tool never asks for recording mode. Not fixed yet.",
+  "why": "6 Dec, FIFTHS-WEB-29: one iPhone visitor came from a lesson in the app and the tool's mic failed 4 times (\"AudioSession category is not compatible with audio capture\"). Likely a side effect of the 3 Dec silent-switch fix. Not seen again 6–13 Dec; not fixed yet.",
   "baseline": "This error was not seen before 3 Dec; the app itself has not had it",
   "since": "2026-12-06"
  },
  {
-  "item": "Higher or Lower quits on iPhone",
-  "why": "Silent-switch fix live since 3 Dec 00:39 UTC. To 6 Dec: 5 iPhone learners started it and 1 quit (3 times, once with nothing answered). Encouraging, still few people.",
-  "baseline": "iPhone, 14 days before the fix: 23 started, 12 quit; 9 quits with nothing answered (14 across all devices)",
-  "since": "2026-12-02"
- },
- {
   "item": "\"Can't hear anything?\" hint",
-  "why": "3 Dec 20:09 to 6 Dec: 54 times for 17 people, mostly beyond the first lesson. A change that limits it to a learner's first lesson is ready on branch sound-hint-first-lesson, not deployed.",
+  "why": "6–13 Dec: 98 times for 34 people, mostly past their first lesson. A change that limits it to a learner's first lesson is ready on branch sound-hint-first-lesson, not deployed.",
   "baseline": "13 times for 4 people on its first day",
   "since": "2026-12-03"
  },
  {
   "item": "Match the Pitch finish rate",
-  "why": "Coaching shipped 1 Dec. 3–6 Dec: 44 of 84 starts finished, 11 quits by 8 people. iPhone learners matched 159 notes (13 people), so the mic works after the silent-switch fix.",
+  "why": "Coaching shipped 1 Dec. 3–6 Dec: 44 of 84 starts finished, 11 quits by 8. 6–13 Dec: 77 of 133 finished, 10 quits by 9; 7 of 11 learners whose run of lessons ended there came back within a week.",
   "baseline": "9 of 27 starts finished on 30 Nov–1 Dec, 7 quits by 5 people",
   "since": "2026-12-01"
  },
  {
   "item": "\"Ask again\" after a refused mic",
-  "why": "3–6 Dec: 9 people had a mic failure, 2 used \"ask again\". One (Firefox on Android) then matched 12 notes; the other (Chrome on Android) tapped it 7 times and never got the mic.",
+  "why": "6–13 Dec: 8 taps by 5 people; 1 of them then sang a matched note. 3–6 Dec: 2 people, 1 then sang.",
   "baseline": "Up to 13 useless retries by one person",
   "since": "2026-12-01"
  },
@@ -43,13 +43,13 @@
  },
  {
   "item": "Reminder emails bringing people back",
-  "why": "\"Missed a day\": 41 sent, 13 opened, 5 clicked since 30 Nov. Returning learners a day, 30 Nov to 5 Dec: 4, 4, 5, 5, 4, 4. Steady, not growing with sign-ups.",
+  "why": "Returning learners a day (Supabase), 7–12 Dec: 3, 4, 5, 3, 5, 6. 9 returning learners in the 7 days to 13 Dec, 6 in the 7 before. Up a little; sign-ups are no longer growing.",
   "baseline": "0–1 returning learners a day before 30 Nov",
   "since": "2026-11-30"
  },
  {
   "item": "Stable or Unstable accuracy",
-  "why": "Was near guessing on two choices after the 25 Nov split.",
+  "why": "Two choices, so 50% is guessing. 6–13 Dec: 64% over 28 synced runs; 27 of 37 starts finished, 11 quits by 6. It ends more runs of lessons than any other lesson: 13 of 33 runs that reached it in the last 14 days (4 of 16 in the 14 before), and none of the 10 learners whose run ended there 8+ days ago came back within a week.",
   "baseline": "52% over 27 runs (7 days to 1 Dec); 62% over 25 to 2 Dec; 59% over 31 to 3 Dec; 59% over 48 to 6 Dec",
   "since": "2026-11-25"
  },

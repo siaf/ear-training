@@ -148,7 +148,7 @@ Write for the owner, in plain language, short:
    - **Channels**: which first sources bring people who finish a lesson and sign up, not just visits.
    Say plainly which of these is the constraint now (in early December 2026 it was retention: new learners grew 3 → 60 a week while about 1 in 10 came back within a week and almost none were practising in week 2).
 3. **Since the last check**: sign-ups (confirmed), learners and lessons, returning learners, plans and purchases, traffic. Compare with the previous check's numbers from history.md.
-4. **Where people quit**: a small table of the worst lessons. Say when numbers are too small to mean much.
+4. **Where people stop**: a small table of the lessons where runs end (`dashboard/data/runs.json`: sittings with 3 or more different lessons finished), how they ended (failed, left without finishing, passed) and whether the last 14 days beat the 14 before. `session_abandoned` alone misses people who fail a lesson, see the result and close the app. Say when numbers are too small to mean much.
 5. **Where visitors came from**, if something stands out (a new source, a page that sends people to a hard lesson).
 6. **Errors**: new Sentry issues and whether they matter.
 7. **What I'd do next**: at most three suggestions, most valuable first. Don't start any of them without being asked.

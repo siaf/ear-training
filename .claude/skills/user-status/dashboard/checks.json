@@ -174,5 +174,21 @@
   "checkouts": 0,
   "purchases": 0,
   "headline": "Best week yet for new learners (71) and sign-ups (34), but returning learners are flat at 4–5 a day. iPhone sound and mic work after the fix; Find Home is the new place people quit."
+ },
+ {
+  "checked_at": "2026-12-13T16:39:00Z",
+  "window": "7 days",
+  "signups": 32,
+  "confirmed": 32,
+  "learners": 40,
+  "lessons_synced": 431,
+  "returning_learners": 9,
+  "site_visitors": 673,
+  "app_visitors": 165,
+  "finished_lesson": 87,
+  "saw_plans": 5,
+  "checkouts": 1,
+  "purchases": 0,
+  "headline": "Growth paused: new learners flat (73 so far against 76), sign-ups and site visits down a little. Returning learners up (9 against 6). Stable or Unstable ends more runs of lessons than any other, and nobody who stopped there came back."
  }
 ]
