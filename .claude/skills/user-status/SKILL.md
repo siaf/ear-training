@@ -125,6 +125,27 @@ How to read the questions that ended `left` or `skipped`:
 - **The matching code:** `in_tune_ms` well over `hold_ms` (900 for Match the Pitch) but `best_hold_ms` under it, with `breaks_dropout` high. They were in tune but the detector kept losing them, and every dropout restarts the hold.
 - **The singing:** plenty of `voice_ms`, little `in_tune_ms`, and `abs_cents` far off (100+ is a semitone or more). Compare questions that ended `matched`.
 
+**Question traces (`question_trace`, since 2026-12-13):** one event per question with what played (note by note, as sent to the instruments), what was asked, the answer and a music check; `text` is the same as a readable paragraph. Use them to see why a lesson is hard (what exactly was played when people got it wrong) and to follow one learner. Any `check_ok = false` is a lesson playing the wrong thing: look first.
+
+```sql
+-- Wrong answers in one lesson, readable
+SELECT timestamp, properties.text AS text FROM events
+WHERE timestamp >= now() - INTERVAL 7 DAY AND event = 'question_trace' AND properties.level_id = 'ton_stable_unstable'
+  AND properties.right = false ORDER BY timestamp DESC LIMIT 50
+
+-- Accuracy by lesson and item, and any music-check failures
+SELECT properties.level_id AS lesson, properties.item AS item, count() AS asked,
+  round(100 * countIf(properties.right = true) / count()) AS pct_right, countIf(properties.check_ok = false) AS mismatches
+FROM events WHERE timestamp >= now() - INTERVAL 7 DAY AND event = 'question_trace' AND properties.answered = true
+GROUP BY lesson, item ORDER BY lesson, item
+
+-- One person's whole history, in order (find the person_id from another query first)
+SELECT timestamp, properties.text FROM events
+WHERE event = 'question_trace' AND person_id = '<person_id>' AND timestamp >= now() - INTERVAL 30 DAY ORDER BY timestamp
+```
+
+Signed-in learners' traces are also in Supabase: `select asked_at, level_id, correct, text from public.question_traces where user_id = '…' order by asked_at`. Read the `text` lines to find a learner's gaps (which items, keys, steps or registers they miss, whether replays help) or a lesson's (an item nobody gets, a step that's too big). Quote traces in reports only as aggregates or with no ids.
+
 ## 5. Sentry (org `ketabian-llc`, project `fifths-web`)
 
 `mcp__sentry__search_issues` with `query: "is:unresolved lastSeen:-3d"` (or the window), and `firstSeen:-3d` for new ones. Open anything new with `get_issue_details`: the tags give the browser, device and release. `release` is the commit the app was built from; compare it with the latest `deploy/app/*` tag, since errors from an old release usually mean an old copy of the app, not a new bug. Expected noise is archived (people refusing the microphone).

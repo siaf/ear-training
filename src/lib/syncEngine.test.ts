@@ -186,7 +186,7 @@ describe('syncEngine', () => {
 
     await engine.resetCloudProgress();
 
-    expect(deletes).toEqual(['sessions']);
+    expect(deletes).toEqual(['sessions', 'question_traces']); // question records go with the progress
     expect(updates).toEqual([{ table: 'profiles', values: { completed_levels: [], mastery: {} } }]);
   });
 });

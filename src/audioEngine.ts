@@ -5,9 +5,10 @@ import { midiToNote } from './lib/pitch';
 import { resolutionDegree } from './lib/stability';
 import { placedSemitones, resolutionSemitones, tuneSemitones, type StabilityStep } from './lib/stabilityRamp';
 import { audioSessionForListening, audioSessionForPlayback } from './lib/audioSession';
+import { recordSound } from './lib/soundLog';
 
 // Note frequencies and intervals
-const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+export const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 // Interval semitone mappings
 export const INTERVALS = {
@@ -161,6 +162,55 @@ export interface ClickRun {
   clicks: number; // one per beat, back to back
 }
 
+// Every instrument reports what it plays to src/lib/soundLog.ts, so question traces record
+// the notes as sent to the speakers. Durations and times arrive as seconds or note values.
+const NOTE_VALUE_SECONDS: Record<string, number> = { '1n': 2, '2n': 1, '4n': 0.5, '8n': 0.25, '16n': 0.125 };
+function toSeconds(v: unknown): number | null {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string') {
+    try {
+      const t = (Tone as unknown as { Time?: (x: string) => { toSeconds(): number } }).Time;
+      if (t) return t(v).toSeconds();
+    } catch { /* fall through */ }
+    return NOTE_VALUE_SECONDS[v] ?? null;
+  }
+  return null;
+}
+function noteNames(notes: unknown): string[] {
+  const list = Array.isArray(notes) ? notes : [notes];
+  return list.map((n) => (typeof n === 'number' ? `${Math.round(n)}Hz` : String(n)));
+}
+function tapInstrument<T>(inst: T, instrument: string): T {
+  const i = inst as unknown as {
+    __traced?: boolean;
+    triggerAttackRelease?: (...a: unknown[]) => unknown;
+    triggerAttack?: (...a: unknown[]) => unknown;
+  };
+  if (!i || i.__traced) return inst;
+  i.__traced = true;
+  const now = () => { try { return Tone.now(); } catch { return 0; } };
+  // Tone's triggerAttackRelease starts the note through triggerAttack: record it once.
+  let inside = false;
+  const tar = i.triggerAttackRelease?.bind(inst);
+  if (tar) {
+    i.triggerAttackRelease = (notes: unknown, dur: unknown, time?: unknown, ...rest: unknown[]) => {
+      try { recordSound({ at: toSeconds(time) ?? now(), notes: noteNames(notes), dur: toSeconds(dur), instrument }); } catch { /* never block sound */ }
+      inside = true;
+      try { return tar(notes, dur, time, ...rest); } finally { inside = false; }
+    };
+  }
+  const ta = i.triggerAttack?.bind(inst);
+  if (ta) {
+    i.triggerAttack = (notes: unknown, time?: unknown, ...rest: unknown[]) => {
+      if (!inside) {
+        try { recordSound({ at: toSeconds(time) ?? now(), notes: noteNames(notes), dur: null, instrument }); } catch { /* never block sound */ }
+      }
+      return ta(notes, time, ...rest);
+    };
+  }
+  return inst;
+}
+
 class AudioEngine {
   // Built at start-up when possible. Null if that failed: Tone has thrown while the browser's
   // audio context was still coming up (a slow WebKit), which used to stop the whole app
@@ -198,7 +248,7 @@ class AudioEngine {
   private get synth(): Tone.PolySynth | Tone.Sampler {
     const voice = this.ensureVoice();
     if (voice instanceof Tone.Sampler && !voice.loaded) {
-      if (!this.fallbackVoice) this.fallbackVoice = this.createSynth('triangle');
+      if (!this.fallbackVoice) this.fallbackVoice = tapInstrument(this.createSynth('triangle'), 'triangle (while samples load)');
       return this.fallbackVoice;
     }
     return voice;
@@ -217,14 +267,14 @@ class AudioEngine {
         Tone.getDestination().chain(limiter);
         this.limiter = limiter;
       }
-      if (!this.voice) this.voice = this.createSynth(this.currentSynthType);
+      if (!this.voice) this.voice = tapInstrument(this.createSynth(this.currentSynthType), this.currentSynthType);
       if (!this.droneSynth) {
         // A separate synth for the drone, with a warm pad sound.
-        this.droneSynth = new Tone.Synth({
+        this.droneSynth = tapInstrument(new Tone.Synth({
           oscillator: { type: 'sine' },
           envelope: { attack: 0.5, decay: 0, sustain: 1, release: 1 },
           volume: -12, // Quieter than main synth
-        }).toDestination();
+        }).toDestination(), 'drone');
       }
       return true;
     } catch (err) {
@@ -361,7 +411,7 @@ class AudioEngine {
     if (!prevIsSampler) this.voice.dispose();
     this.voice = null;
     try {
-      this.voice = this.createSynth(type);
+      this.voice = tapInstrument(this.createSynth(type), type);
     } catch (err) {
       console.warn('[audio] could not switch instrument yet; trying again on first use', err);
     }
@@ -437,25 +487,11 @@ class AudioEngine {
     const semitones = INTERVALS[intervalType];
     const octave = 4;
     const root = `${rootNote}${octave}`;
-    
-    // Calculate second note based on direction
-    let secondNoteName: string;
-    let secondOctave: number;
-    
-    if (direction === 'ascending') {
-      secondNoteName = this.getNoteFromSemitones(rootNote, semitones);
-      const noteIndex = NOTES.indexOf(secondNoteName);
-      const rootIndex = NOTES.indexOf(rootNote);
-      secondOctave = noteIndex < rootIndex ? octave + 1 : octave;
-    } else {
-      // Descending - go down by the interval
-      secondNoteName = this.getNoteFromSemitones(rootNote, -semitones);
-      const noteIndex = NOTES.indexOf(secondNoteName);
-      const rootIndex = NOTES.indexOf(rootNote);
-      secondOctave = noteIndex > rootIndex ? octave - 1 : octave;
-    }
-    
-    const second = `${secondNoteName}${secondOctave}`;
+    // By pitch, not by note name: an octave has the same name as its root, and working the
+    // octave out from names played every octave as a unison (found by the music check in
+    // src/audioEngine.trace.test.ts, Dec 2026).
+    const rootMidi = 12 * (octave + 1) + NOTES.indexOf(rootNote);
+    const second = midiToNote(direction === 'ascending' ? rootMidi + semitones : rootMidi - semitones).label;
     
     console.log(`🎵 Playing ${intervalType} (${direction}, ${presentation}):`, [root, second]);
     
@@ -506,11 +542,11 @@ class AudioEngine {
    */
   async holdTone(note: string): Promise<() => void> {
     await this.initialize();
-    const synth = new Tone.Synth({
+    const synth = tapInstrument(new Tone.Synth({
       oscillator: { type: 'sine' },
       envelope: { attack: 0.25, decay: 0, sustain: 1, release: 0.3 },
       volume: -18,
-    }).toDestination();
+    }).toDestination(), 'sing guide tone');
     synth.triggerAttack(note);
     let stopped = false;
     return () => {
@@ -573,11 +609,11 @@ class AudioEngine {
 
   private getAcousticSynth(): Tone.PolySynth {
     if (!this.acousticSynth) {
-      this.acousticSynth = new Tone.PolySynth(Tone.Synth, {
+      this.acousticSynth = tapInstrument(new Tone.PolySynth(Tone.Synth, {
         oscillator: { type: 'sine' },
         envelope: { attack: 0.08, decay: 0.1, sustain: 0.9, release: 0.3 },
         volume: -6,
-      }).toDestination();
+      }).toDestination(), 'sine (acoustic)');
     }
     return this.acousticSynth;
   }
@@ -1079,11 +1115,11 @@ class AudioEngine {
 
   private getFeedbackSynth(): Tone.PolySynth {
     if (!this.feedbackSynth) {
-      this.feedbackSynth = new Tone.PolySynth(Tone.Synth, {
+      this.feedbackSynth = tapInstrument(new Tone.PolySynth(Tone.Synth, {
         oscillator: { type: 'triangle' },
         envelope: { attack: 0.005, decay: 0.12, sustain: 0, release: 0.2 },
         volume: -10,
-      }).toDestination();
+      }).toDestination(), 'chime');
     }
     return this.feedbackSynth;
   }
@@ -1395,22 +1431,22 @@ class AudioEngine {
   private getPercSynth(accent = false): Tone.MembraneSynth {
     if (accent) {
       if (!this.percAccentSynth) {
-        this.percAccentSynth = new Tone.MembraneSynth({
+        this.percAccentSynth = tapInstrument(new Tone.MembraneSynth({
           pitchDecay: 0.04,
           octaves: 5,
           envelope: { attack: 0.001, decay: 0.18, sustain: 0, release: 0.08 },
           volume: -2,
-        }).toDestination();
+        }).toDestination(), 'drum (accent)');
       }
       return this.percAccentSynth;
     }
     if (!this.percSynth) {
-      this.percSynth = new Tone.MembraneSynth({
+      this.percSynth = tapInstrument(new Tone.MembraneSynth({
         pitchDecay: 0.05,
         octaves: 4,
         envelope: { attack: 0.001, decay: 0.12, sustain: 0, release: 0.08 },
         volume: -8,
-      }).toDestination();
+      }).toDestination(), 'drum');
     }
     return this.percSynth;
   }
@@ -1549,8 +1585,8 @@ class AudioEngine {
     const nowMs = this.heardAtMs(now);
     // Fresh synths each time: they're monophonic, and a replay mid-pattern would otherwise
     // schedule a note before one already queued.
-    const click = new Tone.Synth({ oscillator: { type: 'square' }, envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.02 }, volume: -20 }).toDestination();
-    const hit = new Tone.MembraneSynth({ pitchDecay: 0.03, octaves: 3, envelope: { attack: 0.001, decay: 0.16, sustain: 0, release: 0.06 }, volume: -4 }).toDestination();
+    const click = tapInstrument(new Tone.Synth({ oscillator: { type: 'square' }, envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.02 }, volume: -20 }).toDestination(), 'click');
+    const hit = tapInstrument(new Tone.MembraneSynth({ pitchDecay: 0.03, octaves: 3, envelope: { attack: 0.001, decay: 0.16, sustain: 0, release: 0.06 }, volume: -4 }).toDestination(), 'drum');
     const bars = opts.bars ?? 1;
     const barBeats = beatsPerBar * bars;
     const clickBeats: number[] = [];

@@ -59,6 +59,7 @@ describe('POST /api/delete-account', () => {
       `GET https://api.revenuecat.com/v1/subscribers/${USER_ID}`,
       `DELETE https://api.revenuecat.com/v1/subscribers/${USER_ID}`,
       'POST https://app.loops.so/api/v1/contacts/delete',
+      `DELETE https://azsedefwatnqjogotudi.supabase.co/rest/v1/question_traces?user_id=eq.${USER_ID}`,
       `DELETE https://azsedefwatnqjogotudi.supabase.co/rest/v1/sessions?user_id=eq.${USER_ID}`,
       `DELETE https://azsedefwatnqjogotudi.supabase.co/rest/v1/profiles?user_id=eq.${USER_ID}`,
       `DELETE https://azsedefwatnqjogotudi.supabase.co/auth/v1/admin/users/${USER_ID}`,

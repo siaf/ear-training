@@ -105,7 +105,7 @@
 
 <main class="legal">
   <h1>Privacy policy</h1>
-  <p class="meta">Last updated: November 17, 2026</p>
+  <p class="meta">Last updated: December 13, 2026</p>
 
   <div class="tldr">
     <p><strong>Short version.</strong> Your progress is saved on your device. If you sign in, we back it up to your account so it follows you between devices. We use analytics, session replay and Google's ad measurement tools to see what works and whether our ads do. We don't sell your data, and we don't give your email to ad networks. You can delete your account from the app's settings, or email us at <a href="mailto:hello@fifths.io">hello@fifths.io</a> to delete anything we have on you.</p>
@@ -124,11 +124,12 @@
 
   <h3>3. Your account and practice data</h3>
   <p>Your practice sessions, scores, confusion matrix, and progress are stored <strong>locally on your device</strong>. If you sign in (magic link or Google), we store your email address and back up your progress, settings, and session history to our Supabase database so they follow you between devices. Without an account, none of that is backed up, though the analytics described below still record how the app is used. Signed-in data is scoped to your account by row-level security — no one else, including us, accesses it casually.</p>
+  <p>Along with your progress, we keep a record of each question you answer in a lesson: the notes and chords the app played, what it asked, the answer you chose, whether it was right, and how long you took. This is a record of your practice, not of you: it holds nothing about you beyond being linked to your account. We use it to find where lessons are unclear or too hard, and to work out what each learner should practise next. It is deleted with your account, or when you reset your progress.</p>
   <p>When you ask for a sign-in link or create an account, your email address, account ID, and basic profile details from your sign-in provider, such as your name, also go to <a href="https://loops.so/" rel="nofollow">Loops</a>, which we use to send emails about Fifths.</p>
 
   <h3>4. Analytics and session replay</h3>
   <p>The marketing site uses <a href="https://umami.is/" rel="nofollow">Umami</a>, a cookieless analytics tool that does not track users across sites. It records aggregate page views, referring sites, and rough country-level location. No personal identifiers, no cross-site profiles, no ads.</p>
-  <p>Both the marketing site and the app use <a href="https://posthog.com/" rel="nofollow">PostHog</a> for product analytics — to understand which pages convert and which features people use. On the marketing site, PostHog records pageviews and form submissions tagged with the campaign that referred you (if any). In the app, it records which lessons you start, finish, or get stuck on, and your scores. This happens whether or not you have an account. Until you sign in, this activity is tied to a random ID on your device. Once you sign in, it is linked to your account and email address. PostHog is configured not to store your IP address.</p>
+  <p>Both the marketing site and the app use <a href="https://posthog.com/" rel="nofollow">PostHog</a> for product analytics — to understand which pages convert and which features people use. On the marketing site, PostHog records pageviews and form submissions tagged with the campaign that referred you (if any). In the app, it records which lessons you start, finish, or get stuck on, your scores, and for each question what was played, what was asked and the answer you gave. This happens whether or not you have an account. Until you sign in, this activity is tied to a random ID on your device. Once you sign in, it is linked to your account and email address. PostHog is configured not to store your IP address.</p>
   <p>PostHog also records sessions on the site and in the app: your clicks, scrolling, and what is on the screen. We watch these recordings to find problems. Anything you type into a form field is masked. You can opt out of PostHog analytics and session recording from inside the app's settings.</p>
 
   <h3>5. Ad measurement</h3>

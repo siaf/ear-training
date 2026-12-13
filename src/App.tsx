@@ -6,8 +6,13 @@ import { AnalyticsEngine } from './analytics';
 import { Answer, Question } from './types';
 import { feedbackPlan, type FeedbackSound } from './lib/feedbackSounds';
 import { pickDetour } from './lib/detour';
+import * as Sentry from '@sentry/react';
+import { openQuestionSounds, resetSounds, setSoundPhase, takeQuestionSounds } from './lib/soundLog';
+import { checkTrace, renderTrace, traceSounds, type MusicTables, type QuestionTrace } from './lib/questionTrace';
+import { clearTraces, queueTrace } from './lib/traceStore';
+import { stabilityAnswerLabel, stabilityPrompt } from './lib/stabilityRamp';
 import { nextRamp, startRamp, type StabilityRamp, type StabilityStep } from './lib/stabilityRamp';
-import { DEFAULT_DEGREE_NOTATION, formatDegreeText } from './lib/degreeNotation';
+import { DEFAULT_DEGREE_NOTATION, formatDegreeText, type DegreeNotation } from './lib/degreeNotation';
 import { filterDiatonicItems } from './scaleContext';
 import { realizeDiatonicSequence, sequenceStartDegreeForQuestion } from './lib/diatonic';
 import { pickTapPattern, pickDictationPattern, gridToOnsets, encodeGrid, sameDiffPair, SAME_DIFF_B_OFFSET } from './lib/rhythmPatterns';
@@ -288,6 +293,33 @@ function savePersisted(p: Persisted) {
   }
 }
 
+const MUSIC_TABLES: MusicTables = { intervals: INTERVALS, triads: TRIADS, sevenths: SEVENTH_CHORDS, major: MODES.ionian, minor: MODES.aeolian };
+
+/** What a question's answer buttons said, for its trace. */
+function traceOptionLabel(item: string, level: CurriculumLevel, q: Question, notation: DegreeNotation): string {
+  if (level.itemGroups && q.rampStep) return stabilityAnswerLabel(item, q.rampStep);
+  if (level.itemGroups) return getDisplayName(item);
+  if (level.type === 'scale_degree') return formatDegreeText(item, level.context, notation);
+  return getDisplayName(item);
+}
+
+/** The bits of a question that aren't sound: what was on screen, what had to be sung or tapped. */
+function traceDetail(q: Question): Record<string, unknown> | undefined {
+  const d: Record<string, unknown> = {};
+  if (q.visual) {
+    const { prompt: _p, ...shown } = q.visual as unknown as Record<string, unknown>;
+    const json = JSON.stringify(shown);
+    d.shown = json.length > 1500 ? `${json.slice(0, 1500)}…` : shown;
+  }
+  if (q.targetNotes) d.sing = q.targetNotes;
+  if (q.responseMode) d.response = q.responseMode;
+  if (q.targetOnsets) d.tap_onsets = q.targetOnsets;
+  if (q.rhythmPair) d.rhythms = q.rhythmPair;
+  if (q.melodySteps) d.melody_steps = q.melodySteps;
+  if (q.acousticKind) d.acoustic = { kind: q.acousticKind, semis: q.acousticSemis };
+  return Object.keys(d).length ? d : undefined;
+}
+
 // `?start=<lessonId>` deep link from the marketing site's tools and blog posts.
 // Only free lessons qualify, so a link can't be used to skip the paywall.
 function readStartParam(): string | null {
@@ -432,6 +464,13 @@ export default function App() {
   // Stable or Unstable's steps (src/lib/stabilityRamp.ts): null outside those lessons.
   const rampRef = useRef<StabilityRamp | null>(null);
   const rampMoveRef = useRef<'up' | 'down' | null>(null);
+  // Question traces (src/lib/questionTrace.ts): the question on screen, and the one just
+  // answered, which is sent once the learner moves on so it includes what they heard after.
+  const traceSessionRef = useRef('');
+  const traceIndexRef = useRef(0);
+  const replayCountRef = useRef(0);
+  const openTraceRef = useRef<{ question: Question; level: CurriculumLevel; shownAt: number; index: number; keyRoot: string; tonal: boolean } | null>(null);
+  const answeredTraceRef = useRef<QuestionTrace | null>(null);
   const [rampResult, setRampResult] = useState<{ top: StabilityStep; last: 2 | 3 } | null>(null);
   // Timbre-rotation state. Engages mid-session once accuracy crosses the floor on a
   // not-yet-completed lesson. Reset on startSession.
@@ -672,6 +711,11 @@ export default function App() {
       cancelStreakReminder().catch(() => {});
       const level = CURRICULUM.find((l) => l.id === levelId);
       rampRef.current = level?.stabilityRamp ? startRamp(3) : level?.brokenFirst ? startRamp(2) : null;
+      resetSounds();
+      traceSessionRef.current = '';
+      traceIndexRef.current = 0;
+      openTraceRef.current = null;
+      answeredTraceRef.current = null;
       rampMoveRef.current = null;
       setRampResult(null);
       phCapture('session_started', {
@@ -841,7 +885,87 @@ export default function App() {
     [startSession],
   );
 
+  /* ---------- Question traces ---------- */
+
+  const buildTrace = (
+    open: NonNullable<typeof openTraceRef.current>,
+    given: string | null,
+    right: boolean | null,
+    ms: number | null,
+  ): QuestionTrace => {
+    const { question: q, level } = open;
+    const st = settingsRef.current;
+    const notation = st.degreeNotation ?? DEFAULT_DEGREE_NOTATION;
+    if (!traceSessionRef.current) traceSessionRef.current = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    const label = (item: string) => traceOptionLabel(item, level, q, notation);
+    const options = q.visual?.choices?.map((c) => c.key) ?? (level.itemGroups ? Object.keys(level.itemGroups) : level.items);
+    const keyed = q.type === 'scale_degree' && (q.context === 'major' || q.context === 'natural_minor');
+    const key = keyed
+      ? { tonic: q.rootNote, scale: q.context as string }
+      : open.tonal ? { tonic: open.keyRoot, scale: q.context === 'natural_minor' ? 'natural_minor' : 'major' } : null;
+    return {
+      v: 1,
+      id: `${traceSessionRef.current}:${open.index}`,
+      session_id: traceSessionRef.current,
+      at: new Date(open.shownAt).toISOString(),
+      lesson: { id: level.id, name: level.name, type: level.type, course: pathOfLevel(level.id) },
+      mode: reviewSessionRef.current ? 'review' : interleaveSessionRef.current?.kind ?? 'lesson',
+      index: open.index,
+      key,
+      step: q.rampStep ? { at: q.rampStep, of: level.stabilityRamp ? 3 : 2 } : null,
+      asked: {
+        prompt: q.visual?.prompt ?? (q.rampStep && level.stabilityRamp ? stabilityPrompt(q.rampStep) : q.responseMode === 'sing' ? 'Sing the note back' : 'What did you hear?'),
+        options: options.map(label),
+        item: q.itemType,
+        root: q.rootNote,
+        correct: label(q.correctAnswer),
+        presentation: q.intervalPresentation,
+        direction: q.intervalDirection,
+        detail: traceDetail(q),
+      },
+      answer: { given: given === null ? null : label(given), right, ms, replays: replayCountRef.current },
+      heard: [],
+      settings: { instrument: st.synth, speed: st.playbackSpeed ?? 1, drone: !!st.drone, notation },
+      check: { checked: false, problems: [] },
+    };
+  };
+
+  // Sent when the learner moves on, so the trace has what they heard after answering too.
+  const sendTrace = (base: QuestionTrace) => {
+    const trace: QuestionTrace = { ...base, heard: traceSounds(takeQuestionSounds()) };
+    trace.check = checkTrace(trace, MUSIC_TABLES);
+    const text = renderTrace(trace);
+    phCapture('question_trace', {
+      trace_id: trace.id, level_id: trace.lesson.id, item: trace.asked.item, right: trace.answer.right,
+      answered: trace.answer.given !== null, checked: trace.check.checked, check_ok: trace.check.problems.length === 0,
+      text, trace,
+    });
+    queueTrace(trace, text);
+    if (trace.check.problems.length) {
+      Sentry.captureMessage('question_trace_mismatch', { level: 'warning', tags: { level_id: trace.lesson.id }, extra: { problems: trace.check.problems, text } });
+    }
+  };
+
+  const closeQuestionTrace = () => {
+    const answered = answeredTraceRef.current;
+    const open = openTraceRef.current;
+    answeredTraceRef.current = null;
+    openTraceRef.current = null;
+    try {
+      if (answered) sendTrace(answered);
+      else if (open) sendTrace(buildTrace(open, null, null, null)); // left without answering
+      else takeQuestionSounds();
+    } catch (err) {
+      console.warn('question trace', err);
+    }
+  };
+
   const generateQuestion = useCallback(async () => {
+    // The previous question is over: send its trace, then start recording this one.
+    closeQuestionTrace();
+    openQuestionSounds();
+    setSoundPhase('question');
+    replayCountRef.current = 0;
     const level = currentLevel;
     let playedNotes: string[] = [];
     let itemType: string;
@@ -1210,7 +1334,19 @@ export default function App() {
     setQuestionStartTime(Date.now());
   }, [currentLevel, currentScaleRoot]);
 
+  // A question appears: remember it for its trace.
+  useEffect(() => {
+    if (!currentQuestion || openTraceRef.current?.question.id === currentQuestion.id || answeredTraceRef.current) return;
+    openTraceRef.current = {
+      question: currentQuestion, level: currentLevel, shownAt: Date.now(), index: ++traceIndexRef.current,
+      keyRoot: currentScaleRoot, tonal: lessonCfg.establishTonality,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentQuestion?.id]);
+
   const endSession = useCallback(() => {
+    closeQuestionTrace();
+    setSoundPhase('other');
     const finalStats = analytics.getSessionStats();
     // Restore the user's chosen synth in case timbre rotation (#9) swapped it mid-session.
     if (timbreRotationRef.current.rotating) {
@@ -1353,6 +1489,7 @@ export default function App() {
         if (establishTonality && !skipPreamble) {
           setIsPlayingScale(true);
           try {
+            setSoundPhase('primer');
             const duration = await playPrimer(roots[0], primerKind);
             await new Promise((r) => setTimeout(r, duration * 1000 + 500));
           } finally {
@@ -1393,6 +1530,7 @@ export default function App() {
             } else {
               setIsPlayingScale(true);
               try {
+                setSoundPhase('primer');
                 const duration = await playPrimer(newRoot, primerKind);
                 await new Promise((r) => setTimeout(r, duration * 1000 + 500));
               } finally {
@@ -1430,6 +1568,8 @@ export default function App() {
 
   const replaySound = async () => {
     if (!currentQuestion) return;
+    replayCountRef.current += 1;
+    setSoundPhase('replay');
     try {
       // Visual questions: play what's on the staff or the neck.
       if (currentQuestion.visual) {
@@ -1581,6 +1721,7 @@ export default function App() {
     });
 
   const playFeedbackSound = (q: Question, sound: FeedbackSound) => {
+    setSoundPhase('feedback');
     if (sound.kind === 'interval') {
       return audioEngine.playInterval(q.rootNote, sound.item as keyof typeof INTERVALS, q.intervalDirection || 'ascending', q.intervalPresentation || 'melodic', { broken: q.rampStep === 1 && q.intervalPresentation === 'harmonic' });
     }
@@ -1682,6 +1823,13 @@ export default function App() {
       intervalPresentation: currentQuestion.intervalPresentation,
     };
     analytics.addAnswer(record);
+
+    // Its trace waits until the learner moves on (closeQuestionTrace), to include the feedback.
+    if (openTraceRef.current && openTraceRef.current.question.id === currentQuestion.id) {
+      answeredTraceRef.current = buildTrace(openTraceRef.current, answer, isCorrect, responseTime);
+      openTraceRef.current = null;
+    }
+    setSoundPhase('feedback');
 
     // Update per-item mastery (rolling buffer + Leitner box) and persist immediately so a
     // mid-session crash doesn't lose progress. The Daily Review tile reads the same map.
@@ -1785,6 +1933,7 @@ export default function App() {
     setSelectedLevelId(null);
     analytics.clearAnswers();
     clearAllSessions();
+    clearTraces();
     masteryRef.current = {};
     saveMastery(masteryRef.current);
     setStatsTick((n) => n + 1);
@@ -1950,6 +2099,7 @@ export default function App() {
         onSpeedChange={(v) => setSettings((s) => ({ ...s, playbackSpeed: v }))}
         onExit={() => {
           cancelFeedbackSounds();
+          closeQuestionTrace();
           phCapture('session_abandoned', {
             level_id: currentLevel.id,
             level_type: currentLevel.type,

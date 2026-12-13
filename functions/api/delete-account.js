@@ -7,7 +7,7 @@
 //      the customer doesn't stop the store charging them. Otherwise deletes the customer.
 //   2. Loops: the email contact.
 //   3. The waitlist row in D1, if they joined it with the same email.
-//   4. Supabase: their saved progress (sessions, profiles), then the account itself.
+//   4. Supabase: their saved progress (question_traces, sessions, profiles), then the account itself.
 //
 // The account is deleted last: until then their sign-in still works, so a retry can
 // finish the job. The user id and email come from Supabase, never from the request.
@@ -146,7 +146,7 @@ export async function onRequestPost({ request, env }) {
 
     // 4. Supabase: progress, then the account.
     const service = serviceHeaders(env.SUPABASE_SERVICE_ROLE_KEY);
-    for (const table of ["sessions", "profiles"]) {
+    for (const table of ["question_traces", "sessions", "profiles"]) {
       await check(
         `supabase_${table}`,
         fetch(`${SUPABASE_URL}/rest/v1/${table}?user_id=eq.${id}`, { method: "DELETE", headers: service }),

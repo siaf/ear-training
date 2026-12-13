@@ -13,6 +13,7 @@ import { tellLoopsConfirmed } from './loopsConfirm';
 import { trackAccountSignup } from './attribution';
 import { phCapture } from './posthog';
 import { reportError } from './reportError';
+import { dropTraces, pendingTraces, subscribeTraces } from './traceStore';
 
 const FLUSH_DEBOUNCE_MS = 2000;
 // Coming back to a tab pulls again, so work from another device shows up. Limited so
@@ -42,6 +43,7 @@ let currentUser: User | null = null;
 let pendingFlushId: ReturnType<typeof setTimeout> | null = null;
 let unsubscribeSessions: (() => void) | null = null;
 let unsubscribeMastery: (() => void) | null = null;
+let unsubscribeTraces: (() => void) | null = null;
 let unsubscribeAuth: (() => void) | null = null;
 let unsubscribeVisibility: (() => void) | null = null;
 let lastSyncAt = 0;
@@ -97,6 +99,7 @@ export function startSyncEngine(opts: { getProfile: GetProfile; applyProfile: Ap
   // Push on local writes (debounced). Both session writes AND mastery updates trigger.
   unsubscribeSessions = subscribeSessions(() => flushSoon());
   unsubscribeMastery = subscribeMastery(() => flushSoon());
+  unsubscribeTraces = subscribeTraces(() => flushSoon());
 
   const onVisibilityChange = () => {
     if (document.visibilityState === 'hidden') {
@@ -118,10 +121,12 @@ export function startSyncEngine(opts: { getProfile: GetProfile; applyProfile: Ap
 export function stopSyncEngine() {
   unsubscribeSessions?.();
   unsubscribeMastery?.();
+  unsubscribeTraces?.();
   unsubscribeAuth?.();
   unsubscribeVisibility?.();
   unsubscribeSessions = null;
   unsubscribeMastery = null;
+  unsubscribeTraces = null;
   unsubscribeAuth = null;
   unsubscribeVisibility = null;
   if (pendingFlushId) { clearTimeout(pendingFlushId); pendingFlushId = null; }
@@ -190,6 +195,7 @@ async function initialSync() {
     await pullSessions();
     await pushProfile();   // ensure server has the local profile if we just signed up
     await pushSessions();  // and the local session backlog
+    await pushTraces();
     setState('idle');
   } catch (e) {
     reportError('sync', e, { step: 'initial' });
@@ -307,6 +313,31 @@ async function pushSessions() {
 }
 
 /** "Reset progress" has to clear the cloud copy too, or the next pull brings it all back. */
+/**
+ * Question traces (src/lib/questionTrace.ts) waiting on this device go to `question_traces`.
+ * A failure here is reported but never fails the sync: progress matters more than traces.
+ */
+async function pushTraces() {
+  if (!supabase || !currentUser) return;
+  const queue = pendingTraces();
+  if (!queue.length) return;
+  const userId = currentUser.id;
+  const CHUNK = 50;
+  try {
+    for (let i = 0; i < queue.length; i += CHUNK) {
+      const slice = queue.slice(i, i + CHUNK);
+      const { error } = await supabase.from('question_traces').upsert(
+        slice.map((t) => ({ user_id: userId, id: t.id, session_id: t.session_id, level_id: t.level_id, correct: t.correct, asked_at: t.at, trace: t.trace, text: t.text })),
+        { onConflict: 'user_id,id', ignoreDuplicates: true },
+      );
+      if (error) throw error;
+      dropTraces(slice.map((t) => t.id));
+    }
+  } catch (e) {
+    reportError('sync', e, { step: 'traces' });
+  }
+}
+
 export async function resetCloudProgress(): Promise<void> {
   syncedSessionIds.clear();
   if (!supabase || !currentUser) return;
@@ -314,6 +345,8 @@ export async function resetCloudProgress(): Promise<void> {
   try {
     const { error: sessionsError } = await supabase.from('sessions').delete().eq('user_id', userId);
     if (sessionsError) throw sessionsError;
+    const { error: tracesError } = await supabase.from('question_traces').delete().eq('user_id', userId);
+    if (tracesError) throw tracesError;
     const { error } = await supabase
       .from('profiles')
       .update({ completed_levels: [], mastery: {} })
@@ -340,6 +373,7 @@ export async function flushNow() {
   try {
     await pushProfile();
     await pushSessions();
+    await pushTraces();
     setState('idle');
   } catch (e) {
     reportError('sync', e, { step: 'flush' });
