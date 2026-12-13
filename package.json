@@ -56,6 +56,7 @@
     "tone": "^14.7.77"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@capacitor/cli": "^6.2.1",
     "@playwright/test": "^1.65.0",
     "@types/react": "^18.2.43",
@@ -70,6 +71,7 @@
     "tailwindcss": "^3.3.6",
     "typescript": "^5.3.3",
     "vite": "^5.0.8",
-    "vitest": "^2.1.9"
+    "vitest": "^2.1.9",
+    "zod": "^4.6.7"
   }
 }

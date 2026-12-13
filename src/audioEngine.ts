@@ -318,6 +318,11 @@ class AudioEngine {
     return () => { this.clickListeners.delete(listener); };
   }
 
+  /** The audio clock, in seconds: what question traces time answers against. */
+  audioNow(): number {
+    try { return Tone.now(); } catch { return 0; }
+  }
+
   isPlaybackActive(): boolean {
     return performance.now() < this.playbackEndsAt;
   }

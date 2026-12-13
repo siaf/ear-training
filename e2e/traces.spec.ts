@@ -55,7 +55,7 @@ test('each question sends a trace of what played, what was asked and what was an
   expect(t.heard.every((h) => h.dur !== null)).toBe(true); // each note once, with its length
   expect(t.check).toEqual({ checked: true, problems: [] });
   expect(first.check_ok).toBe(true);
-  expect(first.text).toMatch(new RegExp(`^Stable or Unstable \\(ton_stable_unstable, ear course, lesson\\), question 1, step 1 of 3\\. Key: ${t.key.tonic.replace('#', '\\#')} major\\.`));
+  expect(first.text).toMatch(new RegExp(`^\\[[0-9-]+ [0-9:]+ UTC, session [a-z0-9]+\\] Stable or Unstable \\(ton_stable_unstable, ear course, lesson\\), question 1, step 1 of 3\\. Key: ${t.key.tonic.replace('#', '\\#')} major\\..*Right answer: [A-Za-z ]+ \\(it was degree ${degree} of `));
 
   // Leaving mid-question sends that question too, unanswered.
   await expect(finished).toBeEnabled({ timeout: 20_000 });

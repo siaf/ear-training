@@ -34,7 +34,7 @@ export interface QuestionTrace {
   index: number;
   /** The key questions are asked in, when the lesson has one. */
   key: { tonic: string; scale: string } | null;
-  step: { at: number; of: number } | null;
+  step: { at: number; of: number; moved?: 'up' | 'down' } | null;
   asked: {
     prompt: string;
     options: string[];
@@ -48,7 +48,11 @@ export interface QuestionTrace {
     /** For singing, tapping, staff and neck questions: what the learner had to produce or read. */
     detail?: Record<string, unknown>;
   };
-  answer: { given: string | null; right: boolean | null; ms: number | null; replays: number };
+  answer: {
+    given: string | null; right: boolean | null; ms: number | null; replays: number; feedback?: string;
+    /** Answered this long after the question's sound (or the last replay before it) finished; negative = before it finished. */
+    after_sound_ms?: number | null;
+  };
   heard: TraceSound[];
   settings: { instrument: string; speed: number; drone: boolean; notation: string };
   check: { checked: boolean; problems: string[] };
@@ -66,6 +70,19 @@ const MAX_SOUNDS = 150;
 const UNPITCHED = new Set(['click', 'drum', 'drum (accent)', 'chime']);
 
 const round = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * How long after the sound finished the learner answered: the end of the last question or
+ * replay sound that started before the answer, against the audio-clock time of the answer.
+ * Negative when they answered while it was still playing.
+ */
+export function answerAfterSound(events: SoundEvent[], answeredAt: number | null): number | null {
+  if (answeredAt === null) return null;
+  const before = events.filter((e) => (e.phase === 'question' || e.phase === 'replay') && e.at <= answeredAt && e.instrument !== 'chime');
+  if (!before.length) return null;
+  const end = Math.max(...before.map((e) => e.at + (e.dur ?? 0)));
+  return Math.round((answeredAt - end) * 1000);
+}
 
 export function traceSounds(events: SoundEvent[]): TraceSound[] {
   const sorted = [...events].sort((a, b) => a.at - b.at).slice(0, MAX_SOUNDS);
@@ -165,38 +182,83 @@ export function checkTrace(t: QuestionTrace, m: MusicTables): { checked: boolean
   return { checked, problems };
 }
 
+/** "311Hz" → "D#4 (311 Hz)", so every pitch has a name. */
+function named(n: string): string {
+  const hz = /^(\d+(?:\.\d+)?)Hz$/.exec(n);
+  if (!hz) return n;
+  const m = Math.round(12 * Math.log2(Number(hz[1]) / 440) + 69);
+  return `${PC_NAMES[((m % 12) + 12) % 12]}${Math.floor(m / 12) - 1} (${hz[1]} Hz)`;
+}
+
 function sounds(list: TraceSound[]): string {
   if (!list.length) return 'nothing';
   const t0 = list[0].t;
+  const several = new Set(list.map((s) => s.instrument)).size > 1;
   return list
     .map((s) => {
-      const what = s.notes.length ? s.notes.join('+') : s.instrument;
+      const what = s.notes.length ? s.notes.map(named).join('+') : s.instrument;
       const len = s.dur === null ? 'held' : `${s.dur} s`;
-      return `${round(s.t - t0)} s ${what} (${len})`;
+      return `${round(s.t - t0)} s ${what} (${len}${several ? `, ${s.instrument}` : ''})`;
     })
     .join('; ');
 }
 
+const DEGREE_NAMES: Record<string, string> = {
+  '1': 'the tonic, home', '2': 'the 2nd (supertonic)', '3': 'the 3rd (mediant)', '4': 'the 4th (subdominant)',
+  '5': 'the 5th (dominant)', '6': 'the 6th (submediant)', '7': 'the 7th (leading tone in major)',
+};
+
+/** What the question tested, in words: the note's place in the key, or the interval's size. */
+function tested(t: QuestionTrace, m?: MusicTables): string | null {
+  const item = t.asked.item;
+  if (t.lesson.type === 'scale_degree' && t.key && /^[1-7]$/.test(item)) {
+    const scale = t.key.scale === 'natural_minor' ? m?.minor : m?.major;
+    const tonic = pc(`${t.key.tonic}4`);
+    const name = scale && tonic !== null ? ` (${pcName(tonic + scale[Number(item) - 1])})` : '';
+    return `degree ${item} of ${t.key.tonic} ${t.key.scale.replace('_', ' ')}${name}, ${DEGREE_NAMES[item]}`;
+  }
+  if (t.lesson.type === 'interval') {
+    const semis = m?.intervals[item];
+    return `${item.replace(/_/g, ' ')}${semis !== undefined ? ` (${semis} semitones)` : ''}${t.asked.root ? ` from ${t.asked.root}` : ''}${t.asked.direction && t.asked.presentation === 'melodic' ? `, ${t.asked.direction}` : ''}${t.asked.presentation ? `, ${t.asked.presentation}` : ''}`;
+  }
+  if ((t.lesson.type === 'triad' || t.lesson.type === 'seventh_chord') && t.asked.root) return `${t.asked.root} ${item.replace(/_/g, ' ')}`;
+  const ac = t.asked.detail?.acoustic as { kind?: string; semis?: number } | undefined;
+  if (ac?.kind === 'higher_lower' || ac?.kind === 'same_diff') return `second note ${ac.semis ?? 0} semitones from the first`;
+  if (ac?.kind === 'consonance') return `two notes ${ac.semis} semitones apart, together`;
+  if (ac?.kind === 'beating') return item === 'in_tune' ? 'two identical notes' : 'two notes slightly out of tune with each other';
+  return null;
+}
+
 /** The trace as a paragraph a person or a language model can read on its own. */
-export function renderTrace(t: QuestionTrace): string {
+export function renderTrace(t: QuestionTrace, m?: MusicTables): string {
   const lines: string[] = [];
-  const step = t.step ? `, step ${t.step.at} of ${t.step.of}` : '';
-  lines.push(`${t.lesson.name} (${t.lesson.id}, ${t.lesson.course} course, ${t.mode}), question ${t.index}${step}.`);
+  const moved = t.step?.moved === 'up' ? ', just moved up after three right in a row' : t.step?.moved === 'down' ? ', just moved back after two wrong in a row' : '';
+  const step = t.step ? `, step ${t.step.at} of ${t.step.of}${moved}` : '';
+  const when = t.at ? `[${t.at.slice(0, 16).replace('T', ' ')} UTC, session ${t.session_id}] ` : '';
+  lines.push(`${when}${t.lesson.name} (${t.lesson.id}, ${t.lesson.course} course, ${t.mode}), question ${t.index}${step}.`);
   lines.push(t.key ? `Key: ${t.key.tonic} ${t.key.scale.replace('_', ' ')}.` : 'No key.');
-  const instruments = [...new Set(t.heard.filter((s) => s.instrument !== 'chime').map((s) => s.instrument))];
+  // The question's own sound: the primer, replays and feedback can be on other instruments.
+  const instruments = [...new Set(t.heard.filter((s) => s.phase === 'question' && s.instrument !== 'chime').map((s) => s.instrument))];
   const byPhase = (p: SoundPhase) => t.heard.filter((s) => s.phase === p && s.instrument !== 'chime');
   const primer = byPhase('primer');
   if (primer.length) lines.push(`Before the question, to set the key: ${sounds(primer)}.`);
   lines.push(`The question played: ${sounds(byPhase('question'))}${instruments.length ? ` (on ${instruments.join(', ')})` : ''}.`);
   if (t.asked.detail && Object.keys(t.asked.detail).length) lines.push(`Details: ${JSON.stringify(t.asked.detail)}.`);
   const opts = t.asked.options.length ? ` Options: ${t.asked.options.join(', ')}.` : '';
-  lines.push(`Asked: "${t.asked.prompt}"${opts} Right answer: ${t.asked.correct}.`);
+  const what = tested(t, m);
+  lines.push(`Asked: "${t.asked.prompt}"${opts} Right answer: ${t.asked.correct}${what ? ` (it was ${what})` : ''}.`);
   if (t.answer.given === null) lines.push('The learner left without answering.');
-  else lines.push(`Answered: ${t.answer.given}, ${t.answer.right ? 'right' : 'wrong'}${t.answer.ms !== null ? `, after ${round(t.answer.ms / 1000)} s` : ''}.`);
+  else {
+    const a = t.answer.after_sound_ms;
+    const timing = a === null || a === undefined ? '' : a < 0 ? `, ${round(-a / 1000)} s before the sound finished` : `, ${round(a / 1000)} s after the sound ended`;
+    lines.push(`Answered: ${t.answer.given}, ${t.answer.right ? 'right' : 'wrong'}${t.answer.ms !== null ? `, ${round(t.answer.ms / 1000)} s after the question appeared` : ''}${timing}.`);
+  }
   if (t.answer.replays) lines.push(`Replayed ${t.answer.replays} time${t.answer.replays === 1 ? '' : 's'}: ${sounds(byPhase('replay'))}.`);
   const after = byPhase('feedback');
+  if (t.answer.feedback) lines.push(`Shown after the answer: "${t.answer.feedback}"`);
   if (after.length) lines.push(`After answering, heard: ${sounds(after)}.`);
-  lines.push(`Settings: ${t.settings.instrument}, speed ${t.settings.speed}x, drone ${t.settings.drone ? 'on' : 'off'}.`);
+  else if (t.answer.right === false) lines.push('Nothing was played after the wrong answer.');
+  lines.push(`Learner's settings: chosen instrument ${t.settings.instrument} (the app rotates instruments once a lesson is going well), speed ${t.settings.speed}x, drone setting ${t.settings.drone ? 'on' : 'off'}.`);
   if (t.check.problems.length) lines.push(`Music check found: ${t.check.problems.join(' ')}`);
   return lines.join(' ');
 }

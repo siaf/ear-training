@@ -8,7 +8,7 @@ import { feedbackPlan, type FeedbackSound } from './lib/feedbackSounds';
 import { pickDetour } from './lib/detour';
 import * as Sentry from '@sentry/react';
 import { openQuestionSounds, resetSounds, setSoundPhase, takeQuestionSounds } from './lib/soundLog';
-import { checkTrace, renderTrace, traceSounds, type MusicTables, type QuestionTrace } from './lib/questionTrace';
+import { answerAfterSound, checkTrace, renderTrace, traceSounds, type MusicTables, type QuestionTrace } from './lib/questionTrace';
 import { clearTraces, queueTrace } from './lib/traceStore';
 import { stabilityAnswerLabel, stabilityPrompt } from './lib/stabilityRamp';
 import { nextRamp, startRamp, type StabilityRamp, type StabilityStep } from './lib/stabilityRamp';
@@ -471,6 +471,7 @@ export default function App() {
   const replayCountRef = useRef(0);
   const openTraceRef = useRef<{ question: Question; level: CurriculumLevel; shownAt: number; index: number; keyRoot: string; tonal: boolean } | null>(null);
   const answeredTraceRef = useRef<QuestionTrace | null>(null);
+  const answeredAtAudioRef = useRef<number | null>(null);
   const [rampResult, setRampResult] = useState<{ top: StabilityStep; last: 2 | 3 } | null>(null);
   // Timbre-rotation state. Engages mid-session once accuracy crosses the floor on a
   // not-yet-completed lesson. Reset on startSession.
@@ -912,7 +913,7 @@ export default function App() {
       mode: reviewSessionRef.current ? 'review' : interleaveSessionRef.current?.kind ?? 'lesson',
       index: open.index,
       key,
-      step: q.rampStep ? { at: q.rampStep, of: level.stabilityRamp ? 3 : 2 } : null,
+      step: q.rampStep ? { at: q.rampStep, of: level.stabilityRamp ? 3 : 2, ...(q.rampMove ? { moved: q.rampMove } : {}) } : null,
       asked: {
         prompt: q.visual?.prompt ?? (q.rampStep && level.stabilityRamp ? stabilityPrompt(q.rampStep) : q.responseMode === 'sing' ? 'Sing the note back' : 'What did you hear?'),
         options: options.map(label),
@@ -923,7 +924,10 @@ export default function App() {
         direction: q.intervalDirection,
         detail: traceDetail(q),
       },
-      answer: { given: given === null ? null : label(given), right, ms, replays: replayCountRef.current },
+      answer: {
+        given: given === null ? null : label(given), right, ms, replays: replayCountRef.current,
+        ...(given !== null && right === false ? { feedback: planFeedback(q, given)?.explain } : {}),
+      },
       heard: [],
       settings: { instrument: st.synth, speed: st.playbackSpeed ?? 1, drone: !!st.drone, notation },
       check: { checked: false, problems: [] },
@@ -932,9 +936,15 @@ export default function App() {
 
   // Sent when the learner moves on, so the trace has what they heard after answering too.
   const sendTrace = (base: QuestionTrace) => {
-    const trace: QuestionTrace = { ...base, heard: traceSounds(takeQuestionSounds()) };
+    const raw = takeQuestionSounds();
+    const trace: QuestionTrace = {
+      ...base,
+      heard: traceSounds(raw),
+      answer: { ...base.answer, after_sound_ms: base.answer.given === null ? null : answerAfterSound(raw, answeredAtAudioRef.current) },
+    };
+    answeredAtAudioRef.current = null;
     trace.check = checkTrace(trace, MUSIC_TABLES);
-    const text = renderTrace(trace);
+    const text = renderTrace(trace, MUSIC_TABLES);
     phCapture('question_trace', {
       trace_id: trace.id, level_id: trace.lesson.id, item: trace.asked.item, right: trace.answer.right,
       answered: trace.answer.given !== null, checked: trace.check.checked, check_ok: trace.check.problems.length === 0,
@@ -1343,6 +1353,23 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentQuestion?.id]);
+
+  // Local development only (never in a build): the question on screen and its answer buttons,
+  // for the simulated learner in e2e/sim/ that plays lessons like a person would.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const w = window as unknown as { __fifthsQuestion?: unknown };
+    w.__fifthsQuestion = currentQuestion
+      ? {
+          id: currentQuestion.id, type: currentQuestion.type, item: currentQuestion.itemType, correct: currentQuestion.correctAnswer,
+          step: currentQuestion.rampStep ?? null, responseMode: currentQuestion.responseMode ?? null, levelId: currentLevel.id,
+          root: currentQuestion.rootNote, keyRoot: currentScaleRoot, played: currentQuestion.playedNotes ?? [],
+          direction: currentQuestion.intervalDirection ?? null, presentation: currentQuestion.intervalPresentation ?? null,
+          instrument: audioEngine.getSynthType(), acousticSemis: currentQuestion.acousticSemis ?? null,
+          options: currentQuestion.visual?.choices?.map((c) => c.key) ?? (currentLevel.itemGroups ? Object.keys(currentLevel.itemGroups) : currentLevel.items),
+        }
+      : null;
+  }, [currentQuestion, currentLevel, currentScaleRoot]);
 
   const endSession = useCallback(() => {
     closeQuestionTrace();
@@ -1827,6 +1854,7 @@ export default function App() {
     // Its trace waits until the learner moves on (closeQuestionTrace), to include the feedback.
     if (openTraceRef.current && openTraceRef.current.question.id === currentQuestion.id) {
       answeredTraceRef.current = buildTrace(openTraceRef.current, answer, isCorrect, responseTime);
+      answeredAtAudioRef.current = audioEngine.audioNow();
       openTraceRef.current = null;
     }
     setSoundPhase('feedback');
