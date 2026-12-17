@@ -41,10 +41,11 @@ export function realizeDiatonicSequence(
   });
 }
 
-// Pick the starting scale-degree for question #idx in a session.
-// Cycles through degrees 1 .. (1 + 4 * transposeStep) so the phrase "climbs" per question.
+// Pick the starting scale-degree for question #idx in the current key (0 = the key's first).
+// Step 0 keeps every question on home (1). Otherwise the tune climbs per question, through
+// degrees 1 .. (1 + 4 * transposeStep), and wraps after five.
 export function sequenceStartDegreeForQuestion(idx: number, transposeStep: number): number {
-  // Wrap after 5 cycles to keep in a sane range; 0 → 1, 1 → 1+step, etc.
+  // 0 → 1, 1 → 1+step, etc.
   return 1 + (idx * transposeStep) % (5 * Math.max(1, transposeStep));
 }
 
