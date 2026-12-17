@@ -53,8 +53,12 @@ test('a lesson intro shows its mascot, which greets and plays a move when tapped
   await expect(host).toHaveAttribute('data-plays', '1', { timeout: 10_000 });
   await page.screenshot({ path: info.outputPath('intro.png') });
   await expect(mascot).not.toHaveClass(/anim-/, { timeout: 5000 });
-  await host.click();
-  await expect(host).toHaveAttribute('data-plays', '2');
+  // A tap in the moment after a move ends is ignored on purpose (the mascot is still busy for
+  // 150 ms), and under load the test can land there: tap again, as a person would.
+  await expect(async () => {
+    await host.click();
+    await expect(host).toHaveAttribute('data-plays', '2', { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 });
 
 test('the path screen draws the small mascots at their size', async ({ page }, info) => {
