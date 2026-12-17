@@ -475,10 +475,11 @@
     if (!n.week || !b.week) { el.textContent = '—'; return; }
     const val = (m, field, text) => mark('span', text, { 'data-source': 'growth_change', 'data-field': field, 'data-where': 'metric=' + m });
     const grew = Number(n.value) > Number(n.prev);
+    const same = Number(n.value) === Number(n.prev);
     const kept = b.change !== null && b.change >= 3;
     el.replaceChildren(
-      document.createTextNode(`${grew ? 'New learners grew' : 'New learners fell'} to `), val('new_learners', 'value', fmtN(n.value)),
-      document.createTextNode(` in the week of ${weekOf(n.week)}, from `), val('new_learners', 'prev', fmtN(n.prev)),
+      document.createTextNode(`${same ? 'New learners held at' : grew ? 'New learners grew to' : 'New learners fell to'} `), val('new_learners', 'value', fmtN(n.value)),
+      document.createTextNode(` in the week of ${weekOf(n.week)}, ${same ? 'the same as' : 'from'} `), val('new_learners', 'prev', fmtN(n.prev)),
       document.createTextNode(`. But only `), val('came_back_pct', 'value', b.value + '%'),
       document.createTextNode(` of the ${weekOf(b.week)} learners came back within a week (`), val('came_back_pct', 'prev', b.prev + '%'),
       document.createTextNode(` the week before), and `), val('habit_learners', 'value', fmtN(h.value)),

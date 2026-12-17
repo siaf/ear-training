@@ -107,39 +107,39 @@
   },
   {
    "period": "2026-12",
-   "site_visitors": 1232,
-   "app_visitors": 284,
-   "started_lesson": 233,
-   "finished_lesson": 145,
-   "lessons_completed": 960,
-   "practised_2_days": 19,
-   "saw_plans": 10,
-   "started_checkout": 1,
+   "site_visitors": 1574,
+   "app_visitors": 356,
+   "started_lesson": 294,
+   "finished_lesson": 185,
+   "lessons_completed": 1156,
+   "practised_2_days": 22,
+   "saw_plans": 13,
+   "started_checkout": 2,
    "bought": 0,
-   "signups": 62,
-   "confirmed": 62,
-   "signed_up_with_lesson": 60
+   "signups": 74,
+   "confirmed": 72,
+   "signed_up_with_lesson": 69
   },
   {
    "period": "all",
-   "site_visitors": 4742,
-   "app_visitors": 779,
-   "started_lesson": 492,
-   "finished_lesson": 312,
-   "lessons_completed": 2386,
-   "practised_2_days": 33,
-   "saw_plans": 36,
-   "started_checkout": 3,
+   "site_visitors": 5079,
+   "app_visitors": 848,
+   "started_lesson": 552,
+   "finished_lesson": 351,
+   "lessons_completed": 2582,
+   "practised_2_days": 35,
+   "saw_plans": 39,
+   "started_checkout": 4,
    "bought": 0,
-   "signups": 139,
-   "confirmed": 134,
-   "signed_up_with_lesson": 123
+   "signups": 151,
+   "confirmed": 144,
+   "signed_up_with_lesson": 132
   }
  ],
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-13T16:39:00Z"
+   "value": "2026-12-17T15:08:00Z"
   },
   {
    "label": "Leaves out",

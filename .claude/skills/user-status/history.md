@@ -170,3 +170,14 @@ One entry per check, newest last. Aggregates only: no names, emails or account i
 - Real-learner fact sheet (one learner, 92 questions): in All Seven Notes, 5 called unstable 6/9 and 2 called stable 6/9; Is It the Tonic: all 4 non-tonic notes in D# major called tonic.
 - Sentry: nothing new (one Supabase connection drop, archived mic refusals 24 events/11 people).
 - Dashboard not refreshed this check.
+
+## 2026-12-17 ~15:08 UTC (window since 2026-12-17 04:45 UTC, ~10 h, mostly US night)
+
+- Deploy in the window: app ddafb9d at 05:13 UTC (sung tunes and minor lessons in the primer's key, interval notes in the key).
+- Sign-ups (Supabase): 3, all confirmed, all iPhone; 151 accounts. Each did the first four foundation lessons (two also Match the Pitch), 05:10–07:52 UTC. Signed-in learners: 4 synced 25 lessons (72%). Returning: 1 learner (signed up 21 Nov), 8 lessons, 5 of them Pentachord (Major) at 10%: mostly skipped, quit 10 times. Nothing synced after 07:52 UTC.
+- Traffic (PostHog): 48 on fifths.io (Google into apps-to-sing-in-tune 7+, DuckDuckGo into Circle of Fifths 4), 12 in the app, 3 deep links, 4 finished a lesson (20 lessons). Plans 2, one checkout opened (Mac Chrome at 05:12 UTC, a minute before the deploy, no lessons: probably the owner), 0 purchases.
+- Traces: 164 in PostHog, 204 rows in Supabase; 0 music-check mismatches. Sung tunes now in the primer's key (A, F, G major seen). They still move up a degree per question, so some start off the tonic (G major: C–D–E–F#–G); by design, not the deploy.
+- Last 7×24 h vs the 7 before: Supabase sign-ups 24 vs 39, learners 33 vs 43, returning learners 12 vs 6; PostHog finished a lesson 85 vs 88, site 642 vs 719.
+- Growth (finished weeks): new learners 23, 60, 76, 76 (weeks of 16 Nov–7 Dec): flat last week; confirmed sign-ups 16, 27, 38, 28. Activation 54% both weeks. Habit 2, 10, 8. Retention: 30 Nov cohort 7 of 76 back within 7 days, 4 in week 2 (best week 2 yet); Supabase 8 of 38. Wall (30 days): 106 met, 34 signed up, 16 kept going, 56 left.
+- Sentry: new FIFTHS-WEB-2C "Invalid Refresh Token: Already Used", 1 event, 1 person, /path, 09:18 UTC.
+- Dashboard refreshed (all datasets; the 04:45 check's row added to checks.json too).

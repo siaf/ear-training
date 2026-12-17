@@ -190,5 +190,37 @@
   "checkouts": 1,
   "purchases": 0,
   "headline": "Growth paused: new learners flat (73 so far against 76), sign-ups and site visits down a little. Returning learners up (9 against 6). Stable or Unstable ends more runs of lessons than any other, and nobody who stopped there came back."
+ },
+ {
+  "checked_at": "2026-12-17T04:45:00Z",
+  "window": "3.5 days",
+  "signups": 9,
+  "confirmed": 7,
+  "learners": 10,
+  "lessons_synced": 140,
+  "returning_learners": 4,
+  "site_visitors": 321,
+  "app_visitors": 80,
+  "finished_lesson": 40,
+  "saw_plans": 3,
+  "checkouts": 0,
+  "purchases": 0,
+  "headline": "Question traces working (0 mismatches). Stable or Unstable in steps: 6 of 7 attempts passed. Found sung tunes asked in C after a primer in another key."
+ },
+ {
+  "checked_at": "2026-12-17T15:08:00Z",
+  "window": "10 h",
+  "signups": 3,
+  "confirmed": 3,
+  "learners": 4,
+  "lessons_synced": 25,
+  "returning_learners": 1,
+  "site_visitors": 48,
+  "app_visitors": 12,
+  "finished_lesson": 4,
+  "saw_plans": 2,
+  "checkouts": 1,
+  "purchases": 0,
+  "headline": "Quiet night hours after the in-key deploy: 3 iPhone sign-ups who each did the first five lessons; one returning learner gave up on Pentachord (mostly skipped). New learners last week flat (74 vs 76); returning learners up (12 vs 6, 7 days)."
  }
 ]
