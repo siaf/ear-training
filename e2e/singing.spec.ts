@@ -255,3 +255,46 @@ test('the microphone switches Safari to play-and-record only while it listens', 
   await page.getByRole('button', { name: 'skip question' }).click();
   await expect.poll(current).toBe('playback');
 });
+
+// Sung tunes (sing_sequence) start on the home note in the early lessons. The later "Up the
+// Scale" lessons start on home in each key, then climb a note a question. The question builder
+// used to read a stale question count, so tunes moved only when the key changed: a tune on the
+// 4th straight after a new key's scale, where learners gave up.
+test('sung tunes start on home early on, and climb a note a question in the later lessons', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  test.setTimeout(120_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await fakeMic(page, 1000); // a tone no tune asks for, so nothing matches
+  const voice = ['voice_match_pitch', 'voice_resting_tone', 'voice_step_up', 'voice_step_down', 'voice_skip_third'];
+  await seed(page, [...BASICS, ...voice], { voiceCheckedAt: 1 });
+
+  const PC: Record<string, number> = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+  const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+  type Trace = { lesson: { id: string }; key: { tonic: string }; asked: { correct: string } };
+  // The scale degree (1–7) each question's tune starts on, in its key.
+  const startDegrees = async (n: number) => {
+    const traces = () => sent(page, 'question_trace');
+    while ((await traces()).length < n) {
+      const skip = page.getByRole('button', { name: 'skip', exact: true });
+      await expect(skip).toBeVisible({ timeout: 20_000 });
+      const before = (await traces()).length;
+      await skip.click();
+      await page.getByRole('button', { name: 'next', exact: true }).click();
+      // Sent once the next question starts.
+      await expect.poll(async () => (await traces()).length, { timeout: 20_000 }).toBeGreaterThan(before);
+    }
+    return (await traces()).slice(0, n).map((e) => {
+      const t = e.trace as Trace;
+      const first = t.asked.correct.split(',')[0].replace(/-?\d+$/, '');
+      return MAJOR.indexOf((PC[first] - PC[t.key.tonic] + 12) % 12) + 1;
+    });
+  };
+
+  await openApp(page, '/?start=voice_step_up');
+  await pastIntro(page);
+  expect(await startDegrees(4)).toEqual([1, 1, 1, 1]); // across a key change, too (3 a key)
+
+  await openApp(page, '/?start=voice_thirds_moving'); // a fresh page: no traces yet
+  await pastIntro(page);
+  expect(await startDegrees(6)).toEqual([1, 2, 3, 4, 5, 1]); // five a key, then home in the next
+});

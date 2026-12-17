@@ -10,7 +10,9 @@ const PAGES = [
   { name: 'a listening tool', path: '/tools/interval-ear-trainer/', mascot: 'noir', view: 'bust' },
   { name: 'a reading tool', path: '/tools/treble-clef-notes/', mascot: 'fable', view: 'bust' },
   // The same mascot as the lesson's preview picture (mascotForPalette).
-  { name: 'a lesson page', path: '/lessons/harmonic-fourths-fifths-and-octaves/', mascot: 'fable', view: 'full' },
+  // A first lesson: each lesson's mascot follows its place in the curriculum, so a lesson added
+  // earlier on the path changes the mascots of those after it.
+  { name: 'a lesson page', path: '/lessons/higher-or-lower/', mascot: 'fable', view: 'full' },
 ];
 
 /** Scroll the mascot into view (it loads as it nears the screen) and return its drawing. */

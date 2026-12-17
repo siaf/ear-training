@@ -1099,8 +1099,12 @@ export default function App() {
           // random key, so learners were asked to sing against the key they'd heard (Dec 2026).
           // The tonic goes within a tritone of C in the singer's octave, to stay in their range.
           const keyRoot = getLessonConfig(level).establishTonality ? currentScaleRoot : (level.sequenceKeyRoot ?? 'C');
-          const transposeStep = level.sequenceTransposeStep ?? 1;
-          const startDegree = sequenceStartDegreeForQuestion(stats.totalQuestions, transposeStep);
+          // Home first in every key; lessons with a transpose step then climb a degree a question.
+          // Counted within the key from the fresh question count (the render's `stats` is stale
+          // here, which used to move the tune only when the key changed: 4th, 2nd, 5th…).
+          const transposeStep = level.sequenceTransposeStep ?? 0;
+          const indexInKey = totalQuestions % getLessonConfig(level).questionsPerKey;
+          const startDegree = sequenceStartDegreeForQuestion(indexInKey, transposeStep);
           const baseOctave = VOICE_RANGE_BASE_OCTAVE[settings.voiceRange ?? DEFAULT_VOICE_RANGE];
           const keyOctave = ['F#', 'G', 'G#', 'A', 'A#', 'B'].includes(keyRoot) ? baseOctave - 1 : baseOctave;
           const sequence = realizeDiatonicSequence(keyRoot, scale, startDegree, shape, keyOctave);

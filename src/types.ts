@@ -213,7 +213,7 @@ export interface CurriculumLevel {
   sequenceShape?: number[]; // Scale-step offsets from the start degree. e.g. [0, 1, 0, -1, 0] = up-step, back, down-step, back.
   sequenceScale?: DiatonicScale; // Scale to walk. Defaults to 'major'.
   sequenceKeyRoot?: string; // Tonic of the key, e.g. 'C'. Defaults to 'C'.
-  sequenceTransposeStep?: number; // Scale-steps to shift start degree between questions. Defaults to 1.
+  sequenceTransposeStep?: number; // Scale-steps the tune's first note climbs per question within a key, starting from home each new key. Defaults to 0: every question starts on home.
   // --- Cadences / progressions / jazz harmony ---
   cadenceMode?: 'major' | 'minor'; // For type='cadence'. Defaults to 'major'.
   inversionKind?: InversionKind; // For type='inversion'. Defaults to 'triad'.
