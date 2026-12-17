@@ -773,7 +773,7 @@ class AudioEngine {
   }
 
   // Tonality reference: play major scale up and down
-  async playMajorScaleReference(rootNote: string = 'C', octave: number = 4): Promise<{ notes: string[]; duration: number }> {
+  async playMajorScaleReference(rootNote: string = 'C', octave: number = 4, minor = false): Promise<{ notes: string[]; duration: number }> {
     await this.initialize();
     
     if (this.isPlaying) {
@@ -784,7 +784,9 @@ class AudioEngine {
     
     this.isPlaying = true;
     
-    const scale = MODES.ionian; // Major scale
+    // The key's own scale: natural minor for minor-key lessons, so the primer sets the same
+    // key the questions are in (a major primer before minor questions, fixed Dec 2026).
+    const scale = minor ? MODES.aeolian : MODES.ionian;
     
     // Build ascending scale with proper octave handling
     const notesUp = scale.map(semitones => {
@@ -805,7 +807,7 @@ class AudioEngine {
     const notesDown = fullScaleUp.slice(0, -1).reverse();
     const allNotes = [...fullScaleUp, ...notesDown];
     
-    console.log(`🎹 Playing ${rootNote} Major Scale (up & down):`, allNotes);
+    console.log(`🎹 Playing ${rootNote} ${minor ? 'minor' : 'major'} scale (up & down):`, allNotes);
     
     // Play scale ascending and descending
     const noteDelay = this.getAdjustedTime(0.25);

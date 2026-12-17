@@ -144,6 +144,8 @@ SELECT timestamp, properties.text FROM events
 WHERE event = 'question_trace' AND person_id = '<person_id>' AND timestamp >= now() - INTERVAL 30 DAY ORDER BY timestamp
 ```
 
+**Traces that don't measure the learner:** before the app deploy of 2026-12-17, the 11 sing-a-tune lessons (`voice_step_up` … `voice_scale_minor`) set a random key and then asked for a tune in C, and the minor-key lessons (`scale_degree_minor`, `scale_degree_minor_triads`, `scale_degree_minor_7ths`, `voice_pentachord_minor`, `voice_scale_minor`) played a major primer. Leave those lessons' earlier traces and scores out of learner reports and lesson comparisons.
+
 Signed-in learners' traces are also in Supabase: `select asked_at, level_id, correct, text from public.question_traces where user_id = '…' order by asked_at`. Read the `text` lines to find a learner's gaps (which items, keys, steps or registers they miss, whether replays help) or a lesson's (an item nobody gets, a step that's too big). Quote traces in reports only as aggregates or with no ids.
 
 ## 5. Sentry (org `ketabian-llc`, project `fifths-web`)

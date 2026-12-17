@@ -156,3 +156,17 @@ One entry per check, newest last. Aggregates only: no names, emails or account i
 - `no_sound_hint_shown`: 98 times for 34 people (branch sound-hint-first-lesson still not deployed). Mic: 10 people refused or blocked it, 5 tapped "ask again" (1 then sang); 7 heard nothing at some point, 6 of whom matched notes anyway.
 - Sentry (7 days): only Supabase connection drops (WEB-28 3 events, WEB-2A recurred, new WEB-2B), plus archived mic refusals (15 by 8) and silent mics (9 by 9). WEB-29 (vocal range tool) not seen again.
 - Dashboard refreshed (local file, all datasets).
+
+## 2026-12-17 ~04:45 UTC (window since 2026-12-13 16:39 UTC, ~3.5 days)
+
+- No deploys in the window after 13 Dec (app 9ea7671 live since 13 Dec 20:48 UTC: question traces with timing, Stable or Unstable steps, harmonic 4ths/5ths steps; site a137655).
+- Sign-ups (Supabase): 9, 7 confirmed; 148 accounts. Signed-in learners: 10 synced 140 lessons (79%). Returning: 4 learners, 29 lessons; a day 14–16 Dec: 1, 4, 2.
+- Traffic (PostHog, window vs the 3.5 days before): 321 people on fifths.io (329), 80 in the app (78), 40 finished a lesson (45), 176 lessons finished (232), 7 confirmed sign-ups (13). Plans 3, checkouts 0, purchases 0.
+- Question traces: 1,279 in PostHog from 46 people, 1,296 rows in Supabase from 10 signed-in learners; 0 music-check mismatches; no question_trace_mismatch in Sentry.
+- Stable or Unstable (steps): 5 people started, 6 of 7 finished attempts passed, all reached step 3 (before: 12 of 32 passed first try). Step 3 accuracy: 1 7/7, 2 5/8, 7 6/9.
+- Harmonic 4ths & 5ths (steps): 4 people, 1 passed; one learner did most of it: step 1 ~78%, step 2 29–50%, 10 steps up and 7 down.
+- Lesson links: apps-to-sing-in-tune still the main one (25 deep-link starts, 16 finished a lesson). Circle of Fifths prompt shown to 25, 2 clicked, 0 finished. The Interval Ear Trainer's round-end button still starts the harmonic lesson (missed on 13 Dec).
+- BUG found in traces: all 11 sing-a-tune lessons (voice_step_up … voice_scale_minor) play a scale primer in a random key, then ask for the tune in C major (sequenceKeyRoot 'C'), e.g. D major scale then sing C4–D4–C4. One learner skipped 19 of 22 Step Up questions; Step Up 25% this window.
+- Real-learner fact sheet (one learner, 92 questions): in All Seven Notes, 5 called unstable 6/9 and 2 called stable 6/9; Is It the Tonic: all 4 non-tonic notes in D# major called tonic.
+- Sentry: nothing new (one Supabase connection drop, archived mic refusals 24 events/11 people).
+- Dashboard not refreshed this check.

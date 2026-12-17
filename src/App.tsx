@@ -171,24 +171,31 @@ function resolvePrimerKind(level: CurriculumLevel): PrimerKind {
  * Play the primer for a key root and return the duration in seconds the caller
  * should wait before unlocking input. Returns 0 when no primer should play.
  */
-async function playPrimer(rootNote: string, kind: PrimerKind): Promise<number> {
+/** Lessons whose questions are in a minor key, so their primer must be minor too. */
+export function isMinorLesson(level: CurriculumLevel): boolean {
+  return level.context === 'natural_minor' || level.context === 'minor_triads' || level.context === 'minor_7ths'
+    || level.sequenceScale === 'natural_minor';
+}
+
+async function playPrimer(rootNote: string, kind: PrimerKind, minor = false): Promise<number> {
+  const mode = minor ? 'minor' : 'major';
   switch (kind) {
     case 'none':
       return 0;
     case 'scale': {
-      const { duration } = await audioEngine.playMajorScaleReference(rootNote, 4);
+      const { duration } = await audioEngine.playMajorScaleReference(rootNote, 4, minor);
       return duration;
     }
     case 'cadence': {
       // I-IV-V-I authentic cadence — Krumhansl establishes a key faster than scale alone.
-      await audioEngine.playCadence(rootNote, 'authentic', 'major');
+      await audioEngine.playCadence(rootNote, 'authentic', mode);
       // playChordSequence uses ~0.75s per chord × 4 chords = ~3s; mark a similar wait.
       return 3.0;
     }
     case 'cadence_then_scale': {
-      await audioEngine.playCadence(rootNote, 'authentic', 'major');
+      await audioEngine.playCadence(rootNote, 'authentic', mode);
       await new Promise((r) => setTimeout(r, 3000));
-      const { duration } = await audioEngine.playMajorScaleReference(rootNote, 4);
+      const { duration } = await audioEngine.playMajorScaleReference(rootNote, 4, minor);
       return duration;
     }
     case 'drone': {
@@ -903,7 +910,7 @@ export default function App() {
     const keyed = q.type === 'scale_degree' && (q.context === 'major' || q.context === 'natural_minor');
     const key = keyed
       ? { tonic: q.rootNote, scale: q.context as string }
-      : open.tonal ? { tonic: open.keyRoot, scale: q.context === 'natural_minor' ? 'natural_minor' : 'major' } : null;
+      : open.tonal ? { tonic: open.keyRoot, scale: isMinorLesson(level) ? 'natural_minor' : 'major' } : null;
     return {
       v: 1,
       id: `${traceSessionRef.current}:${open.index}`,
@@ -1088,11 +1095,15 @@ export default function App() {
         } else if (level.acousticKind === 'sing_sequence') {
           const shape = level.sequenceShape ?? [0, 1, 0, -1, 0];
           const scale = level.sequenceScale ?? 'major';
-          const keyRoot = level.sequenceKeyRoot ?? 'C';
+          // In the key the primer just played. These used to be fixed in C after a scale in a
+          // random key, so learners were asked to sing against the key they'd heard (Dec 2026).
+          // The tonic goes within a tritone of C in the singer's octave, to stay in their range.
+          const keyRoot = getLessonConfig(level).establishTonality ? currentScaleRoot : (level.sequenceKeyRoot ?? 'C');
           const transposeStep = level.sequenceTransposeStep ?? 1;
           const startDegree = sequenceStartDegreeForQuestion(stats.totalQuestions, transposeStep);
           const baseOctave = VOICE_RANGE_BASE_OCTAVE[settings.voiceRange ?? DEFAULT_VOICE_RANGE];
-          const sequence = realizeDiatonicSequence(keyRoot, scale, startDegree, shape, baseOctave);
+          const keyOctave = ['F#', 'G', 'G#', 'A', 'A#', 'B'].includes(keyRoot) ? baseOctave - 1 : baseOctave;
+          const sequence = realizeDiatonicSequence(keyRoot, scale, startDegree, shape, keyOctave);
           itemType = `seq_${startDegree}`;
           correctAnswer = sequence.join(',');
           playedNotes = await audioEngine.playSequence(sequence);
@@ -1248,7 +1259,7 @@ export default function App() {
       // user's weak items appear more often AND we don't repeat the same item back-to-back),
       // then choose a root for that type from the diatonic list.
       const chosenType = pickItem(level.items);
-      const diatonicItems = filterDiatonicItems(level.items, level.type, currentScaleRoot, level.scaleDegrees);
+      const diatonicItems = filterDiatonicItems(level.items, level.type, currentScaleRoot, level.scaleDegrees, level.intervalDirection === 'descending' ? 'descending' : 'ascending');
       const matching = diatonicItems.filter((d) => d.type === chosenType);
       const pick = matching.length > 0
         ? matching[Math.floor(Math.random() * matching.length)]
@@ -1517,7 +1528,7 @@ export default function App() {
           setIsPlayingScale(true);
           try {
             setSoundPhase('primer');
-            const duration = await playPrimer(roots[0], primerKind);
+            const duration = await playPrimer(roots[0], primerKind, isMinorLesson(currentLevel));
             await new Promise((r) => setTimeout(r, duration * 1000 + 500));
           } finally {
             setIsPlayingScale(false);
@@ -1553,12 +1564,15 @@ export default function App() {
             setLastKeyChangeQuestion(stats.totalQuestions);
             setCurrentScaleRoot(newRoot);
             if (skipPreamble) {
+              // Let the next pass build the question, once the new key has reached it: building
+              // it now used the old key while the app recorded the new one.
               scaleLockRef.current = false;
+              return;
             } else {
               setIsPlayingScale(true);
               try {
                 setSoundPhase('primer');
-                const duration = await playPrimer(newRoot, primerKind);
+                const duration = await playPrimer(newRoot, primerKind, isMinorLesson(currentLevel));
                 await new Promise((r) => setTimeout(r, duration * 1000 + 500));
               } finally {
                 setIsPlayingScale(false);

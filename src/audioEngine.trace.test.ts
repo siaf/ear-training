@@ -119,6 +119,35 @@ describe('the music check', () => {
     }
   });
 
+  it('keeps the minor-key primers in the minor key', async () => {
+    for (const tonic of NOTES) {
+      setSoundPhase('primer');
+      audioEngine.stopAll();
+      await audioEngine.playMajorScaleReference(tonic, 4, true);
+      await audioEngine.playCadence(tonic, 'authentic', 'minor');
+      setSoundPhase('question');
+      openQuestionSounds();
+      const t = trace('scale_degree', '', { key: { tonic, scale: 'natural_minor' } });
+      const root = NOTES.indexOf(tonic);
+      // Natural minor, plus the raised 7th of the cadence's V chord.
+      const allowed = new Set([...MODES.aeolian, 11].map((s) => NOTES[(root + s) % 12]));
+      const played = new Set(t.heard.flatMap((h) => h.notes.map((n) => n.replace(/-?\d+$/, ''))));
+      expect(played.size, tonic).toBeGreaterThan(5);
+      expect([...played].filter((n) => !allowed.has(n)), tonic).toEqual([]);
+      expect(checkTrace(t, TABLES).problems, tonic).toEqual([]);
+    }
+  });
+
+  it('flags a major primer before a minor-key question', async () => {
+    setSoundPhase('primer');
+    audioEngine.stopAll();
+    await audioEngine.playMajorScaleReference('C', 4);
+    setSoundPhase('question');
+    openQuestionSounds();
+    expect(checkTrace(trace('scale_degree', '', { key: { tonic: 'C', scale: 'natural_minor' } }), TABLES).problems.join(' '))
+      .toMatch(/primer played E4, A4, outside C natural_minor/);
+  });
+
   it('catches a question played in the wrong key', async () => {
     setSoundPhase('question'); openQuestionSounds();
     await audioEngine.playScaleDegree('D', 0, 'major', { overTonicChord: true, stabilityStep: 3 });

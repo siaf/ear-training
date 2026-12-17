@@ -95,4 +95,21 @@ describe('interval lessons', () => {
     const asked = filterDiatonicItems(all, 'interval', 'C').map((x) => x.type);
     expect(asked.sort()).toEqual(all.slice().sort());
   });
+
+  it('picks interval roots whose other note is in the key too, up and down', () => {
+    const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const SEMIS: Record<string, number> = { minor_2nd: 1, major_2nd: 2, minor_3rd: 3, major_3rd: 4, perfect_4th: 5, tritone: 6, perfect_5th: 7, minor_6th: 8, major_6th: 9, minor_7th: 10, major_7th: 11, octave: 12 };
+    for (const key of NOTES) {
+      const inKey = new Set([0, 2, 4, 5, 7, 9, 11].map((s) => (NOTES.indexOf(key) + s) % 12));
+      for (const dir of ['ascending', 'descending'] as const) {
+        for (let i = 0; i < 20; i++) {
+          for (const { root, type } of filterDiatonicItems(Object.keys(SEMIS), 'interval', key, undefined, dir)) {
+            const other = (((NOTES.indexOf(root) + (dir === 'descending' ? -SEMIS[type] : SEMIS[type])) % 12) + 12) % 12;
+            expect(inKey.has(NOTES.indexOf(root)), `${key} ${type} ${dir} root ${root}`).toBe(true);
+            expect(inKey.has(other), `${key} ${type} ${dir} from ${root}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
 });

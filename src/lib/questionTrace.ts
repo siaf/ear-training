@@ -129,11 +129,21 @@ export function checkTrace(t: QuestionTrace, m: MusicTables): { checked: boolean
   const primer = pitched(t.heard, 'primer');
   if (primer.length && scale && tonicPc !== null) {
     checked = true;
-    const inKey = new Set(scale.map((s) => (tonicPc + s) % 12));
+    // In a minor key the cadence's V chord raises the 7th (harmonic minor), as it should.
+    const inKey = new Set([...scale, ...(scale === m.minor ? [11] : [])].map((s) => (tonicPc + s) % 12));
     const outside = [...new Set(primer.flatMap((s) => s.notes).filter((n) => !inKey.has(pc(n)!)))];
     if (outside.length) problems.push(`The primer played ${outside.join(', ')}, outside ${t.key!.tonic} ${t.key!.scale}.`);
   }
   if (!q.length) return { checked, problems };
+
+  // A tune to sing back must be in the key that was just set (the sing-a-tune lessons once
+  // set a random key and then asked for a tune in C).
+  if (t.asked.detail?.response === 'sing' && scale && tonicPc !== null && t.key) {
+    checked = true;
+    const inKey = new Set(scale.map((s) => (tonicPc + s) % 12));
+    const outside = [...new Set(q.flatMap((s) => s.notes).filter((n) => !inKey.has(pc(n)!)))];
+    if (outside.length) problems.push(`The tune to sing had ${outside.join(', ')}, outside ${t.key.tonic} ${t.key.scale.replace('_', ' ')}.`);
+  }
 
   const type = t.lesson.type;
   const item = t.asked.item;

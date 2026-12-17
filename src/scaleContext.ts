@@ -76,11 +76,17 @@ export function getDiatonicSevenths(rootNote: string): Array<{ root: string; typ
 }
 
 // Filter items to only include diatonic ones
+const INTERVAL_SEMIS: Record<string, number> = {
+  minor_2nd: 1, major_2nd: 2, minor_3rd: 3, major_3rd: 4, perfect_4th: 5, tritone: 6,
+  perfect_5th: 7, minor_6th: 8, major_6th: 9, minor_7th: 10, major_7th: 11, octave: 12,
+};
+
 export function filterDiatonicItems(
   items: string[],
   questionType: string,
   scaleRoot: string,
-  scaleDegrees?: number[]
+  scaleDegrees?: number[],
+  direction: 'ascending' | 'descending' = 'ascending',
 ): Array<{ root: string; type: string }> {
   const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   const rootIndex = notes.indexOf(scaleRoot);
@@ -95,10 +101,16 @@ export function filterDiatonicItems(
     const diatonicIntervals = getDiatonicIntervals();
     const validIntervals = items.filter(item => diatonicIntervals.includes(item));
     
-    return validIntervals.map(type => ({
-      root: allowedRoots[Math.floor(Math.random() * allowedRoots.length)],
-      type,
-    }));
+    // A root whose other note is in the key too, so the interval doesn't step outside the
+    // key the lesson just set (a 5th up from B in C# major used to play G natural, Dec 2026).
+    // Lessons limited to roots with no such interval (a minor 3rd on the tonic) keep their roots.
+    const inKey = new Set(MAJOR_SCALE.map((s) => (rootIndex + s) % 12));
+    return validIntervals.map(type => {
+      const semis = INTERVAL_SEMIS[type] ?? 0;
+      const fits = allowedRoots.filter((r) => inKey.has((((notes.indexOf(r) + (direction === 'descending' ? -semis : semis)) % 12) + 12) % 12));
+      const pool = fits.length ? fits : allowedRoots;
+      return { root: pool[Math.floor(Math.random() * pool.length)], type };
+    });
   } else if (questionType === 'triad') {
     const diatonicTriads = getDiatonicTriads(scaleRoot);
     // Filter by both type and scale degree
