@@ -56,7 +56,8 @@ interface Props {
   playbackSpeed: number;
   maxQuestions: number;
   questionsPerKey: number;
-  establishTonality: boolean;
+  /** The key the learner just heard, for its label and the scale reference; null when none was set. */
+  keyMode: 'major' | 'minor' | null;
   singDifficulty?: SingDifficulty;
   /** This learner's own singing allowance while it's wider than the lessons' (singCoach.ts). */
   singPersonalCents?: number | null;
@@ -150,7 +151,7 @@ export default function Practice({
   playbackSpeed,
   maxQuestions,
   questionsPerKey,
-  establishTonality,
+  keyMode,
   singDifficulty,
   singPersonalCents = null,
   singHeadphones = false,
@@ -491,7 +492,7 @@ export default function Practice({
           gap: 4,
         }}
       >
-        {establishTonality && (
+        {keyMode && (
           <div
             style={{
               fontSize: mobile ? 13 : 14,
@@ -499,7 +500,7 @@ export default function Practice({
               letterSpacing: 0.3,
             }}
           >
-            in <b style={{ color: 'var(--ink-1)', fontWeight: 700 }}>{currentScaleRoot} major</b>
+            in <b style={{ color: 'var(--ink-1)', fontWeight: 700 }}>{currentScaleRoot} {keyMode}</b>
           </div>
         )}
         {/* Scale-play progress strip */}
@@ -1407,17 +1408,17 @@ export default function Practice({
             </div>
 
             {/* Scale reference — only meaningful for tonal lessons */}
-            {establishTonality && (
+            {keyMode && (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ fontSize: 14, color: 'var(--ink-1)', fontWeight: 600 }}>scale reference</div>
                 <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-                  replay {currentScaleRoot} major
+                  replay {currentScaleRoot} {keyMode}
                 </div>
               </div>
               <button
                 onClick={() => {
-                  if (!isPlayingScale) audioEngine.playMajorScaleReference(currentScaleRoot, 4);
+                  if (!isPlayingScale) audioEngine.playMajorScaleReference(currentScaleRoot, 4, keyMode === 'minor');
                 }}
                 disabled={isPlayingScale}
                 style={{

@@ -979,6 +979,10 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
         scaleDegrees: [0],
         unlockRequirement: 80,
         description: 'Learn major and minor thirds from the root note',
+        // No key first: after a major scale, the minor 3rd's top note is the one outside it,
+        // so "sounds out of place" gave the answer away. A fresh starting note every question.
+        primerKind: 'none',
+        questionsPerKey: 1,
         segmentId: 'chords',
         prerequisites: ['scale_degree_major_1'],
       },
@@ -989,7 +993,10 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
         items: ['minor_3rd', 'major_3rd'],
         scaleDegrees: [4],
         unlockRequirement: 80,
-        description: 'Practice thirds from the 5th scale degree',
+        description: 'Practice major and minor thirds from new starting notes',
+        // No key first, as in Tonic Major vs Minor Thirds: the minor 3rd on the 5th leaves the key.
+        primerKind: 'none',
+        questionsPerKey: 1,
         segmentId: 'chords',
         prerequisites: ['level_1'],
       },

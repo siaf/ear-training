@@ -211,6 +211,8 @@ async function playPrimer(rootNote: string, kind: PrimerKind, minor = false): Pr
 
 interface LessonConfig {
   establishTonality: boolean;
+  /** The learner hears the key (a primer, or a lesson whose sound sets its own): its label shows and traces record it. */
+  keyHeard: boolean;
   maxQuestions: number;
   questionsPerKey: number;
 }
@@ -229,14 +231,15 @@ function getLessonConfig(level: CurriculumLevel): LessonConfig {
   const sizedDefault = Math.min(14, Math.max(6, effectiveItemCount * 4));
   if (!establishTonality) {
     const maxQuestions = level.maxQuestions ?? sizedDefault;
-    return { establishTonality: false, maxQuestions, questionsPerKey: maxQuestions };
+    return { establishTonality: false, keyHeard: false, maxQuestions, questionsPerKey: maxQuestions };
   }
   const maxQuestions = level.maxQuestions ?? sizedDefault;
   // For tonal lessons with very small item sets, drop questionsPerKey from 5 → 3
   // so a single key block doesn't compound the repetition feel.
   const sizedQpK = effectiveItemCount <= 2 ? 3 : 5;
   const questionsPerKey = level.questionsPerKey ?? sizedQpK;
-  return { establishTonality: true, maxQuestions, questionsPerKey };
+  const keyHeard = resolvePrimerKind(level) !== 'none' || SELF_KEYED_TYPES.has(level.type);
+  return { establishTonality: true, keyHeard, maxQuestions, questionsPerKey };
 }
 
 function resolveGroupedAnswer(item: string, itemGroups?: Record<string, string[]>): string {
@@ -1360,7 +1363,7 @@ export default function App() {
     if (!currentQuestion || openTraceRef.current?.question.id === currentQuestion.id || answeredTraceRef.current) return;
     openTraceRef.current = {
       question: currentQuestion, level: currentLevel, shownAt: Date.now(), index: ++traceIndexRef.current,
-      keyRoot: currentScaleRoot, tonal: lessonCfg.establishTonality,
+      keyRoot: currentScaleRoot, tonal: lessonCfg.keyHeard,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentQuestion?.id]);
@@ -2102,7 +2105,7 @@ export default function App() {
         // Review, mixed and custom sessions run for their queue, not the source lesson's length.
         maxQuestions={reviewSession?.queue.length ?? interleaveSession?.queue.length ?? lessonCfg.maxQuestions}
         questionsPerKey={lessonCfg.questionsPerKey}
-        establishTonality={lessonCfg.establishTonality}
+        keyMode={lessonCfg.keyHeard ? (isMinorLesson(currentLevel) ? 'minor' : 'major') : null}
         singDifficulty={settings.singDifficulty}
         degreeNotation={settings.degreeNotation}
         onSkipSinging={canSkipSinging ? () => handleSkipSinging('practice') : undefined}
