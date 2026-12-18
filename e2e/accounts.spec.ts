@@ -457,3 +457,26 @@ test('a new singer who signs in keeps singing first', async ({ page }) => {
   await page.waitForTimeout(1500); // after the account's progress has arrived
   expect(await singingSettings(page)).toEqual({ first: true, from: 'link' });
 });
+
+// Someone who came to sing reaches Step Up, their first sung tune, before the wall.
+test('a learner who came to sing gets a third lesson before the sign-in wall', async ({ page }) => {
+  const singer = (done: string[]) => page.addInitScript((completedLevels) => {
+    if (localStorage.getItem('fifths.v1')) return;
+    localStorage.setItem('fifths.v1', JSON.stringify({ hasOnboarded: true, hasEverPracticed: true, completedLevels, settings: { singingFirst: true, singingFirstFrom: 'link', voiceCheckedAt: 1 } }));
+  }, done);
+  await singer(['voice_match_pitch', 'voice_resting_tone']);
+  await openApp(page, `${ACCOUNTS_APP}/path`);
+  await page.getByRole('button', { name: /continue/i }).first().click();
+  await expect(page).toHaveURL(/practice/);
+  await expect(page.getByText('Step Up').first()).toBeVisible();
+  await expect(wall(page)).toBeHidden();
+
+  // After the third, the wall as for everyone.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('fifths.v1') ?? '{}');
+    localStorage.setItem('fifths.v1', JSON.stringify({ ...s, completedLevels: [...s.completedLevels, 'voice_step_up'] }));
+  });
+  await page.goto(`${ACCOUNTS_APP}/path`);
+  await page.getByRole('button', { name: /continue/i }).first().click();
+  await expect(wall(page)).toContainText('Save your progress to keep going.');
+});

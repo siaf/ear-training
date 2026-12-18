@@ -83,6 +83,10 @@ const SIGNUP_PROMPTED_KEY = 'fifths.signupPrompted';
  * PostHog dashboard (signin_gate_shown, fifths_signup, auth_sheet_dismissed).
  */
 export const ANON_LESSON_LIMIT = 2;
+// Learners who came to sing get one more, so the wall comes after Step Up, their first sung
+// tune, rather than straight after Find Home (three of 11 singers followed in Dec 2026 left there).
+export const SINGER_ANON_LESSON_LIMIT = 3;
+const anonLessonLimit = (s: SettingsState) => (s.singingFirst ? SINGER_ANON_LESSON_LIMIT : ANON_LESSON_LIMIT);
 
 /**
  * Free learners see what Pro adds on the results screen once a day, after this many sessions
@@ -765,7 +769,7 @@ export default function App() {
   // progress first, then carries on with what they asked for. Only once the app knows they're
   // signed out ('signed_out'), so a signed-in learner never sees it while the page loads, and
   // never where accounts are off.
-  const needsAccount = syncState === 'signed_out' && completedLevels.length >= ANON_LESSON_LIMIT;
+  const needsAccount = syncState === 'signed_out' && completedLevels.length >= anonLessonLimit(settings);
   const signInFirst = useCallback(
     (action: () => void, trigger: string): void => {
       if (!needsAccount) { action(); return; }
@@ -828,7 +832,7 @@ export default function App() {
     if (linked && isSingOnlyLevel(linked) && completedLevels.length === 0) preferSinging('link');
     rememberPath(deepLinkStart);
     // Past the free lessons, wait to learn whether they're signed in (effect below).
-    if (supabaseEnabled() && completedLevels.length >= ANON_LESSON_LIMIT) { deferredStartRef.current = deepLinkStart; return; }
+    if (supabaseEnabled() && completedLevels.length >= anonLessonLimit(settingsRef.current)) { deferredStartRef.current = deepLinkStart; return; }
     void startSession(deepLinkStart, { deferAudio: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
