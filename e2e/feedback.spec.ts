@@ -391,10 +391,10 @@ for (const c of FEEDBACK_CASES) {
     await expect(page.getByRole('button', { name: /right$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /yours$/ })).toBeVisible();
     const want = c.heard(q, wrong);
-    const count = typeof want === 'function' ? 4 : want.flat().length;
     const afterAnswer = await started(page);
-    await expect.poll(() => started(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(afterAnswer + count);
-    await page.waitForTimeout(500);
+    await expect.poll(() => started(page), { timeout: 5_000 }).toBeGreaterThan(afterAnswer + 2);
+    // Every plan lasts under about 5 s, starting 0.6 s after the answer.
+    await page.waitForTimeout(6500);
     await page.keyboard.press('Enter'); // next: the trace goes when the next question starts
 
     type Ev = { event: string; level_id: string; text: string; trace: { heard: Heard[]; check: { problems: string[] } } };
@@ -410,3 +410,35 @@ for (const c of FEEDBACK_CASES) {
     expect(sent.trace.check.problems).toEqual([]);
   });
 }
+
+// A tap on a "hear" button while a sound is still playing waits for it: the two used to
+// sound over each other (a major and a minor 3rd 0.2 s apart in learners' traces).
+test('a sound tapped during the automatic comparison waits for the one playing', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await openApp(page, '/?start=int_melodic_4ths_5ths_asc', ['found_higher_lower', 'found_same_diff', 'found_beating', 'found_consonance', 'int_harmonic_5ths_octaves', 'int_harmonic_4ths_5ths']);
+  await pastIntro(page);
+  await expect(page.getByLabel('Replay')).toBeEnabled({ timeout: 30_000 });
+  const q = (await shown(page)) as unknown as Asked;
+  const wrong = q.options.find((o) => o !== q.correct)!;
+  await page.keyboard.press(String(q.options.indexOf(wrong) + 1));
+  await page.keyboard.press('Enter');
+
+  // While the right interval plays (from 0.6 s after the answer, for 2.5 s), ask for yours.
+  const yours = page.getByRole('button', { name: /yours$/ });
+  await expect(yours).toBeVisible();
+  await page.waitForTimeout(1200);
+  await yours.click();
+  await page.waitForTimeout(4000);
+  await page.keyboard.press('Enter');
+
+  type Ev = { event: string; trace: { heard: (Heard & { t: number; dur: number })[] } };
+  const traceOf = async () => (await page.evaluate(() => (window as unknown as { __fifthsEvents: Ev[] }).__fifthsEvents))
+    .find((e) => e.event === 'question_trace');
+  await expect.poll(async () => !!(await traceOf()), { timeout: 30_000 }).toBe(true);
+  const after = (await traceOf())!.trace.heard.filter((h) => h.phase === 'feedback' && h.instrument !== 'chime');
+  // The right interval's two notes, then yours: its first note only once the right one has finished.
+  expect(after.length).toBe(4);
+  const rightEnds = Math.max(after[0].t + after[0].dur, after[1].t + after[1].dur);
+  expect(after[2].t).toBeGreaterThanOrEqual(rightEnds - 0.05);
+});
