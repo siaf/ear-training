@@ -429,10 +429,11 @@ test('sung tunes sit around the note the learner hummed', async ({ page, browser
   const midi = (n: string) => { const m = /^([A-G]#?)(-?\d+)$/.exec(n)!; return 12 * (Number(m[2]) + 1) + PC[m[1]]; };
   for (const t of await traces()) {
     const notes = (t.trace as { asked: { correct: string } }).asked.correct.split(',');
-    // Around G3 (55): from a few notes under it to a few over, never in octave 2.
+    // Around G3 (55), where a hum sits near the bottom of a voice: from a few notes under it
+    // to an octave over (a tune's middle goes nearest B3, a 3rd above), never in octave 2.
     for (const n of notes) {
       expect(midi(n)).toBeGreaterThanOrEqual(midi('D3'));
-      expect(midi(n)).toBeLessThanOrEqual(midi('E4'));
+      expect(midi(n)).toBeLessThanOrEqual(midi('G4'));
     }
   }
 });
