@@ -223,6 +223,22 @@
    "checkouts": 1,
    "purchases": 0,
    "headline": "Quiet night hours after the in-key deploy: 3 iPhone sign-ups who each did the first five lessons; one returning learner gave up on Pentachord (mostly skipped). New learners last week flat (74 vs 76); returning learners up (12 vs 6, 7 days)."
+  },
+  {
+   "checked_at": "2026-12-18T17:10:00Z",
+   "window": "26 h",
+   "signups": 8,
+   "confirmed": 7,
+   "learners": 11,
+   "lessons_synced": 53,
+   "returning_learners": 4,
+   "site_visitors": 98,
+   "app_visitors": 29,
+   "finished_lesson": 16,
+   "saw_plans": 0,
+   "checkouts": 0,
+   "purchases": 0,
+   "headline": "Home-note fix is live and working (Pentachord tunes start on home in the primer key). Growth stalled: new learners 60, 76, 76 in finished weeks; last 7 days 82 finished a lesson vs 92. Returning learners up (11 vs 6, 7 days)."
   }
  ],
  "meta": [

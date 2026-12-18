@@ -181,3 +181,16 @@ One entry per check, newest last. Aggregates only: no names, emails or account i
 - Growth (finished weeks): new learners 23, 60, 76, 76 (weeks of 16 Nov–7 Dec): flat last week; confirmed sign-ups 16, 27, 38, 28. Activation 54% both weeks. Habit 2, 10, 8. Retention: 30 Nov cohort 7 of 76 back within 7 days, 4 in week 2 (best week 2 yet); Supabase 8 of 38. Wall (30 days): 106 met, 34 signed up, 16 kept going, 56 left.
 - Sentry: new FIFTHS-WEB-2C "Invalid Refresh Token: Already Used", 1 event, 1 person, /path, 09:18 UTC.
 - Dashboard refreshed (all datasets; the 04:45 check's row added to checks.json too).
+
+## 2026-12-18 ~17:10 UTC (window since 2026-12-17 15:08 UTC, ~26 h)
+
+- Deploy in the window: app and site 8982b43 at 18:43 UTC 17 Dec (sung tunes start on home, harder Up the Scale lessons later; no key before the major-or-minor-third lessons; tool and post lesson buttons). Live bundle index-C7rdDVlF.js matches the tag.
+- Sign-ups (Supabase): 8, 7 confirmed (2 Android, 2 Linux, 2 Mac, 1 iPhone); 159 accounts. Signed-in learners: 11 synced 53 lessons (77%). Returning: 4 learners, 23 lessons.
+- Traffic (PostHog): 98 on fifths.io, 29 in the app, 17 deep links (apps-to-sing-in-tune 19 of 27 starts), 16 finished a lesson (52 lessons). Plans 0, checkouts 0, purchases 0.
+- Last 7×24 h vs the 7 before: Supabase sign-ups 27 vs 39, learners 34 vs 43, returning learners 11 vs 6; PostHog finished a lesson 82 vs 92, lessons 364 vs 546, site 626 vs 701.
+- Growth (finished weeks): new learners 60, 76, 76 (23 Nov–7 Dec), week of 14 Dec 48 after 4.7 days: flat. Confirmed sign-ups (Supabase) 27, 38, 28. Activation 54%, 53%. Habit 2, 10, 8. Retention: 7 Dec cohort 5 of 76 back within 7 days (7%), 30 Nov cohort 7 of 76 with 4 in week 2. Wall (30 days): 109 met, 34 signed up, 17 kept going, 58 left.
+- Traces: 441 in PostHog from 21 people, 475 rows in Supabase; 0 music-check mismatches. Pentachord (Major) after the deploy: every tune starts on home in the primer's key (sung an octave below the primer, down to B2/F#2). One Mac learner restarted it 6 times in 10 min, 42%, singing 100–160 cents off.
+- All Seven Notes (ton_stable_unstable_all): 6 called right 27%, 5 40% (3 people); 62% average over 22 runs in 7 days.
+- Tool buttons now live: Interval Ear Trainer sent 3 people into lessons, Circle of Fifths 2 into Tonic Triads.
+- Sentry: new FIFTHS-WEB-2E (browser extension, runtime.sendMessage, 1 event) and WEB-2D (Supabase fetch failed, 1 event). Nothing from the app's code.
+- Dashboard refreshed (all datasets).

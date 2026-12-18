@@ -1,9 +1,9 @@
 {
  "rows": [
   {
-   "item": "Sung tunes and minor lessons in the primer's key",
-   "why": "Live 17 Dec 05:13 UTC (deploy/app/2026-12-17-ddafb9d): the 11 sing-a-tune lessons sing in the key the primer just played (they were in C after a primer in a random key); minor lessons get a minor primer; interval questions keep both notes in the key. Check: Step Up accuracy and skips, sing_attempt skipped share, scale_degree_minor accuracy, and question_trace check_ok stays true.",
-   "baseline": "7 days to 17 Dec: Step Up 38% average over 17 synced runs (one learner skipped 19 of 22); scale_degree_minor 55% over 4 runs. First 10 h after: Pentachord 5 runs by one learner at 10%, mostly skipped (sung tunes still move up a degree per question, so some start off the tonic)",
+   "item": "Sung tunes start on home, in the primer key",
+   "why": "Live 17 Dec 18:43 UTC (deploy/app/2026-12-17-8982b43), after the in-key deploy of 05:13 UTC: tunes start on the home note; only the later Up the Scale lessons climb a note a question. First 22 h: Pentachord (Major) traces all start on home in the primer key, sung an octave below the primer (B2, F#2 for some keys). One Mac learner restarted it 6 times in 10 min at 42%, singing 100–160 cents off. Check: Step Up and Pentachord accuracy and skips, sing_attempt skipped share, scale_degree_minor accuracy, check_ok stays true.",
+   "baseline": "7 days to 17 Dec: Step Up 38% over 17 synced runs (one learner skipped 19 of 22); Pentachord 10% for one learner; scale_degree_minor 55% over 4 runs",
    "since": "2026-12-17"
   },
   {
@@ -14,7 +14,7 @@
   },
   {
    "item": "Lesson buttons on tools and posts",
-   "why": "Built 13 Dec, not yet deployed: Circle of Fifths lesson button after 6 chords (tool_lesson_prompt_shown, utm_content=listening) and its ear check into Tonic Triads (level_4); Interval Ear Trainer into melodic 4ths and 5ths; top buttons on circle-of-fifths-explained, what-is-solfege, musical-intervals-explained, ToneGym and EarMaster alternatives.",
+   "why": "Live with the site deploy of 17 Dec 18:43 UTC (deploy/site/2026-12-17-8982b43): Circle of Fifths lesson button after 6 chords (tool_lesson_prompt_shown, utm_content=listening) and its ear check into Tonic Triads (level_4); Interval Ear Trainer into melodic 4ths and 5ths; top buttons on circle-of-fifths-explained, what-is-solfege, musical-intervals-explained, ToneGym and EarMaster alternatives. First 22 h: Interval Ear Trainer sent 3 people into lessons, Circle of Fifths 2 into level_4.",
    "baseline": "30 days to 13 Dec: Circle of Fifths 404 visitors, 18 opened the app; circle-of-fifths-explained 35/5; ToneGym alternatives 26/4; EarMaster alternatives 25/4; what-is-solfege 16/1",
    "since": "2026-12-13"
   },

@@ -2,10 +2,10 @@
  "rows": [
   {
    "source": "google.com",
-   "people": 920,
-   "reached_app": 220,
-   "finished_lesson": 137,
-   "signed_up": 44,
+   "people": 935,
+   "reached_app": 223,
+   "finished_lesson": 138,
+   "signed_up": 46,
    "saw_plans": 11,
    "reached_app_pct": 24,
    "finished_pct": 15,
@@ -13,64 +13,53 @@
   },
   {
    "source": "direct",
-   "people": 862,
-   "reached_app": 155,
-   "finished_lesson": 66,
-   "signed_up": 33,
+   "people": 887,
+   "reached_app": 154,
+   "finished_lesson": 67,
+   "signed_up": 35,
    "saw_plans": 6,
-   "reached_app_pct": 18,
+   "reached_app_pct": 17,
    "finished_pct": 8,
    "signed_up_pct": 4
   },
   {
    "source": "chatgpt.com",
-   "people": 225,
-   "reached_app": 54,
-   "finished_lesson": 36,
-   "signed_up": 10,
+   "people": 219,
+   "reached_app": 59,
+   "finished_lesson": 40,
+   "signed_up": 12,
    "saw_plans": 3,
-   "reached_app_pct": 24,
-   "finished_pct": 16,
-   "signed_up_pct": 4
+   "reached_app_pct": 27,
+   "finished_pct": 18,
+   "signed_up_pct": 5
   },
   {
    "source": "duckduckgo.com",
-   "people": 162,
-   "reached_app": 14,
-   "finished_lesson": 5,
-   "signed_up": 1,
+   "people": 169,
+   "reached_app": 15,
+   "finished_lesson": 6,
+   "signed_up": 2,
    "saw_plans": 1,
    "reached_app_pct": 9,
-   "finished_pct": 3,
+   "finished_pct": 4,
    "signed_up_pct": 1
   },
   {
    "source": "bing.com",
-   "people": 108,
-   "reached_app": 8,
-   "finished_lesson": 5,
+   "people": 113,
+   "reached_app": 9,
+   "finished_lesson": 6,
    "signed_up": 2,
    "saw_plans": 0,
-   "reached_app_pct": 7,
+   "reached_app_pct": 8,
    "finished_pct": 5,
    "signed_up_pct": 2
-  },
-  {
-   "source": "gemini.google.com",
-   "people": 20,
-   "reached_app": 6,
-   "finished_lesson": 3,
-   "signed_up": 0,
-   "saw_plans": 1,
-   "reached_app_pct": 30,
-   "finished_pct": 15,
-   "signed_up_pct": 0
   }
  ],
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-17T15:08:00Z"
+   "value": "2026-12-18T17:10:00Z"
   },
   {
    "label": "Leaves out",

@@ -1,6 +1,24 @@
 {
  "rows": [
   {
+   "issue": "FIFTHS-WEB-2E",
+   "title": "runtime.sendMessage(): Tab not found (browser extension)",
+   "where": "/practice",
+   "events": 1,
+   "people": 1,
+   "first_seen": "2026-12-18",
+   "last_seen": "2026-12-18"
+  },
+  {
+   "issue": "FIFTHS-WEB-2D",
+   "title": "TypeError: Failed to fetch (Supabase)",
+   "where": "/path",
+   "events": 1,
+   "people": 1,
+   "first_seen": "2026-12-17",
+   "last_seen": "2026-12-17"
+  },
+  {
    "issue": "FIFTHS-WEB-2C",
    "title": "AuthApiError: Invalid Refresh Token: Already Used",
    "where": "/path",
@@ -31,7 +49,7 @@
  "meta": [
   {
    "label": "Ran",
-   "value": "2026-12-17T15:08:00Z"
+   "value": "2026-12-18T17:10:00Z"
   },
   {
    "label": "Search",
