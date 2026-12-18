@@ -80,8 +80,10 @@ test('the major-or-minor-third lessons play no key first and show none', async (
   await page.keyboard.press('Enter');
   await page.waitForTimeout(700);
   if (await page.getByText(/That was|actually/).first().isVisible().catch(() => false)) await page.keyboard.press('Enter');
-  // The second question, left unanswered so its trace is sent too.
+  // The second question, left unanswered so its trace is sent too. It waits for a sound
+  // still playing after a wrong answer, so it can take a moment to come.
   await expect.poll(async () => (await events(page)).filter((e) => e.event === 'question_trace').length, { timeout: 20_000 }).toBe(1);
+  await expect(page.getByRole('button', { name: /major 3rd/i }).first()).toBeEnabled({ timeout: 20_000 });
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: /back|exit|close/i }).first().click();
   await expect.poll(async () => (await events(page)).filter((e) => e.event === 'question_trace').length, { timeout: 20_000 }).toBe(2);

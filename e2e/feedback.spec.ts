@@ -304,3 +304,144 @@ test('a wrong interval offers the right one and yours, side by side', async ({ p
   await page.keyboard.press('Enter');
   await expect(right).toBeHidden();
 });
+
+// Every other free ear lesson used to play nothing after a miss ("Nothing was played after the
+// wrong answer" in learners' traces, Dec 2026). Now each plays the right one, then the one
+// picked, from the same note or in the same key. These answer the first question wrong and
+// check the notes the trace says played after the answer.
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const note = (midi: number) => `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+const hz = (midi: number) => `${Math.round(440 * 2 ** ((midi - 69) / 12))}Hz`;
+const c4 = (root: string) => 60 + NAMES.indexOf(root);
+const MAJOR = [0, 2, 4, 5, 7, 9, 11];
+const MINOR = [0, 2, 3, 5, 7, 8, 10];
+type Asked = { item: string; correct: string; root: string; keyRoot: string; acousticSemis: number | null; options: string[] };
+type Heard = { phase: string; notes: string[]; instrument: string };
+
+const homeThenNote = (scale: number[]) => (q: Asked, wrong: string) => {
+  const t = c4(q.keyRoot);
+  const chord = [0, scale[2], 7, 12].map((s) => note(t - 12 + s));
+  return [chord, [note(t + scale[Number(q.correct) - 1])], chord, [note(t + scale[Number(wrong) - 1])]];
+};
+
+const FEEDBACK_CASES: { id: string; heard: (q: Asked, wrong: string) => string[][] | ((h: string[][]) => void) }[] = [
+  { id: 'scale_degree_major_1', heard: homeThenNote(MAJOR) },
+  { id: 'scale_degree_minor', heard: homeThenNote(MINOR) },
+  {
+    id: 'level_4', // Tonic Triads: the right chord, then the one picked, on the question's root
+    heard: (q, wrong) => [q.correct, wrong].map((k) => (k === 'major' ? [0, 4, 7] : [0, 3, 7]).map((s) => note(c4(q.root) + s))),
+  },
+  {
+    id: 'ton_cadence_basic', // how each cadence ends: V–I, then IV–I
+    heard: (q, wrong) => {
+      const chord = (deg: number) => [0, 4, 7].map((s) => note(60 + ((NAMES.indexOf(q.keyRoot) + deg) % 12) + s));
+      const ending = (k: string) => [chord(k === 'authentic' ? 7 : 5), chord(0)];
+      return [...ending(q.correct), ...ending(wrong)];
+    },
+  },
+  {
+    id: 'ton_major_minor_key', // each scale going up over its low home note
+    heard: (q, wrong) => [q.correct, wrong].flatMap((k) => [[note(c4(q.root) - 12)], ...[...(k === 'ionian' ? MAJOR : MINOR), 12].map((s) => [note(c4(q.root) + s)])]),
+  },
+  {
+    id: 'found_consonance', // the pair note by note, then together, then the other kind on the same note
+    heard: (q, wrong) => {
+      const s = q.acousticSemis!;
+      const other = ({ 3: 2, 4: 2, 7: 6, 9: 11, 12: 11, 1: 4, 2: 4, 6: 7, 11: 12 } as Record<number, number>)[s];
+      expect(wrong === 'rough' ? [1, 2, 6, 11] : [3, 4, 7, 9, 12]).toContain(other);
+      const r = c4(q.root);
+      return [[note(r)], [note(r + s)], [note(r), note(r + s)], [note(r)], [note(r + other)]];
+    },
+  },
+  {
+    id: 'found_higher_lower', // the second note as it went, then the other way
+    heard: (q) => {
+      const r = c4(q.root);
+      const s = q.acousticSemis!;
+      return [[hz(r)], [hz(r + s)], [hz(r)], [hz(r - s)]];
+    },
+  },
+  {
+    id: 'found_same_diff',
+    heard: (q, wrong) => {
+      const r = c4(q.root);
+      return [q.correct, wrong].flatMap((k) => [[hz(r)], [hz(k === 'same' ? r : r + 2)]]);
+    },
+  },
+  {
+    id: 'found_beating', // two notes together: in tune, then beating (or the other way round)
+    heard: (q) => (h: string[][]) => {
+      expect(h.length).toBe(4);
+      const steady = (pair: string[][]) => pair[0][0] === pair[1][0];
+      expect([steady(h.slice(0, 2)), steady(h.slice(2))]).toEqual(q.correct === 'in_tune' ? [true, false] : [false, true]);
+      expect(h[0][0]).toBe(hz(c4(q.root)));
+    },
+  },
+];
+
+for (const c of FEEDBACK_CASES) {
+  test(`a miss in ${c.id} plays the right one, then the one picked`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+    await openApp(page, `/?start=${c.id}`);
+    await pastIntro(page);
+    await expect(page.getByLabel('Replay')).toBeEnabled({ timeout: 30_000 });
+    const q = (await shown(page)) as unknown as Asked & { id: string };
+    const wrong = q.options.find((o) => o !== q.correct)!;
+    await page.keyboard.press(String(q.options.indexOf(wrong) + 1));
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByRole('button', { name: /right$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /yours$/ })).toBeVisible();
+    const want = c.heard(q, wrong);
+    const afterAnswer = await started(page);
+    await expect.poll(() => started(page), { timeout: 5_000 }).toBeGreaterThan(afterAnswer + 2);
+    // Every plan lasts under about 5 s, starting 0.6 s after the answer.
+    await page.waitForTimeout(6500);
+    await page.keyboard.press('Enter'); // next: the trace goes when the next question starts
+
+    type Ev = { event: string; level_id: string; text: string; trace: { heard: Heard[]; check: { problems: string[] } } };
+    const traceOf = async () => (await page.evaluate(() => (window as unknown as { __fifthsEvents: Ev[] }).__fifthsEvents))
+      .find((e) => e.event === 'question_trace' && e.level_id === c.id);
+    await expect.poll(async () => !!(await traceOf()), { timeout: 30_000 }).toBe(true);
+    const sent = (await traceOf())!;
+    const after = sent.trace.heard.filter((h) => h.phase === 'feedback' && h.instrument !== 'chime').map((h) => h.notes);
+    if (typeof want === 'function') want(after);
+    else expect(after).toEqual(want);
+    expect(sent.text).toContain('After answering, heard:');
+    expect(sent.text).not.toContain('Nothing was played after the wrong answer');
+    expect(sent.trace.check.problems).toEqual([]);
+  });
+}
+
+// A tap on a "hear" button while a sound is still playing waits for it: the two used to
+// sound over each other (a major and a minor 3rd 0.2 s apart in learners' traces).
+test('a sound tapped during the automatic comparison waits for the one playing', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await openApp(page, '/?start=int_melodic_4ths_5ths_asc', ['found_higher_lower', 'found_same_diff', 'found_beating', 'found_consonance', 'int_harmonic_5ths_octaves', 'int_harmonic_4ths_5ths']);
+  await pastIntro(page);
+  await expect(page.getByLabel('Replay')).toBeEnabled({ timeout: 30_000 });
+  const q = (await shown(page)) as unknown as Asked;
+  const wrong = q.options.find((o) => o !== q.correct)!;
+  await page.keyboard.press(String(q.options.indexOf(wrong) + 1));
+  await page.keyboard.press('Enter');
+
+  // While the right interval plays (from 0.6 s after the answer, for 2.5 s), ask for yours.
+  const yours = page.getByRole('button', { name: /yours$/ });
+  await expect(yours).toBeVisible();
+  await page.waitForTimeout(1200);
+  await yours.click();
+  await page.waitForTimeout(4000);
+  await page.keyboard.press('Enter');
+
+  type Ev = { event: string; trace: { heard: (Heard & { t: number; dur: number })[] } };
+  const traceOf = async () => (await page.evaluate(() => (window as unknown as { __fifthsEvents: Ev[] }).__fifthsEvents))
+    .find((e) => e.event === 'question_trace');
+  await expect.poll(async () => !!(await traceOf()), { timeout: 30_000 }).toBe(true);
+  const after = (await traceOf())!.trace.heard.filter((h) => h.phase === 'feedback' && h.instrument !== 'chime');
+  // The right interval's two notes, then yours: its first note only once the right one has finished.
+  expect(after.length).toBe(4);
+  const rightEnds = Math.max(after[0].t + after[0].dur, after[1].t + after[1].dur);
+  expect(after[2].t).toBeGreaterThanOrEqual(rightEnds - 0.05);
+});

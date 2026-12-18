@@ -658,7 +658,10 @@ class AudioEngine {
     correctAnswer: string,
     rootNote: string,
     frozenSemis?: number, // pass the pre-chosen semis to make replay deterministic
-  ): Promise<{ notes: string[]; semis: number }> {
+    // After a miss (playAcousticFeedback): `broken`, Smooth or Rough's notes one at a time
+    // before together; `holdSec`, how long notes held together last.
+    opts: { broken?: boolean; holdSec?: number } = {},
+  ): Promise<{ notes: string[]; semis: number; duration: number }> {
     await this.initialize();
     const synth = this.getAcousticSynth();
     const octave = 4;
@@ -677,15 +680,15 @@ class AudioEngine {
         const dur = this.getAdjustedTime(0.5);
         synth.triggerAttackRelease(rootFreq, dur, now);
         synth.triggerAttackRelease(rootFreq * semiToRatio(semis), dur, now + gap);
-        return { notes: [rootLabel, `${rootLabel}${semis ? `+${semis}st` : ''}`], semis };
+        return { notes: [rootLabel, `${rootLabel}${semis ? `+${semis}st` : ''}`], semis, duration: gap + dur };
       }
       case 'beating': {
         // Harmonic. in_tune = perfect unison, beating = ~10 cent detune (audible slow beats).
         const cents = correctAnswer === 'in_tune' ? 0 : 10;
-        const dur = this.getAdjustedTime(2.5);
+        const dur = this.getAdjustedTime(opts.holdSec ?? 2.5);
         synth.triggerAttackRelease(rootFreq, dur, now);
         synth.triggerAttackRelease(rootFreq * centsToRatio(cents), dur, now);
-        return { notes: [rootLabel, `${rootLabel}${cents ? `+${cents}¢` : ''}`], semis: 0 };
+        return { notes: [rootLabel, `${rootLabel}${cents ? `+${cents}¢` : ''}`], semis: 0, duration: dur };
       }
       case 'higher_lower': {
         // Sequential, wide gap (3–9 semitones). Randomized once per question; reused on replay.
@@ -695,20 +698,29 @@ class AudioEngine {
         const dur = this.getAdjustedTime(0.5);
         synth.triggerAttackRelease(rootFreq, dur, now);
         synth.triggerAttackRelease(rootFreq * semiToRatio(semis), dur, now + gap);
-        return { notes: [rootLabel, `${rootLabel}${semis > 0 ? '+' : ''}${semis}st`], semis };
+        return { notes: [rootLabel, `${rootLabel}${semis > 0 ? '+' : ''}${semis}st`], semis, duration: gap + dur };
       }
       case 'consonance': {
         // Harmonic. smooth = consonant interval, rough = dissonant. Frozen per question.
         // On notes with harmonics (consonanceVoice), not the sine the other drills use.
         const pool = correctAnswer === 'smooth' ? CONSONANCE_SEMIS.smooth : CONSONANCE_SEMIS.rough;
         const semis = frozenSemis ?? pool[Math.floor(Math.random() * pool.length)];
-        const dur = this.getAdjustedTime(2);
+        const dur = this.getAdjustedTime(opts.holdSec ?? 2);
         const rootMidi = 12 * (octave + 1) + NOTES.indexOf(rootNote);
         const pair = [rootLabel, midiToNote(rootMidi + semis).label];
         const voice = this.consonanceVoice();
+        if (opts.broken) {
+          // The low note, the high note, then both, so the two are heard before the blend.
+          const gap = this.getAdjustedTime(0.6);
+          const each = this.getAdjustedTime(0.55);
+          voice.triggerAttackRelease(pair[0], each, now);
+          voice.triggerAttackRelease(pair[1], each, now + gap);
+          voice.triggerAttackRelease(pair, dur, now + gap * 2);
+          return { notes: pair, semis, duration: gap * 2 + dur };
+        }
         voice.triggerAttackRelease(pair[0], dur, now);
         voice.triggerAttackRelease(pair[1], dur, now);
-        return { notes: pair, semis };
+        return { notes: pair, semis, duration: dur };
       }
     }
   }
@@ -1020,6 +1032,103 @@ class AudioEngine {
     this.playTonicChordUnder(rootNote, false, last, now + home);
     this.markPlayback(home + last);
     return home + last;
+  }
+
+  // ---------------------------------------------------------------
+  // After a wrong answer (src/lib/feedbackSounds.ts). Each returns how long it lasts, in
+  // seconds, so the app can play the next one after it, and marks playback so the next
+  // question waits for it.
+  // ---------------------------------------------------------------
+
+  /** An interval, as the question played it (playInterval). */
+  async playIntervalFeedback(
+    rootNote: string,
+    intervalType: keyof typeof INTERVALS,
+    direction: 'ascending' | 'descending',
+    presentation: 'harmonic' | 'melodic',
+    opts: { broken?: boolean } = {},
+  ): Promise<number> {
+    await this.playInterval(rootNote, intervalType, direction, presentation, opts);
+    // '1n' and '2n' are 2 s and 1 s at Tone's 120 bpm, whatever the playback speed.
+    const sec = presentation === 'harmonic' && opts.broken
+      ? this.getAdjustedTime(0.6) * 2.2 + this.getAdjustedTime(1.2)
+      : presentation === 'harmonic' ? 1 : this.getAdjustedTime(0.5) + 2;
+    this.markPlayback(sec);
+    return sec;
+  }
+
+  /**
+   * A note in the key: the home chord (1-3-5-8 below the tonic), then the note where the
+   * question plays it (the tonic in octave 4, the other notes above it, as playScaleDegree).
+   */
+  async playDegreeInKey(rootNote: string, degree: number, context: 'major' | 'natural_minor'): Promise<number> {
+    await this.initialize();
+    const minor = context === 'natural_minor';
+    const scale = minor ? MODES.aeolian : MODES.ionian;
+    const tonicMidi = 60 + NOTES.indexOf(rootNote);
+    const chord = [0, minor ? 3 : 4, 7, 12].map((s) => midiToNote(tonicMidi - 12 + s).label);
+    const note = midiToNote(tonicMidi + scale[degree - 1]).label;
+    const now = Tone.now();
+    const chordLen = this.getAdjustedTime(0.8);
+    const hold = this.getAdjustedTime(1.1);
+    this.synth.triggerAttackRelease(chord, chordLen * 0.95, now, 0.6);
+    this.synth.triggerAttackRelease(note, hold, now + chordLen);
+    this.markPlayback(chordLen + hold);
+    return chordLen + hold;
+  }
+
+  /** A chord on the question's root, as playTriad and playSeventhChord play it. */
+  async playChordFeedback(rootNote: string, formula: number[]): Promise<number> {
+    await this.playChord(rootNote, formula);
+    this.markPlayback(1); // '2n'
+    return 1;
+  }
+
+  /** A cadence's last two chords (where cadences differ), voiced as playCadence plays them. */
+  async playCadenceEnding(
+    keyRoot: string,
+    cadenceType: 'authentic' | 'plagal' | 'half' | 'deceptive',
+    mode: 'major' | 'minor' = 'major',
+  ): Promise<number> {
+    await this.initialize();
+    const [before, last] = this.cadenceChords(keyRoot, cadenceType, mode).slice(-2);
+    const now = Tone.now();
+    const step = this.getAdjustedTime(0.75);
+    const ring = this.getAdjustedTime(1.1);
+    this.synth.triggerAttackRelease(before, step * 0.95, now);
+    this.synth.triggerAttackRelease(last, ring, now + step);
+    this.markPlayback(step + ring);
+    return step + ring;
+  }
+
+  /** A mode's scale going up an octave over its low home note: playMode, up only and quicker. */
+  async playModeUp(rootNote: string, modeType: keyof typeof MODES): Promise<number> {
+    await this.initialize();
+    const tonicMidi = 60 + NOTES.indexOf(rootNote);
+    const notes = [...MODES[modeType], 12].map((s) => midiToNote(tonicMidi + s).label);
+    const now = Tone.now();
+    const step = this.getAdjustedTime(0.2);
+    const last = this.getAdjustedTime(0.7);
+    const total = step * (notes.length - 1) + last;
+    this.synth.triggerAttackRelease(midiToNote(tonicMidi - 12).label, total, now, 0.45);
+    notes.forEach((n, i) => this.synth.triggerAttackRelease(n, i === notes.length - 1 ? last : step * 0.9, now + i * step));
+    this.markPlayback(total);
+    return total;
+  }
+
+  /** The foundations' two notes, as `item` would have them (playAcoustic). */
+  async playAcousticFeedback(
+    kind: Exclude<AcousticKind, 'match_pitch' | 'sing_sequence' | 'sing_tonic'>,
+    item: string,
+    rootNote: string,
+    semis: number,
+    opts: { broken?: boolean } = {},
+  ): Promise<number> {
+    // Held pairs shorter than the question's, so two fit in a few seconds.
+    const holdSec = kind === 'beating' ? 1.8 : kind === 'consonance' ? (opts.broken ? 1.2 : 1.4) : undefined;
+    const { duration } = await this.playAcoustic(kind, item, rootNote, semis, { broken: opts.broken, holdSec });
+    this.markPlayback(duration);
+    return duration;
   }
 
   /**

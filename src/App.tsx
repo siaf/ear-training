@@ -1797,11 +1797,16 @@ export default function App() {
   };
 
   // After a wrong answer: hear the difference, not just read it (src/lib/feedbackSounds.ts).
-  // Timers, so "next" or a tap on a sound button cuts the automatic play short.
+  // Each sound starts after the one before it has finished (the engine says how long each
+  // lasts), on timers, so "next" or a tap on a sound button cuts the rest short. A tap while
+  // one is still sounding waits for it, so two never sound over each other.
   const feedbackSoundTimersRef = useRef<number[]>([]);
+  const feedbackRunRef = useRef(0);
+  const feedbackBusyUntilRef = useRef(0);
   const cancelFeedbackSounds = useCallback(() => {
     for (const t of feedbackSoundTimersRef.current) window.clearTimeout(t);
     feedbackSoundTimersRef.current = [];
+    feedbackRunRef.current += 1;
   }, []);
   useEffect(() => cancelFeedbackSounds, [cancelFeedbackSounds]);
 
@@ -1810,30 +1815,57 @@ export default function App() {
       intervals: Object.keys(INTERVALS),
       name: getDisplayName,
       degreeLabel: (d) => formatDegreeText(String(d), q.context, settings.degreeNotation ?? DEFAULT_DEGREE_NOTATION),
+      chords: q.type === 'seventh_chord' ? SEVENTH_CHORDS : TRIADS,
+      modes: MODES,
+      consonance: CONSONANCE_SEMIS,
     });
 
-  const playFeedbackSound = (q: Question, sound: FeedbackSound) => {
+  /** Plays one feedback sound; resolves to how long it lasts, in seconds. */
+  const playFeedbackSound = (q: Question, sound: FeedbackSound): Promise<number> => {
     setSoundPhase('feedback');
-    if (sound.kind === 'interval') {
-      return audioEngine.playInterval(q.rootNote, sound.item as keyof typeof INTERVALS, q.intervalDirection || 'ascending', q.intervalPresentation || 'melodic', { broken: q.rampStep === 1 && q.intervalPresentation === 'harmonic' });
+    switch (sound.kind) {
+      case 'interval':
+        return audioEngine.playIntervalFeedback(q.rootNote, sound.item as keyof typeof INTERVALS, q.intervalDirection || 'ascending', q.intervalPresentation || 'melodic', { broken: q.rampStep === 1 && q.intervalPresentation === 'harmonic' });
+      case 'home':
+        return audioEngine.playWayHome(q.rootNote, parseInt(q.itemType, 10));
+      case 'resolve':
+        return audioEngine.playDegreeResolution(q.rootNote, parseInt(q.itemType, 10), q.context === 'natural_minor' ? 'natural_minor' : 'major', { clear: q.clearOfChord });
+      case 'degree':
+        return audioEngine.playDegreeInKey(q.rootNote, sound.degree, q.context === 'natural_minor' ? 'natural_minor' : 'major');
+      case 'chord':
+        return audioEngine.playChordFeedback(q.rootNote, (q.type === 'seventh_chord' ? SEVENTH_CHORDS : TRIADS)[sound.item as keyof typeof TRIADS & keyof typeof SEVENTH_CHORDS]);
+      case 'cadence':
+        return audioEngine.playCadenceEnding(q.rootNote, sound.item as 'authentic' | 'plagal' | 'half' | 'deceptive', currentLevel.cadenceMode ?? 'major');
+      case 'mode':
+        return audioEngine.playModeUp(q.rootNote, sound.item as keyof typeof MODES);
+      case 'acoustic':
+        if (!q.acousticKind || q.acousticKind === 'match_pitch' || q.acousticKind === 'sing_sequence' || q.acousticKind === 'sing_tonic') return Promise.resolve(0);
+        return audioEngine.playAcousticFeedback(q.acousticKind, sound.item, q.rootNote, sound.semis, { broken: sound.broken });
     }
-    if (sound.kind === 'home') return audioEngine.playWayHome(q.rootNote, parseInt(q.itemType, 10));
-    return audioEngine.playDegreeResolution(q.rootNote, parseInt(q.itemType, 10), q.context === 'natural_minor' ? 'natural_minor' : 'major', { clear: q.clearOfChord });
+  };
+
+  /** Plays `sounds` one after another, the first after `delayMs`. */
+  const playFeedbackSounds = (q: Question, sounds: FeedbackSound[], delayMs: number) => {
+    cancelFeedbackSounds();
+    const run = feedbackRunRef.current;
+    const gapSec = 0.4 / (settings.playbackSpeed || 1);
+    const playFrom = (i: number) => {
+      if (run !== feedbackRunRef.current || i >= sounds.length) return;
+      playFeedbackSound(q, sounds[i])
+        .then((sec) => {
+          feedbackBusyUntilRef.current = performance.now() + sec * 1000;
+          if (run !== feedbackRunRef.current || i + 1 >= sounds.length) return;
+          feedbackSoundTimersRef.current.push(window.setTimeout(() => playFrom(i + 1), (sec + gapSec) * 1000));
+        })
+        .catch((err) => console.warn('feedback sound', err));
+    };
+    feedbackSoundTimersRef.current.push(window.setTimeout(() => playFrom(0), delayMs));
   };
 
   /** Plays a wrong answer's sounds once, one after another, after the buzz. */
   const autoPlayFeedback = (q: Question, answer: string) => {
     const plan = planFeedback(q, answer);
-    if (!plan) return;
-    cancelFeedbackSounds();
-    const speed = settings.playbackSpeed || 1;
-    const broken = q.rampStep === 1 && q.intervalPresentation === 'harmonic';
-    const each = (q.type === 'interval' && q.intervalPresentation === 'harmonic' && !broken ? 1.5 : 2.6) / speed;
-    plan.sounds.forEach((sound, i) => {
-      feedbackSoundTimersRef.current.push(window.setTimeout(() => {
-        void playFeedbackSound(q, sound).catch((err) => console.warn('feedback sound', err));
-      }, 600 + i * each * 1000));
-    });
+    if (plan) playFeedbackSounds(q, plan.sounds, 600);
   };
 
   const feedback = currentQuestion && showFeedback ? planFeedback(currentQuestion, selectedAnswer) : null;
@@ -2189,8 +2221,9 @@ export default function App() {
         feedbackSounds={feedback?.sounds}
         feedbackExplain={feedback?.explain}
         onPlayFeedbackSound={(sound) => {
-          cancelFeedbackSounds();
-          if (currentQuestion) void playFeedbackSound(currentQuestion, sound).catch((err) => console.warn('feedback sound', err));
+          // After the sound still playing, if any: tapping used to start one over the other.
+          const wait = feedbackBusyUntilRef.current - performance.now();
+          if (currentQuestion) playFeedbackSounds(currentQuestion, [sound], wait > 0 ? wait + 150 : 0);
         }}
         onAnswer={handleAnswer}
         onPick={handlePick}
