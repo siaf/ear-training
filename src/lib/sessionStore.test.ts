@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   bucketDays,
   clearAllSessions,
+  getAllSessions,
   getHistoryDays,
   getDailyStats,
   getMasteryCells,
@@ -62,6 +63,14 @@ afterEach(() => {
 });
 
 describe('sessionStore', () => {
+  it('keeps one copy of a lesson finished twice (Back from the results, before 18 Dec)', () => {
+    const end = Date.now();
+    session(end);
+    session(end); // same lesson, same start: saved again under a new id
+    session(end + 60_000);
+    expect(getAllSessions()).toHaveLength(2);
+  });
+
   it('records then reads a session', () => {
     expect(hasHistory()).toBe(false);
     session(Date.now(), 8, 10);

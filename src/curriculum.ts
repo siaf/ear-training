@@ -584,7 +584,7 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
         intro: [
           {
             idea: 'One note in every key feels like home — the tonic.',
-            purpose: "Stable notes (1, 3, 5) all rest, but only one is *the* home. Picking it out is the next-step refinement of stable/unstable hearing.",
+            purpose: "Stable notes (1, 3, 5) all rest, but only one of them is home. Picking it out is the next-step refinement of stable/unstable hearing.",
             expectation: "You'll hear a few chords that stop short of home, then a single note, in a new key each time.",
           },
           {

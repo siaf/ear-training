@@ -41,12 +41,28 @@ export interface MasteryCell {
   accuracy: number;
 }
 
+/**
+ * One session per lesson and start time. Until 2026-12-18 the browser's Back from the results
+ * screen finished a lesson a second time, saving a copy under a new id; sync pushes every
+ * local session the cloud doesn't have, so copies have to go here or they'd come back after
+ * being deleted from Supabase.
+ */
+function withoutRepeats(sessions: PersistedSession[]): PersistedSession[] {
+  const seen = new Set<string>();
+  return sessions.filter((s) => {
+    const key = `${s.levelId}|${s.startedAt}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function load(): PersistedSession[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? withoutRepeats(parsed) : [];
   } catch {
     return [];
   }

@@ -103,19 +103,24 @@ test('pressing Replay during a rhythm does not break it', async ({ page }) => {
 // Same or Different Rhythm: count-in, pattern A, a bar of clicks alone, pattern B, all over
 // a steady click (sameDiffPair, playSameDiffPair). Replay plays the very same pair again.
 test('a same-or-different rhythm plays over a steady click, and Replay plays it again', async ({ page }) => {
+  // Sounds are counted as they start, so each count takes as long as the rhythm plays (about
+  // 10 s at 100 bpm).
+  test.setTimeout(75_000);
   await openApp(page, '/?start=rhy_same_diff');
   await expect(page.getByText(/four clicks to count you in/)).toBeVisible();
   await pastIntro(page);
   await expect(page.getByRole('button', { name: /^same/i })).toBeVisible({ timeout: 20_000 });
-  // 16 clicks (4 count-in and 12 through the three bars) plus at least 3 hits per pattern.
-  await expect.poll(async () => (await sounds(page)).synth, { timeout: 10_000 }).toBeGreaterThanOrEqual(22);
+  // 16 clicks (4 count-in and 12 through the three bars) plus the hits: every pattern has at
+  // least 3, but B can be A with one dropped, so 5 at least. (This assumed 6 and failed about
+  // one run in ten, whenever a hit was dropped.)
+  await expect.poll(async () => (await sounds(page)).synth, { timeout: 20_000 }).toBeGreaterThanOrEqual(21);
   const first = (await sounds(page)).synth;
   // Not click(): the button pulses and briefly hides while audio plays. A replay in the
   // middle of the pair must not break it either.
   await page.getByLabel('Replay').dispatchEvent('click');
   await page.waitForTimeout(300);
   await page.getByLabel('Replay').dispatchEvent('click');
-  await expect.poll(async () => (await sounds(page)).synth - first, { timeout: 10_000 }).toBeGreaterThanOrEqual(44);
+  await expect.poll(async () => (await sounds(page)).synth - first, { timeout: 25_000 }).toBeGreaterThanOrEqual(42);
   await page.getByRole('button', { name: /^same/i }).click();
 });
 

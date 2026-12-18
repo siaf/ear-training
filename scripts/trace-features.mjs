@@ -35,7 +35,12 @@ const rows = traces.filter((t) => t.answer.given !== null).map((t, i) => {
   const q = t.heard.filter((h) => h.phase === 'question' && !UNPITCHED.has(h.instrument));
   const notes = q.flatMap((h) => h.notes.map(midi)).filter((x) => x !== null);
   const singles = q.filter((h) => h.notes.length === 1);
-  const judged = singles.length ? midi(singles[singles.length - 1].notes[0]) : notes.length ? Math.max(...notes) : null;
+  // Singing: the note to be sung (Find Home plays only chords, so the top of what played isn't it).
+  // Traces rebuilt from PostHog rows (traces-from-rows.mjs) carry no detail, hence the lesson id.
+  const singing = t.asked.detail?.response === 'sing' || /^voice_/.test(t.lesson.id);
+  const sung = singing ? (t.asked.detail?.sing?.[0] ?? String(t.asked.correct).split(',')[0]) : null;
+  const judged = sung && midi(sung) !== null ? midi(sung)
+    : singles.length ? midi(singles[singles.length - 1].notes[0]) : notes.length ? Math.max(...notes) : null;
   const instruments = [...new Set(q.map((h) => h.instrument))];
   const acoustic = t.asked.detail?.acoustic;
   const dir = t.asked.presentation === 'melodic' ? t.asked.direction : acoustic?.kind === 'higher_lower' ? (acoustic.semis > 0 ? 'ascending' : 'descending') : t.asked.presentation ?? null;

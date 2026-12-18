@@ -11,7 +11,7 @@ export type DegreeNotation = 'roman' | 'number' | 'solfege';
 export const DEFAULT_DEGREE_NOTATION: DegreeNotation = 'roman';
 
 export const DEGREE_NOTATION_LABELS: Record<DegreeNotation, string> = {
-  roman: 'Roman',
+  roman: 'Roman chords', // chords as I–vii, single notes as 1–7
   number: 'Numbers',
   solfege: 'Solfège',
 };
