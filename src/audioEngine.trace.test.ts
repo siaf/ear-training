@@ -226,5 +226,6 @@ describe('the music check', () => {
     const r = checkTrace(trace('scale_degree', '1', { key: { tonic: 'C', scale: 'major' } }), TABLES);
     expect(r.problems.join(' ')).toMatch(/Asked degree 1 of C major \(C\) but the note was D/);
     expect(r.problems.join(' ')).toMatch(/home chord was .*not C major/);
+    expect(r.problems.join(' ')).toMatch(/The question played F#3, outside C major/);
   });
 });
