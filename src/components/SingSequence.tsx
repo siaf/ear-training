@@ -19,13 +19,14 @@ interface Props {
   anyOctave?: boolean;            // default true
   toleranceCents?: number;        // default 50
   perNoteHoldMs?: number;         // default 250
-  perNoteTimeoutMs?: number;      // default 6000 — auto-skip this note after this long
+  perNoteTimeoutMs?: number;      // default 6000 — auto-skip this note after this much listening
   levelId?: string;               // for the sing_attempt event
   mobile: boolean;
   onReplay?: () => void;          // Re-play the sequence so the user can hear it again.
   onHits?: (hits: boolean[]) => void; // Per-note pass/miss, in target order. Fired once at end.
   onMatch: () => void;            // Called once when every note has been hit in order.
-  onCancel: () => void;            // Called when skipped or any note timed out.
+  /** Called when skipped, or with the notes hit (in order) when any note timed out. */
+  onCancel: (hits: boolean[] | null) => void;
 }
 
 type Status = 'idle' | 'permission' | 'listening' | 'trouble';
@@ -79,7 +80,6 @@ export default function SingSequence({
   const [sample, setSample] = useState<PitchSample>({ hz: null, rms: 0, clarity: 0, rawHz: null });
   const [smoothedHz, setSmoothedHz] = useState<number | null>(null);
   const [idx, setIdx] = useState(0);
-  const [targetStartedAt, setTargetStartedAt] = useState<number>(performance.now());
   const [problem, setProblem] = useState<MicProblem>('unknown');
   const [micError, setMicError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
@@ -90,7 +90,13 @@ export default function SingSequence({
   const smoothHzRef = useRef<number | null>(null);
   const lastGoodHzRef = useRef<number | null>(null);
   const lastGoodAtRef = useRef<number>(0);
-  const targetStartRef = useRef<number>(performance.now());
+  // How long the mic has been open for the current note. Only time the learner could be heard
+  // counts: not the wait for mic permission, and not while the mic is muted for our own
+  // playback (the tune itself, which can run past 6 s, and any replay). Until 2026-12-18 the
+  // clock started when the question appeared, so note 1 of a long tune was skipped before the
+  // learner could be heard, and a learner singing every note right still failed.
+  const listenedMsRef = useRef(0);
+  const lastFrameAtRef = useRef<number | null>(null);
   const missesRef = useRef(0);
   const hitsRef = useRef<boolean[]>([]);
   // What the mic and detector heard on this question, sent once as `sing_attempt`. See
@@ -110,8 +116,6 @@ export default function SingSequence({
   // Keep idxRef in sync so the mic callback sees current value without stale closure.
   useEffect(() => {
     idxRef.current = idx;
-    targetStartRef.current = performance.now();
-    setTargetStartedAt(targetStartRef.current);
     holdStartRef.current = null;
   }, [idx]);
 
@@ -123,13 +127,14 @@ export default function SingSequence({
     const next = i + 1;
     idxRef.current = next;
     holdStartRef.current = null;
+    listenedMsRef.current = 0;
     setIdx(next);
     if (next >= targetNotes.length && !matchedRef.current) {
       matchedRef.current = true;
       if (onHits) onHits([...hitsRef.current]);
       recorderRef.current?.setHits(hitsRef.current.filter(Boolean).length);
       recorderRef.current?.finish(missesRef.current > 0 ? 'missed' : 'matched');
-      if (missesRef.current > 0) onCancel();
+      if (missesRef.current > 0) onCancel([...hitsRef.current]);
       else onMatch();
     }
   };
@@ -172,9 +177,13 @@ export default function SingSequence({
         if (i >= targetNotes.length) return;
         const target = targetNotes[i];
         const now = performance.now();
+        // Frame gaps over 100 ms (a backgrounded tab) count as 100 ms.
+        const dt = lastFrameAtRef.current === null ? 0 : Math.min(100, Math.max(0, now - lastFrameAtRef.current));
+        lastFrameAtRef.current = now;
+        if (!audioEngine.isMicBlocked()) listenedMsRef.current += dt;
 
         // Per-note timeout → count as miss and auto-advance.
-        if (now - targetStartRef.current >= perNoteTimeoutMs) {
+        if (listenedMsRef.current >= perNoteTimeoutMs) {
           advance(true);
           return;
         }
@@ -233,9 +242,10 @@ export default function SingSequence({
   const heardMidi = smoothedHz ? hzToMidi(smoothedHz) : null;
   const targetHz = noteToHz(currentTarget);
 
-  // Timeout progress (0..1) — how much of the per-note window has elapsed.
+  // Timeout progress (0..1) — how much of the per-note window has been used. The mic
+  // callback re-renders every frame (setSample), so the ref is fresh enough to draw.
   const timeoutPct = idx < targetNotes.length
-    ? Math.min(1, (performance.now() - targetStartedAt) / perNoteTimeoutMs)
+    ? Math.min(1, listenedMsRef.current / perNoteTimeoutMs)
     : 0;
 
   const proximity = centsOff === null
@@ -249,7 +259,11 @@ export default function SingSequence({
       : centsOff > 0 ? 'down' : 'up';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: mobile ? 10 : 14, width: '100%' }}>
+    <div
+      // The note being asked for now, for the browser tests' fake singer (e2e/fixtures.ts).
+      data-sing-target={idx < targetNotes.length ? currentTarget : undefined}
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: mobile ? 10 : 14, width: '100%' }}
+    >
       <div style={{ fontSize: 10, color: 'var(--ink-3)', textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 600 }}>
         {status === 'permission' && 'waiting for mic…'}
         {status === 'listening' && `sing the phrase · note ${Math.min(idx + 1, targetNotes.length)}/${targetNotes.length}`}
@@ -410,7 +424,7 @@ export default function SingSequence({
           </button>
         )}
         <button
-          onClick={() => { recorderRef.current?.finish('skipped'); onCancel(); }}
+          onClick={() => { recorderRef.current?.finish('skipped'); onCancel(null); }}
           style={{
             padding: '8px 16px',
             borderRadius: 999,

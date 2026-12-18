@@ -156,3 +156,46 @@ export function median(xs: number[]): number | null {
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
+
+/**
+ * A sung tune that timed out on some notes, as the answer the lesson records: which notes
+ * were hit, in order ("__sung__:110111111"). Kept apart from "__skip__" (the skip button), so
+ * a question trace says "sang 8 of 9 notes, missed note 3" rather than "Skip".
+ */
+export function sungAnswer(hits: boolean[]): string {
+  return `__sung__:${hits.map((h) => (h ? '1' : '0')).join('')}`;
+}
+
+/** What a `sungAnswer` says in words, or null for any other answer. */
+export function sungAnswerLabel(answer: string): string | null {
+  const m = /^__sung__:([01]+)$/.exec(answer);
+  if (!m) return null;
+  const hits = [...m[1]].map((c) => c === '1');
+  const missed = hits.flatMap((h, i) => (h ? [] : [i + 1]));
+  const list = missed.length === 1 ? `${missed[0]}` : `${missed.slice(0, -1).join(', ')} and ${missed[missed.length - 1]}`;
+  return `Sang ${hits.length - missed.length} of ${hits.length} notes, missed note${missed.length === 1 ? '' : 's'} ${list}`;
+}
+
+/**
+ * How long the pitch detector may lose a voice that was in tune before a held note starts
+ * again. Voices drop out of detection for a frame or a few (breath, a consonant, a quiet
+ * moment, a phone's noise suppression); until 2026-12-18 one such frame restarted the hold,
+ * so a learner could sit in tune for most of a minute and never match (up to 312 dropouts in
+ * one question). Singing off the note still restarts it at once.
+ */
+export const DROPOUT_GRACE_MS = 250;
+
+/**
+ * Whether a held note carries on through this detector frame. `cents` is the frame's distance
+ * from the note (null when no pitch was found), `lastInTuneAt` the last frame that was in tune.
+ */
+export function holdCarriesOn(
+  cents: number | null,
+  toleranceCents: number,
+  holding: boolean,
+  lastInTuneAt: number | null,
+  now: number,
+): boolean {
+  if (cents !== null) return Math.abs(cents) <= toleranceCents;
+  return holding && lastInTuneAt !== null && now - lastInTuneAt <= DROPOUT_GRACE_MS;
+}

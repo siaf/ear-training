@@ -19,7 +19,7 @@ import { decodeMelody, gradeMelody } from '../lib/melody';
 import { gradeGrid } from '../lib/rhythmGrader';
 import { encodeGrid } from '../lib/rhythmPatterns';
 import { SingDifficulty, effectiveSingTolerance } from './Settings';
-import { resultLine, type SingResult } from '../lib/singCoach';
+import { resultLine, sungAnswer, type SingResult } from '../lib/singCoach';
 import { phCapture } from '../lib/posthog';
 import { brokenStepLine, stabilityAnswerLabel, stabilityPrompt, stabilityStepLine, type StabilityStep } from '../lib/stabilityRamp';
 import { DegreeNotation, DEFAULT_DEGREE_NOTATION, formatDegree, formatDegreeText } from '../lib/degreeNotation';
@@ -832,7 +832,7 @@ export default function Practice({
                   onReplay={onReplay}
                   onHits={setSequenceHits}
                   onMatch={() => onAnswer(question.correctAnswer)}
-                  onCancel={() => onAnswer('__skip__')}
+                  onCancel={(hits) => onAnswer(hits ? sungAnswer(hits) : '__skip__')}
                 />
               ) : (
                 <SingPrompt

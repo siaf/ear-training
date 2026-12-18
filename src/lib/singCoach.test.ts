@@ -3,14 +3,18 @@ import { noteNameToMidi } from './pitchDetect';
 import {
   LADDER_CENTS,
   NEW_LADDER,
+  DROPOUT_GRACE_MS,
   climbLadder,
   describeCents,
+  holdCarriesOn,
   humToNote,
   ladderCents,
   ladderLine,
   liveHint,
   matchPitchTarget,
   resultLine,
+  sungAnswer,
+  sungAnswerLabel,
   type SingLadder,
 } from './singCoach';
 import { effectiveSingTolerance, homeNote } from '../routes/Settings';
@@ -133,5 +137,33 @@ describe("each learner's allowance", () => {
 
   it('a match in between resets the misses', () => {
     expect(run([[false, 200], [false, 200], [true, 90], [false, 200]], { step: 1, close: 0, misses: 0 }).ladder.step).toBe(1);
+  });
+});
+
+describe('holding a note through detector dropouts', () => {
+  it('carries on through a moment with no pitch, but not past the grace', () => {
+    expect(holdCarriesOn(null, 50, true, 1000, 1000 + DROPOUT_GRACE_MS)).toBe(true);
+    expect(holdCarriesOn(null, 50, true, 1000, 1001 + DROPOUT_GRACE_MS)).toBe(false);
+  });
+  it('never starts a hold on silence', () => {
+    expect(holdCarriesOn(null, 50, false, 1000, 1010)).toBe(false);
+    expect(holdCarriesOn(null, 50, true, null, 1010)).toBe(false);
+  });
+  it('ends at once when the voice leaves the note', () => {
+    expect(holdCarriesOn(80, 50, true, 1000, 1010)).toBe(false);
+    expect(holdCarriesOn(-30, 50, false, null, 1010)).toBe(true);
+  });
+});
+
+describe('a sung tune with notes missed', () => {
+  it('records which notes were hit, and says so in words', () => {
+    expect(sungAnswer([true, true, false, true])).toBe('__sung__:1101');
+    expect(sungAnswerLabel('__sung__:110111111')).toBe('Sang 8 of 9 notes, missed note 3');
+    expect(sungAnswerLabel('__sung__:0110')).toBe('Sang 2 of 4 notes, missed notes 1 and 4');
+    expect(sungAnswerLabel('__sung__:000')).toBe('Sang 0 of 3 notes, missed notes 1, 2 and 3');
+  });
+  it('leaves every other answer alone', () => {
+    expect(sungAnswerLabel('__skip__')).toBeNull();
+    expect(sungAnswerLabel('C4,D4,E4')).toBeNull();
   });
 });

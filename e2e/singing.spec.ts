@@ -1,4 +1,4 @@
-import { test, expect, fakeMic, openApp, sounds } from './fixtures';
+import { test, expect, fakeMic, fakeSinger, openApp, sounds } from './fixtures';
 
 const BASICS = ['found_higher_lower', 'found_same_diff', 'found_beating', 'found_consonance'];
 
@@ -297,4 +297,78 @@ test('sung tunes start on home early on, and climb a note a question in the late
   await openApp(page, '/?start=voice_thirds_moving'); // a fresh page: no traces yet
   await pastIntro(page);
   expect(await startDegrees(6)).toEqual([1, 2, 3, 4, 5, 1]); // five a key, then home in the next
+});
+
+// The 6 seconds a sung tune gives each note count only while the mic can hear: not while
+// the tune plays (the mic is muted for it and its ring-out), nor during a replay. Until
+// 2026-12-18 the clock started with the question, so a learner who sang every note right
+// but started a moment late failed, and a 15-note scale couldn't be passed at all.
+const VOICE_BEFORE_PENTACHORD = [
+  'voice_match_pitch', 'voice_resting_tone', 'voice_step_up', 'voice_step_down', 'voice_skip_third',
+];
+
+/** Waits for the first sung tune's attempt and trace, and returns them. */
+async function firstSungTune(page: import('@playwright/test').Page) {
+  await expect.poll(async () => (await sent(page, 'sing_attempt')).length, { timeout: 45_000 }).toBeGreaterThan(0);
+  const [attempt] = await sent(page, 'sing_attempt');
+  return attempt;
+}
+
+test('a sung tune passes when the singer starts a moment after the mic opens', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  test.setTimeout(90_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  // The 9-note tune and its ring-out keep the mic muted for about 5.6 s; this singer comes in
+  // at 7 s, as learners who wait for the tune to finish do.
+  await fakeSinger(page, 7000);
+  await seed(page, [...BASICS, ...VOICE_BEFORE_PENTACHORD], { voiceCheckedAt: 1 });
+  await openApp(page, '/?start=voice_pentachord_major');
+  await pastIntro(page);
+  const attempt = await firstSungTune(page);
+  expect(attempt).toMatchObject({ kind: 'sequence', level_id: 'voice_pentachord_major', notes: 9, outcome: 'matched' });
+});
+
+test('a whole sung scale can be passed', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  test.setTimeout(90_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await fakeSinger(page, 0); // sings from the start; heard as soon as the mic opens
+  await seed(page, [...BASICS, ...VOICE_BEFORE_PENTACHORD], { voiceCheckedAt: 1 });
+  await openApp(page, '/?start=voice_scale_major');
+  await pastIntro(page);
+  const attempt = await firstSungTune(page);
+  expect(attempt).toMatchObject({ kind: 'sequence', level_id: 'voice_scale_major', notes: 15, outcome: 'matched' });
+});
+
+test('a sung tune with a note missed is traced as sung, not skipped', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  test.setTimeout(90_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  // Comes in after note 1's 6 s of listening are up, then sings the rest.
+  await fakeSinger(page, 12_000);
+  await seed(page, [...BASICS, ...VOICE_BEFORE_PENTACHORD], { voiceCheckedAt: 1 });
+  await openApp(page, '/?start=voice_step_up');
+  await pastIntro(page);
+  const attempt = await firstSungTune(page);
+  expect(attempt).toMatchObject({ kind: 'sequence', outcome: 'missed', hits: 2 });
+  await page.getByRole('button', { name: 'next', exact: true }).click();
+  await expect.poll(async () => (await sent(page, 'question_trace')).length, { timeout: 20_000 }).toBeGreaterThan(0);
+  const [trace] = await sent(page, 'question_trace');
+  expect((trace.trace as { answer: { given: string } }).answer.given).toBe('Sang 2 of 3 notes, missed note 1');
+});
+
+test('a held note survives the detector losing the voice for a moment', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  // A3 exactly, but silent for 120 ms in every 400: never 900 ms unbroken, as real voices
+  // often aren't (breath, consonants, a phone's noise suppression).
+  await fakeMic(page, 220, { everyMs: 400, gapMs: 120 });
+  await seed(page, BASICS, { voiceCheckedAt: 1, voiceNote: 'A3' });
+  await openApp(page, '/?start=voice_match_pitch');
+  await pastIntro(page);
+  await expect(page.getByText(/^in tune/)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(async () => (await sent(page, 'sing_attempt')).length).toBeGreaterThan(0);
+  const [attempt] = await sent(page, 'sing_attempt');
+  expect(attempt).toMatchObject({ outcome: 'matched' });
+  expect(attempt.breaks_dropout as number).toBe(0);
 });

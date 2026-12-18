@@ -52,7 +52,7 @@ import Settings, {
   VOICE_RANGE_NOTES,
   homeNote,
 } from './routes/Settings';
-import { climbLadder, humToNote, ladderCents, ladderLine, matchPitchTarget } from './lib/singCoach';
+import { climbLadder, humToNote, ladderCents, ladderLine, matchPitchTarget, sungAnswerLabel } from './lib/singCoach';
 import Stats from './routes/Stats';
 import Onboarding from './routes/Onboarding';
 import Paywall, { PlanId, PaywallNotice } from './routes/Paywall';
@@ -307,6 +307,8 @@ const MUSIC_TABLES: MusicTables = { intervals: INTERVALS, triads: TRIADS, sevent
 
 /** What a question's answer buttons said, for its trace. */
 function traceOptionLabel(item: string, level: CurriculumLevel, q: Question, notation: DegreeNotation): string {
+  const sung = sungAnswerLabel(item);
+  if (sung) return sung;
   if (level.itemGroups && q.rampStep) return stabilityAnswerLabel(item, q.rampStep);
   if (level.itemGroups) return getDisplayName(item);
   if (level.type === 'scale_degree') return formatDegreeText(item, level.context, notation);

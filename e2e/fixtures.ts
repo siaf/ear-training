@@ -207,8 +207,8 @@ export const sounds = (page: Page) =>
  * Stand in for the microphone. A number makes it hear a steady tone at that pitch (Hz),
  * like someone humming; 'denied' makes it refuse, like a learner blocking the mic.
  */
-export async function fakeMic(page: Page, input: number | 'denied') {
-  await page.addInitScript((tone) => {
+export async function fakeMic(page: Page, input: number | 'denied', dropouts?: { everyMs: number; gapMs: number }) {
+  await page.addInitScript(({ tone, dropouts }) => {
     // WebKit won't start a new audio context outside a click, so play the tone through the
     // app's own context, which the learner's click has already started.
     const contexts: AudioContext[] = [];
@@ -224,9 +224,58 @@ export async function fakeMic(page: Page, input: number | 'denied') {
       const gain = ctx.createGain();
       osc.frequency.value = tone;
       gain.gain.value = 0.3;
+      // A voice the detector keeps losing for a moment: silent for gapMs in every everyMs.
+      if (dropouts) {
+        for (let t = ctx.currentTime; t < ctx.currentTime + 120; t += dropouts.everyMs / 1000) {
+          gain.gain.setValueAtTime(0, t);
+          gain.gain.setValueAtTime(0.3, t + dropouts.gapMs / 1000);
+        }
+      }
       osc.connect(gain).connect(out);
       osc.start();
       return out.stream;
     };
-  }, input);
+  }, { tone: input, dropouts });
+}
+
+/**
+ * A singer who sings each note of a sung tune in tune (octave 4, any octave counts), starting
+ * `startAfterMs` after the tune's question appears, and moving on as the app does. Follows
+ * the note SingSequence asks for (`data-sing-target`). Chromium only, like fakeMic.
+ */
+export async function fakeSinger(page: Page, startAfterMs: number) {
+  await page.addInitScript((startAfter) => {
+    const contexts: AudioContext[] = [];
+    const Native = window.AudioContext;
+    window.AudioContext = class extends Native {
+      constructor(options?: AudioContextOptions) { super(options); contexts.push(this); }
+    };
+    const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    const hz = (note: string) => {
+      const m = /^([A-G])(#|b)?/.exec(note);
+      if (!m) return 0;
+      const pc = PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+      return 440 * Math.pow(2, (60 + pc - 69) / 12);
+    };
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = contexts.find((c) => c.state === 'running') ?? new Native();
+      const out = ctx.createMediaStreamDestination();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      osc.connect(gain).connect(out);
+      osc.start();
+      let seenAt: number | null = null;
+      window.setInterval(() => {
+        const el = document.querySelector('[data-sing-target]');
+        const note = el?.getAttribute('data-sing-target');
+        if (!note) { seenAt = null; gain.gain.value = 0; return; }
+        if (seenAt === null) seenAt = performance.now();
+        if (performance.now() - seenAt < startAfter) { gain.gain.value = 0; return; }
+        osc.frequency.value = hz(note);
+        gain.gain.value = 0.3;
+      }, 20);
+      return out.stream;
+    };
+  }, startAfterMs);
 }

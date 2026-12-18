@@ -6,7 +6,7 @@ import { classifyMicError, reportMicProblem, type MicProblem } from '../lib/micD
 import { Blob } from './primitives';
 import { phCapture } from '../lib/posthog';
 import { SingAttemptRecorder } from '../lib/singTelemetry';
-import { liveHint, median, type SingResult } from '../lib/singCoach';
+import { holdCarriesOn, liveHint, median, type SingResult } from '../lib/singCoach';
 import {
   centsFromTarget,
   centsFromTargetAnyOctave,
@@ -94,6 +94,7 @@ export default function SingPrompt({
   const holdCentsRef = useRef<number[]>([]);
   const sungCentsRef = useRef<number[]>([]);
   const lastFrameRef = useRef<number | null>(null);
+  const lastInTuneAtRef = useRef<number | null>(null);
   const offSinceReplayRef = useRef(0);
   const replaysRef = useRef(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -131,11 +132,13 @@ export default function SingPrompt({
         setSample(s);
 
         if (matchedRef.current) return;
+        const now = performance.now();
         const cents = s.hz !== null ? centsFn(s.hz, targetNote) : null;
         const inTune = cents !== null && Math.abs(cents) <= toleranceCents;
-        recorderRef.current?.frame(s, cents, inTune);
-
-        const now = performance.now();
+        // A held note survives the detector losing the voice for a moment (DROPOUT_GRACE_MS).
+        const holding = holdCarriesOn(cents, toleranceCents, holdStartRef.current !== null, lastInTuneAtRef.current, now);
+        if (inTune) lastInTuneAtRef.current = now;
+        recorderRef.current?.frame(s, cents, holding);
         const dt = lastFrameRef.current === null ? 0 : Math.min(200, now - lastFrameRef.current);
         lastFrameRef.current = now;
 
@@ -149,7 +152,10 @@ export default function SingPrompt({
           if (sungCentsRef.current.length > 400) sungCentsRef.current.shift();
         }
 
-        if (inTune) {
+        if (holding && cents === null) {
+          // Lost for a moment while holding: the hold goes on, and only an in-tune frame ends it.
+          setHoldPct(Math.min(1, (now - (holdStartRef.current ?? now)) / holdMs));
+        } else if (inTune) {
           if (holdStartRef.current === null) holdStartRef.current = now;
           holdCentsRef.current.push(cents);
           const elapsed = now - holdStartRef.current;
