@@ -68,7 +68,7 @@ A web-based vocal training platform that now also has iPhone and Android apps (t
 
 Fifths is an ear training app that runs in the browser, and its Voice section is built specifically for pitch matching. The first lesson, *Match the Pitch*, plays a note and listens through your microphone while you sing it back. It accepts any octave, so men and women can sing comfortably, and passes notes within 50 cents (half a semitone). From there the lessons build in small steps:
 
-- **Find Home:** sing the tonic after hearing a scale.
+- **Find Home:** a few chords set up a key and stop short of home; you sing the home note (the tonic).
 - **Steps up and down.**
 - **Skips** of a third and a fifth.
 - **A pivot figure** around the tonic.

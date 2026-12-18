@@ -35,7 +35,7 @@ A single sustained note, played, then sung back. The atom of vocal pitch matchin
 
 ### 2. Find Home
 
-After the scale establishes the key, sing the tonic. Gordon's foundational tonal skill: producing the resting tone in a known key. This is the single most important *contextual* sing-back: the entire concept of singing in tune in a key collapses without it.
+A few chords establish the key and stop short of home (on the V chord), then you sing the tonic. Gordon's foundational tonal skill: producing the resting tone in a known key. This is the single most important *contextual* sing-back: the entire concept of singing in tune in a key collapses without it.
 
 ### 3. Step Up, Step Back
 

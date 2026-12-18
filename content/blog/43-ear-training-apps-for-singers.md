@@ -65,7 +65,7 @@ The most complete aural-skills package, and one of the few general ear trainers 
 
 Fifths is a browser ear trainer whose Voice section is designed around singing in a key. After *Match the Pitch* (sing back a single note, any octave), the lessons move on:
 
-- **Find Home:** a scale plays, then you sing the tonic.
+- **Find Home:** a few chords set up a key and stop short of home, then you sing the tonic.
 - **Steps and skips:** step up or down and back, skip a third, skip a fifth.
 - **A pivot figure** around the tonic.
 - **Triad arpeggios and pentachords**, then full major and minor scales.
