@@ -372,3 +372,36 @@ test('a held note survives the detector losing the voice for a moment', async ({
   expect(attempt).toMatchObject({ outcome: 'matched' });
   expect(attempt.breaks_dropout as number).toBe(0);
 });
+
+// Learners who came to sing (most arrive on Match the Pitch from the sing-in-tune post) were
+// sent to Higher or Lower by "continue", and to listening lessons after Find Home; few came back.
+test('someone who arrives on a singing lesson is offered singing lessons next', async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await fakeMic(page, 'denied');
+  await openApp(page, '/?start=voice_match_pitch'); // new: nothing finished yet
+  await expect.poll(async () => (await saved(page)).singingFirst).toBe(true);
+  expect((await sent(page, 'singing_first'))[0]).toMatchObject({ source: 'link' });
+
+  // Back on the path having passed Match the Pitch, but not Higher or Lower.
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('fifths.v1') ?? '{}');
+    localStorage.setItem('fifths.v1', JSON.stringify({ ...s, completedLevels: ['voice_match_pitch'] }));
+  });
+  await page.goto('/path');
+  await page.getByRole('button', { name: /continue/i }).first().click();
+  await expect(page.getByText('Find Home').first()).toBeVisible();
+
+  // Skipping singing turns it off again.
+  await page.goto('/settings');
+  await page.getByRole('button', { name: /fine tune/ }).click();
+  await expect(page.getByRole('button', { name: 'first', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'skip', exact: true }).click();
+  await expect.poll(async () => saved(page)).toMatchObject({ skipSinging: true, singingFirst: false });
+});
+
+test('a learner already on the path is not switched to singing by a link', async ({ page }) => {
+  await fakeMic(page, 'denied');
+  await openApp(page, '/?start=voice_match_pitch', ['found_higher_lower']);
+  await pastIntro(page);
+  expect((await saved(page)).singingFirst).toBeUndefined();
+});

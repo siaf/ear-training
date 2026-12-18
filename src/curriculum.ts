@@ -1825,10 +1825,19 @@ function effectivePrereqs(level: CurriculumLevel, isPro: boolean): string[] {
   });
 }
 
+/**
+ * How "Continue" and "Next lesson" treat the singing lessons. `skipSinging` leaves them out;
+ * `singingFirst` (someone who came to sing) offers the next singing lesson they can start
+ * before anything else, and the usual order once none is left. Without it a learner who
+ * chose "sing in tune" was sent to Higher or Lower after their first lesson, and to four
+ * listening lessons after Find Home; most left.
+ */
+export interface PathPrefs { skipSinging?: boolean; singingFirst?: boolean; path?: PathId }
+
 export function getCurrentLevel(
   completedLevels: string[],
   isPro: boolean = true,
-  opts: { skipSinging?: boolean; path?: PathId } = {},
+  opts: PathPrefs = {},
 ): CurriculumLevel {
   const TAUGHT = TAUGHT_BY_PATH[opts.path ?? DEFAULT_PATH];
   const done = new Set(completedLevels);
@@ -1838,6 +1847,15 @@ export function getCurrentLevel(
     if (!isPro && isProLesson(level)) return false; // free user "current lesson" cursor skips Pro lessons
     return isLevelUnlocked(level, completedLevels, { isPro });
   });
+  if (opts.singingFirst && !opts.skipSinging) {
+    // Only the singing lessons before it count here: someone who came to sing and opened
+    // Match the Pitch from a link hasn't done Higher or Lower, and needn't.
+    const byId = new Map(CURRICULUM.map(l => [l.id, l]));
+    const singing = TAUGHT.find(level =>
+      isSingOnlyLevel(level) && !done.has(level.id) && (isPro || !isProLesson(level))
+      && effectivePrereqs(level, isPro).every(id => done.has(id) || !isSingOnlyLevel(byId.get(id) ?? level)));
+    if (singing) return singing;
+  }
   if (candidates.length > 0) return candidates[0];
   const nextAny = TAUGHT.find(level => !done.has(level.id) && !skipped(level) && (isPro || !isProLesson(level)));
   if (nextAny) return nextAny;
@@ -1857,17 +1875,25 @@ export function getNextLessonAfter(
   afterId: string,
   completedLevels: string[],
   isPro: boolean = true,
-  opts: { skipSinging?: boolean; path?: PathId } = {},
+  opts: PathPrefs = {},
 ): CurriculumLevel {
   const TAUGHT_HERE = TAUGHT_BY_PATH[opts.path ?? DEFAULT_PATH];
   const done = new Set(completedLevels);
   const from = TAUGHT_HERE.findIndex((level) => level.id === afterId);
   const ahead = from < 0 ? [] : TAUGHT_HERE.slice(from + 1);
-  const next = ahead.find((level) =>
+  const open = (level: CurriculumLevel) =>
     !done.has(level.id)
     && !(opts.skipSinging && isSingOnlyLevel(level))
     && (isPro || !isProLesson(level))
-    && isLevelUnlocked(level, completedLevels, { isPro }));
+    && isLevelUnlocked(level, completedLevels, { isPro });
+  // A singer is offered the next singing lesson they can start, wherever it is.
+  if (opts.singingFirst && !opts.skipSinging) {
+    const sing = ahead.find((level) => isSingOnlyLevel(level) && open(level));
+    if (sing) return sing;
+    const anySing = getCurrentLevel(completedLevels, isPro, opts);
+    if (isSingOnlyLevel(anySing) && open(anySing)) return anySing;
+  }
+  const next = ahead.find(open);
   return next ?? getCurrentLevel(completedLevels, isPro, opts);
 }
 

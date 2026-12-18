@@ -29,6 +29,7 @@ export interface SettingsState {
   voiceRange?: VoiceRange; // Optional: only used by sing-mode lessons. Undefined = 'mixed'.
   singDifficulty?: SingDifficulty; // User-level tolerance adjustment. Undefined = 'standard'.
   skipSinging?: boolean; // Leave singing lessons out of "next lesson". Per device: you might sing at home but not on a train.
+  singingFirst?: boolean; // Came to sing: "continue" and "next lesson" offer singing lessons first (curriculum.ts PathPrefs).
   degreeNotation?: DegreeNotation; // How scale-degree answers are labeled. Undefined = 'roman'.
   feedbackTiming?: FeedbackTiming; // Defaults to 'immediate'. Daily Review forces 'delayed_short'.
   voiceNote?: string; // The note hummed in the voice check (e.g. "A3"): Match the Pitch starts there. Cleared when the range is picked by hand.
@@ -545,12 +546,12 @@ export default function Settings({
               </Row>
               <Row label="singing lessons">
                 <div style={{ display: 'flex', gap: 6 }}>
-                  {([['include', false], ['skip', true]] as const).map(([label, skip]) => (
+                  {([['first', false, true], ['include', false, false], ['skip', true, false]] as const).map(([label, skip, first]) => (
                     <Bean
                       key={label}
-                      tone={Boolean(settings.skipSinging) === skip ? 'ink' : 'soft'}
+                      tone={Boolean(settings.skipSinging) === skip && Boolean(settings.singingFirst) === first ? 'ink' : 'soft'}
                       size="sm"
-                      onClick={() => onChange({ ...settings, skipSinging: skip })}
+                      onClick={() => onChange({ ...settings, skipSinging: skip, singingFirst: first })}
                     >
                       {label}
                     </Bean>

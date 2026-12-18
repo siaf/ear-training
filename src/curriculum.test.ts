@@ -5,6 +5,47 @@ const EAR = lessonsInPath('ear');
 
 const level = (id: string) => CURRICULUM.find((l) => l.id === id)!;
 
+describe('learners who came to sing', () => {
+  const sing = { singingFirst: true };
+
+  it('are sent to Match the Pitch, even before Higher or Lower', () => {
+    expect(getCurrentLevel([], false, sing).id).toBe('voice_match_pitch');
+    expect(getCurrentLevel([], false).id).toBe('found_higher_lower');
+  });
+
+  it('go from Match the Pitch to Find Home, and from Find Home to singing a step', () => {
+    expect(getCurrentLevel(['voice_match_pitch'], false, sing).id).toBe('voice_resting_tone');
+    expect(getNextLessonAfter('voice_match_pitch', ['voice_match_pitch'], false, sing).id).toBe('voice_resting_tone');
+    const done = ['voice_match_pitch', 'voice_resting_tone'];
+    expect(getNextLessonAfter('voice_resting_tone', done, false, sing).id).toBe('voice_step_up');
+    // With the Foundations done too, the usual order turns to listening lessons here.
+    const withBasics = [...done, 'found_higher_lower', 'found_same_diff', 'rhy_same_diff', 'found_beating', 'found_consonance'];
+    expect(getNextLessonAfter('voice_resting_tone', withBasics, false).id).toBe('ton_stable_unstable');
+    expect(getNextLessonAfter('voice_resting_tone', withBasics, false, sing).id).toBe('voice_step_up');
+  });
+
+  it('are offered singing after a listening lesson too', () => {
+    const done = ['voice_match_pitch', 'found_higher_lower'];
+    expect(getNextLessonAfter('found_higher_lower', done, false, sing).id).toBe('voice_resting_tone');
+  });
+
+  it('walk every free singing lesson in order, then carry on with listening', () => {
+    const done: string[] = [];
+    for (;;) {
+      const next = getCurrentLevel(done, false, sing);
+      if (!isSingOnlyLevel(next)) break;
+      done.push(next.id);
+    }
+    const freeSinging = EAR.filter((l) => isSingOnlyLevel(l) && l.tier !== 'pro').map((l) => l.id);
+    expect([...done].sort()).toEqual([...freeSinging].sort());
+    expect(isSingOnlyLevel(getCurrentLevel(done, false, sing))).toBe(false);
+  });
+
+  it('lose the preference once they skip singing', () => {
+    expect(getCurrentLevel([], false, { singingFirst: true, skipSinging: true }).id).toBe('found_higher_lower');
+  });
+});
+
 describe('skipping singing lessons', () => {
   const finishedBasics = ['found_higher_lower', 'found_same_diff', 'rhy_same_diff', 'found_beating', 'found_consonance'];
 

@@ -566,7 +566,7 @@ export default function App() {
   const chosenPath: PathId = isPathId(settings.activePath) ? settings.activePath : DEFAULT_PATH;
   const activePath: PathId = isPathOpen(chosenPath, coursePreview) ? chosenPath : DEFAULT_PATH;
   // The next lesson on the path the learner is looking at: what "continue" starts.
-  const pathLevel = getCurrentLevel(completedLevels, proActive, { skipSinging: settings.skipSinging, path: activePath });
+  const pathLevel = getCurrentLevel(completedLevels, proActive, { skipSinging: settings.skipSinging, singingFirst: settings.singingFirst, path: activePath });
   const currentLevel = customLevel
     ? customLevel
     : queueActiveLevelId
@@ -814,6 +814,9 @@ export default function App() {
     if (!deepLinkStart) return;
     setHasOnboarded(true);
     phCapture('deep_link_start', { level_id: deepLinkStart, shared: sharedFrom });
+    // Someone new arriving on a singing lesson (the sing-in-tune post sends most) came to sing.
+    const linked = CURRICULUM.find((l) => l.id === deepLinkStart);
+    if (linked && isSingOnlyLevel(linked) && completedLevels.length === 0) preferSinging('link');
     rememberPath(deepLinkStart);
     // Past the free lessons, wait to learn whether they're signed in (effect below).
     if (supabaseEnabled() && completedLevels.length >= ANON_LESSON_LIMIT) { deferredStartRef.current = deepLinkStart; return; }
@@ -1959,7 +1962,7 @@ export default function App() {
   // passed, skipping Pro lessons on the free plan. Not the earliest unfinished lesson: one
   // they skipped would otherwise come back after every lesson. Null once nothing new is left.
   const nextLessonForLearner = (() => {
-    const next = getNextLessonAfter(currentLevel.id, completedLevels, proActive, { skipSinging: settings.skipSinging, path: pathOfLevel(currentLevel) });
+    const next = getNextLessonAfter(currentLevel.id, completedLevels, proActive, { skipSinging: settings.skipSinging, singingFirst: settings.singingFirst, path: pathOfLevel(currentLevel) });
     if (completedLevels.includes(next.id) || (!proActive && isProLesson(next))) return null;
     return next;
   })();
@@ -1970,11 +1973,18 @@ export default function App() {
     else setRoute('path');
   };
 
+  // For someone who came to sing: "continue" and "next lesson" offer singing lessons first.
+  function preferSinging(source: 'onboarding' | 'link') {
+    if (settingsRef.current.skipSinging || settingsRef.current.singingFirst) return;
+    phCapture('singing_first', { source });
+    setSettings((s) => ({ ...s, singingFirst: true }));
+  }
+
   // For someone who can't or won't sing right now. Nothing else depends on the voice
   // lessons, so back on the path their next lesson is a listening one.
   const handleSkipSinging = (source: 'intro' | 'practice') => {
     phCapture('singing_skipped', { level_id: currentLevel.id, source });
-    setSettings((s) => ({ ...s, skipSinging: true }));
+    setSettings((s) => ({ ...s, skipSinging: true, singingFirst: false }));
     setSelectedLevelId(null);
     setRoute('path');
   };
@@ -2013,6 +2023,7 @@ export default function App() {
       <Onboarding
         onDone={(result) => {
           setHasOnboarded(true);
+          if (result.choice === 'sing') preferSinging('onboarding');
           guardedStartSession(result.startLevelId);
         }}
         onSkip={() => {
