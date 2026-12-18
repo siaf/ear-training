@@ -37,18 +37,17 @@ test('every question in a lesson plays, even with no samples downloaded', async 
   await openApp(page, '/?start=scale_degree_major_1');
   await pastIntro(page);
 
-  const roman: Record<string, string> = { '1': 'I', '3': 'iii', '5': 'V' };
   for (let question = 1; question <= 12; question++) {
     // Answers unlock only once the new question is ready. Replay then logs its note,
     // which gives the right answer and proves the question makes a sound.
-    await expect(page.getByRole('button', { name: 'I', exact: true })).toBeEnabled({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: '1', exact: true })).toBeEnabled({ timeout: 20_000 });
     const before = (await sounds(page)).synth;
     const logged = degrees.length;
     await page.getByLabel('Replay').dispatchEvent('click'); // not click(): it pulses while audio plays
     await expect.poll(() => degrees.length).toBeGreaterThan(logged);
     await expect.poll(async () => (await sounds(page)).synth).toBeGreaterThan(before);
 
-    await page.getByRole('button', { name: roman[degrees[degrees.length - 1]], exact: true }).click();
+    await page.getByRole('button', { name: degrees[degrees.length - 1], exact: true }).click();
     await page.keyboard.press('Enter');
     await expect(page.getByText(`${question}/12`)).toBeVisible();
     await page.keyboard.press('Enter');
@@ -74,14 +73,13 @@ test('instruments start rotating once the first answers are right', async ({ pag
 
   // Rotation starts on question 4 with piano, which is already playing, so the first
   // switch comes on question 5.
-  const roman: Record<string, string> = { '1': 'I', '3': 'iii', '5': 'V' };
   for (let question = 1; question <= 4; question++) {
-    await expect(page.getByRole('button', { name: 'I', exact: true })).toBeEnabled({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: '1', exact: true })).toBeEnabled({ timeout: 20_000 });
     expect(switches).toEqual([]);
     const logged = degrees.length;
     await page.getByLabel('Replay').dispatchEvent('click'); // not click(): it pulses while audio plays
     await expect.poll(() => degrees.length).toBeGreaterThan(logged);
-    await page.getByRole('button', { name: roman[degrees[degrees.length - 1]], exact: true }).click();
+    await page.getByRole('button', { name: degrees[degrees.length - 1], exact: true }).click();
     await page.keyboard.press('Enter');
     await expect(page.getByText(`${question}/12`)).toBeVisible();
     await page.keyboard.press('Enter');

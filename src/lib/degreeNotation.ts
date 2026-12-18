@@ -1,4 +1,6 @@
 // Degree notation — pure formatter from (degree, context, notation) → display parts.
+// 'roman' (the default) names chords with Roman numerals and single notes with numbers
+// (1–7, ♭3 in minor); 'number' uses numbers for both; 'solfege' uses syllables.
 // The curriculum stores degrees as IDs '1'..'7' plus a ScaleDegreeContext
 // (major / natural_minor / *_triads / *_7ths). All display knowledge lives here so
 // adding a new notation = adding one function; adding a new context = extending tables.
@@ -102,7 +104,9 @@ export function formatDegree(
   const idx = Math.max(0, Math.min(6, parsed - 1));
   const { mode, ask } = parse(context);
 
-  if (notation === 'number') {
+  // A single note is a number under Roman too: Roman numerals name chords, and "That was IV.
+  // It leans down to iii." read as chord symbols to beginners hearing one note (Dec 2026).
+  if (notation === 'number' || (notation === 'roman' && ask === 'pitch')) {
     const acc = mode === 'natural_minor' ? MINOR_DEGREE_ACCIDENTALS[idx] : '';
     return { acc, main: String(idx + 1), sup: '' };
   }
@@ -112,14 +116,7 @@ export function formatDegree(
     return { acc: '', main: table[idx], sup: '' };
   }
 
-  // roman
-  if (ask === 'pitch') {
-    // Pitch (no chord quality given) — case from the diatonic triad on that degree
-    // gives the conventional "I, ii, iii…" reading even for the bare-pitch question.
-    const quality = TRIAD_QUALITIES[mode][idx];
-    const acc = mode === 'natural_minor' ? MINOR_DEGREE_ACCIDENTALS[idx] : '';
-    return { acc, main: romanCase(quality, idx), sup: '' };
-  }
+  // roman, for chords
   if (ask === 'triad') {
     const quality = TRIAD_QUALITIES[mode][idx];
     const acc = mode === 'natural_minor' ? MINOR_DEGREE_ACCIDENTALS[idx] : '';

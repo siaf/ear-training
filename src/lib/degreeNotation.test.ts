@@ -2,21 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { formatDegree, formatDegreeText } from './degreeNotation';
 
 describe('formatDegree — Roman numerals', () => {
-  it('major pitch context: I ii iii IV V vi vii°(no sup for pitch)', () => {
-    const expected = ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii'];
+  // Roman numerals name chords. A single note heard in the key is a number, even under the
+  // Roman setting: "That was IV. It leans down to iii." read as chords to beginners.
+  it('major pitch context: single notes are numbers, 1 to 7', () => {
     for (let i = 0; i < 7; i++) {
-      expect(formatDegreeText(String(i + 1), 'major', 'roman')).toBe(expected[i]);
+      expect(formatDegreeText(String(i + 1), 'major', 'roman')).toBe(String(i + 1));
     }
+    expect(formatDegreeText('4', undefined, 'roman')).toBe('4');
   });
 
-  it('natural-minor pitch context: i ii° III iv v VI VII with ♭ on 3,6,7', () => {
-    expect(formatDegreeText('1', 'natural_minor', 'roman')).toBe('i');
-    expect(formatDegreeText('2', 'natural_minor', 'roman')).toBe('ii');
-    expect(formatDegreeText('3', 'natural_minor', 'roman')).toBe('♭III');
-    expect(formatDegreeText('4', 'natural_minor', 'roman')).toBe('iv');
-    expect(formatDegreeText('5', 'natural_minor', 'roman')).toBe('v');
-    expect(formatDegreeText('6', 'natural_minor', 'roman')).toBe('♭VI');
-    expect(formatDegreeText('7', 'natural_minor', 'roman')).toBe('♭VII');
+  it('natural-minor pitch context: numbers, with ♭ on 3, 6 and 7', () => {
+    const expected = ['1', '2', '♭3', '4', '5', '♭6', '♭7'];
+    for (let i = 0; i < 7; i++) {
+      expect(formatDegreeText(String(i + 1), 'natural_minor', 'roman')).toBe(expected[i]);
+    }
+    expect(formatDegree('3', 'natural_minor', 'roman')).toEqual({ acc: '♭', main: '3', sup: '' });
   });
 
   it('major triads: vii gets ° in sup', () => {

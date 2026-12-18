@@ -115,4 +115,14 @@ describe('AnalyticsEngine', () => {
     expect(snap).toHaveLength(1);
     expect(a.getAnswers()).toHaveLength(2);
   });
+
+  // The results screen's "by scale degree" list: a single note is a number, a chord a Roman numeral.
+  it('names an interval\'s starting note by number and a chord\'s root by Roman numeral', () => {
+    const a = new AnalyticsEngine();
+    a.addAnswer(mkAnswer({ scaleDegree: 3 }));
+    a.addAnswer(mkAnswer({ scaleDegree: 0 }));
+    a.addAnswer(mkAnswer({ scaleDegree: 3, questionType: 'triad', itemType: 'major', correctAnswer: 'major', userAnswer: 'major' }));
+    const names = a.getSessionStats().scaleDegreeWeaknesses!.map((w) => w.context).sort();
+    expect(names).toEqual(['intervals from 1 (home)', 'intervals from 4', 'triads from IV']);
+  });
 });
