@@ -50,6 +50,7 @@ import Settings, {
   SettingsState,
   homeNote,
 } from './routes/Settings';
+import { higherLowerSemis, sameDiffSemis } from './lib/foundations';
 import { audibleNotes, climbLadder, findHomeTarget, humToNote, ladderCents, ladderLine, matchPitchTarget, singableHome, sungAnswerLabel, tuneForSinger } from './lib/singCoach';
 import Stats from './routes/Stats';
 import Onboarding from './routes/Onboarding';
@@ -1150,7 +1151,13 @@ export default function App() {
           const answer = pickItem(level.items);
           itemType = answer;
           correctAnswer = answer;
-          const acoustic = await audioEngine.playAcoustic(level.acousticKind, answer, rootNote);
+          // Same or Different and Higher or Lower: a new starting note each question, and a gap
+          // that narrows through the lesson (src/lib/foundations.ts).
+          const gapped = level.acousticKind === 'same_diff' || level.acousticKind === 'higher_lower';
+          if (gapped) rootNote = audioEngine.getRandomRootNote();
+          const gap = level.acousticKind === 'same_diff' ? sameDiffSemis(answer, totalQuestions, getLessonConfig(level).maxQuestions)
+            : level.acousticKind === 'higher_lower' ? higherLowerSemis(answer, totalQuestions, getLessonConfig(level).maxQuestions) : undefined;
+          const acoustic = await audioEngine.playAcoustic(level.acousticKind, answer, rootNote, gap);
           playedNotes = acoustic.notes;
           acousticSemis = acoustic.semis;
         }

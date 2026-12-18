@@ -674,13 +674,14 @@ class AudioEngine {
 
     switch (kind) {
       case 'same_diff': {
-        // Sequential. same = unison, different = 2 semitones apart.
-        const semis = correctAnswer === 'same' ? 0 : 2;
+        // Sequential. same = unison; different = the gap App chose (src/lib/foundations.ts),
+        // a whole tone narrowing to half a semitone, either way.
+        const semis = frozenSemis ?? (correctAnswer === 'same' ? 0 : 2);
         const gap = this.getAdjustedTime(0.6);
         const dur = this.getAdjustedTime(0.5);
         synth.triggerAttackRelease(rootFreq, dur, now);
         synth.triggerAttackRelease(rootFreq * semiToRatio(semis), dur, now + gap);
-        return { notes: [rootLabel, `${rootLabel}${semis ? `+${semis}st` : ''}`], semis, duration: gap + dur };
+        return { notes: [rootLabel, `${rootLabel}${semis ? `${semis > 0 ? '+' : ''}${semis}st` : ''}`], semis, duration: gap + dur };
       }
       case 'beating': {
         // Harmonic. in_tune = perfect unison, beating = ~10 cent detune (audible slow beats).
@@ -691,7 +692,8 @@ class AudioEngine {
         return { notes: [rootLabel, `${rootLabel}${cents ? `+${cents}¢` : ''}`], semis: 0, duration: dur };
       }
       case 'higher_lower': {
-        // Sequential, wide gap (3–9 semitones). Randomized once per question; reused on replay.
+        // Sequential. The gap App chose (src/lib/foundations.ts), narrowing through the lesson;
+        // reused on replay. 3–9 semitones when none is given.
         const sign = correctAnswer === 'higher' ? 1 : -1;
         const semis = frozenSemis ?? sign * (3 + Math.floor(Math.random() * 7));
         const gap = this.getAdjustedTime(0.6);

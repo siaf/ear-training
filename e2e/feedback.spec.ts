@@ -1,5 +1,6 @@
 import { test, expect, openApp, sounds } from './fixtures';
 import type { Page } from '@playwright/test';
+import { voiceLead } from '../src/lib/voiceLeading';
 
 // After a wrong answer the learner hears the difference: the right interval beside theirs,
 // or an unstable note resolving over the home chord (src/lib/feedbackSounds.ts).
@@ -334,8 +335,10 @@ const FEEDBACK_CASES: { id: string; heard: (q: Asked, wrong: string) => string[]
   {
     id: 'ton_cadence_basic', // how each cadence ends: V–I, then IV–I
     heard: (q, wrong) => {
-      const chord = (deg: number) => [0, 4, 7].map((s) => note(60 + ((NAMES.indexOf(q.keyRoot) + deg) % 12) + s));
-      const ending = (k: string) => [chord(k === 'authentic' ? 7 : 5), chord(0)];
+      // The cadence's last two chords, voice-led as the whole cadence is (I IV V I, I V IV I).
+      const triad = (deg: number) => [0, 4, 7].map((s) => (NAMES.indexOf(q.keyRoot) + deg + s) % 12);
+      const ending = (k: string) => voiceLead((k === 'authentic' ? [0, 5, 7, 0] : [0, 7, 5, 0]).map(triad))
+        .slice(-2).map((chord) => chord.map(note));
       return [...ending(q.correct), ...ending(wrong)];
     },
   },
@@ -364,8 +367,11 @@ const FEEDBACK_CASES: { id: string; heard: (q: Asked, wrong: string) => string[]
   {
     id: 'found_same_diff',
     heard: (q, wrong) => {
+      // "Different" as the question played it (the gap narrows through the lesson), or a
+      // semitone when the notes were the same.
       const r = c4(q.root);
-      return [q.correct, wrong].flatMap((k) => [[hz(r)], [hz(k === 'same' ? r : r + 2)]]);
+      const diff = q.acousticSemis || 1;
+      return [q.correct, wrong].flatMap((k) => [[hz(r)], [hz(k === 'same' ? r : r + diff)]]);
     },
   },
   {

@@ -5,6 +5,7 @@
 // notes in a key, modes, the foundations' pairs of notes), the plan is the right one, then
 // the one picked, from the same note or in the same key, so only the difference changes.
 import type { Question } from '../types';
+import { gapInWords } from './foundations';
 import { resolutionDegree, stabilityExplanation, tonicExplanation } from './stability';
 import { leaningNeighbour } from './stabilityRamp';
 
@@ -186,13 +187,15 @@ export function feedbackPlan(q: Question, answer: string | null, opts: FeedbackO
       }
       case 'same_diff': {
         if (!['same', 'different'].includes(answer)) return null;
-        const semis = (i: string) => (i === 'same' ? 0 : 2);
+        // "Different" as the question had it, or a semitone when the notes were the same.
+        const diff = q.acousticSemis || 1;
+        const semis = (i: string) => (i === 'same' ? 0 : diff);
         return {
           sounds: [
             { kind: 'acoustic', item: right, semis: semis(right), label: named(right), tag: 'right' },
             { kind: 'acoustic', item: answer, semis: semis(answer), label: named(answer), tag: 'yours' },
           ],
-          explain: right === 'same' ? 'Both notes were the same.' : 'The second note was a step higher.',
+          explain: right === 'same' ? 'Both notes were the same.' : `The second note was ${gapInWords(diff)}.`,
         };
       }
       case 'beating': {

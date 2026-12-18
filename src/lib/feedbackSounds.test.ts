@@ -225,7 +225,12 @@ describe('what each kind of lesson plays after a miss', () => {
       explain: 'The second note went up.',
     });
     const sd = q({ type: 'acoustic', acousticKind: 'same_diff', itemType: 'same', correctAnswer: 'same' });
-    expect(feedbackPlan(sd, 'different', opts)!.sounds.map((s) => 'semis' in s && s.semis)).toEqual([0, 2]);
+    expect(feedbackPlan(sd, 'different', opts)!.sounds.map((s) => 'semis' in s && s.semis)).toEqual([0, 1]);
+    // A "different" question keeps its own gap, which narrows through the lesson.
+    const close = q({ type: 'acoustic', acousticKind: 'same_diff', itemType: 'different', correctAnswer: 'different', acousticSemis: -0.5 });
+    const plan = feedbackPlan(close, 'same', opts)!;
+    expect(plan.sounds.map((s) => 'semis' in s && s.semis)).toEqual([-0.5, 0]);
+    expect(plan.explain).toBe('The second note was half a semitone lower.');
     const beat = q({ type: 'acoustic', acousticKind: 'beating', itemType: 'beating', correctAnswer: 'beating' });
     expect(feedbackPlan(beat, 'in_tune', opts)!.sounds.map((s) => 'item' in s && s.item)).toEqual(['beating', 'in_tune']);
     expect(feedbackPlan(beat, 'in_tune', opts)!.explain).toMatch(/pulsed/);

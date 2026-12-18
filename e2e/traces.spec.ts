@@ -127,3 +127,35 @@ test('Smooth or Rough plays two named notes on an instrument with harmonics', as
   expect(e.text).toContain(`(on ${q[0].instrument})`);
   expect(e.text).toMatch(/two notes \d+ semitones apart, together/);
 });
+
+// Higher or Lower and Same or Different played one wide or fixed gap from one note all lesson,
+// so everyone passed and they measured nothing. The gap now narrows question by question
+// (src/lib/foundations.ts), from a new starting note each time, and traces record it.
+test('Higher or Lower narrows its gap through the lesson, from a new note each question', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await openApp(page, '/?start=found_higher_lower');
+  await pastIntro(page);
+  const traces = async () => (await events(page)).filter((e) => e.event === 'question_trace')
+    .map((e) => e.trace as { asked: { root: string; detail: { acoustic: { semis: number } } } });
+  const higher = page.getByRole('button', { name: /^higher/i });
+  const missed = page.getByText('not quite');
+  // Eight questions; the last one's trace goes when the lesson ends.
+  for (let n = 0; n < 8 && !/results/.test(page.url()); n++) {
+    await expect(higher).toBeEnabled({ timeout: 20_000 });
+    await higher.click();
+    await page.keyboard.press('Enter'); // submit
+    // A right answer moves on by itself; a miss waits for "next".
+    await expect.poll(async () => /results/.test(page.url()) || (await traces()).length > n || await missed.isVisible(), { timeout: 20_000 }).toBe(true);
+    if (await missed.isVisible()) await page.keyboard.press('Enter');
+    await expect.poll(async () => /results/.test(page.url()) || (await traces()).length > n, { timeout: 20_000 }).toBe(true);
+  }
+  const t = await traces();
+  expect(t.length).toBe(8);
+  // By thirds of the lesson: 4–7 semitones, then 2–3, then 1–2.
+  const gaps = t.map((x) => Math.abs(x.asked.detail.acoustic.semis));
+  expect(gaps.slice(0, 3).every((g) => g >= 4 && g <= 7)).toBe(true);
+  expect(gaps.slice(3, 6).every((g) => g === 2 || g === 3)).toBe(true);
+  expect(gaps.slice(6).every((g) => g === 1 || g === 2)).toBe(true);
+  expect(new Set(t.map((x) => x.asked.root)).size).toBeGreaterThan(1);
+});
