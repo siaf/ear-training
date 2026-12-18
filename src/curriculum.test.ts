@@ -128,7 +128,7 @@ describe('lesson fixes', () => {
     for (const l of CURRICULUM.filter((x) => x.itemSteps)) {
       const steps = l.itemSteps!;
       expect([2, 3], l.id).toContain(steps.length);
-      expect(steps.at(-1)!.items.slice().sort(), l.id).toEqual(l.items.slice().sort());
+      expect(steps.slice(-1)[0]!.items.slice().sort(), l.id).toEqual(l.items.slice().sort());
       for (let i = 1; i < steps.length; i++) {
         expect(steps[i].items.length, l.id).toBeGreaterThan(steps[i - 1].items.length);
         for (const item of steps[i - 1].items) expect(steps[i].items, l.id).toContain(item);

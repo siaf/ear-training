@@ -121,7 +121,7 @@ describe('the music check', () => {
           await audioEngine.playScaleDegree(tonic, degree - 1, scale, { overTonicChord: true, clearOfChord: true });
           const heard = traceSounds(takeQuestionSounds());
           const chord = heard.find((h) => h.notes.length >= 3)!.notes.map(midiOf);
-          const note = heard.filter((h) => h.notes.length === 1).at(-1)!.notes[0];
+          const note = heard.filter((h) => h.notes.length === 1).slice(-1)[0]!.notes[0];
           expect(chord, `${tonic} ${scale} degree ${degree}: ${note}`).not.toContain(midiOf(note));
         }
       }
@@ -153,18 +153,18 @@ describe('the music check', () => {
         const home = traceSounds(takeQuestionSounds());
         const notes = home.flatMap((h) => h.notes);
         expect(notes.filter((n) => !inKey(tonic).has(midiOf(n) % 12)), `${tonic} ${degree}`).toEqual([]);
-        expect(home.filter((h) => h.notes.length === 1).at(-1)!.notes[0], `${tonic} ${degree}`).toBe(`${tonic}4`);
+        expect(home.filter((h) => h.notes.length === 1).slice(-1)[0]!.notes[0], `${tonic} ${degree}`).toBe(`${tonic}4`);
         // The walk starts where the question played the note.
         setSoundPhase('question'); openQuestionSounds();
         await audioEngine.playScaleDegree(tonic, degree - 1, 'major', { afterHalfCadence: true });
-        const asked = traceSounds(takeQuestionSounds()).at(-1)!.notes[0];
+        const asked = traceSounds(takeQuestionSounds()).slice(-1)[0]!.notes[0];
         if (degree > 1) expect(home.filter((h) => h.notes.length === 1)[0].notes[0], `${tonic} ${degree}`).toBe(asked);
 
         // All Seven Notes: an unstable note resolves; a stable one comes after the note leaning onto it.
         for (const clear of [false, true]) {
           setSoundPhase('question'); openQuestionSounds();
           await audioEngine.playScaleDegree(tonic, degree - 1, 'major', { overTonicChord: true, clearOfChord: clear });
-          const question = traceSounds(takeQuestionSounds()).at(-1)!.notes[0];
+          const question = traceSounds(takeQuestionSounds()).slice(-1)[0]!.notes[0];
           setSoundPhase('feedback'); openQuestionSounds();
           await audioEngine.playDegreeResolution(tonic, degree, 'major', { clear });
           const [first, second] = traceSounds(takeQuestionSounds()).filter((h) => h.notes.length === 1).map((h) => h.notes[0]);

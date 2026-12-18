@@ -151,7 +151,7 @@ describe('the way home', () => {
     for (let d = 1; d <= 7; d++) {
       const w = walkHomeSemitones(d, major);
       expect(w[0]).toBe(placedSemitones(d, major));
-      expect(w.at(-1)).toBe(0);
+      expect(w.slice(-1)[0]).toBe(0);
       for (let i = 1; i < w.length; i++) expect(Math.abs(w[i] - w[i - 1])).toBeLessThanOrEqual(2);
     }
   });
