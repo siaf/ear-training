@@ -405,3 +405,34 @@ test('a learner already on the path is not switched to singing by a link', async
   await pastIntro(page);
   expect((await saved(page)).singingFirst).toBeUndefined();
 });
+
+// Sung tunes used to come from the coarse voice range and drop an octave in keys F# to B, so
+// a "lower" voice got tunes from F#2 whatever it hummed. Now they sit around the hummed note.
+test('sung tunes sit around the note the learner hummed', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebKit refuses a synthetic mic stream');
+  test.setTimeout(120_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await fakeMic(page, 1000); // nothing matches, so each question is skipped
+  await seed(page, [...BASICS, 'voice_match_pitch', 'voice_resting_tone'], { voiceCheckedAt: 1, voiceRange: 'lower', voiceNote: 'G3' });
+  await openApp(page, '/?start=voice_step_up');
+  await pastIntro(page);
+  const traces = () => sent(page, 'question_trace');
+  while ((await traces()).length < 4) {
+    const skip = page.getByRole('button', { name: 'skip', exact: true });
+    await expect(skip).toBeVisible({ timeout: 20_000 });
+    const before = (await traces()).length;
+    await skip.click();
+    await page.getByRole('button', { name: 'next', exact: true }).click();
+    await expect.poll(async () => (await traces()).length, { timeout: 20_000 }).toBeGreaterThan(before);
+  }
+  const PC: Record<string, number> = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
+  const midi = (n: string) => { const m = /^([A-G]#?)(-?\d+)$/.exec(n)!; return 12 * (Number(m[2]) + 1) + PC[m[1]]; };
+  for (const t of await traces()) {
+    const notes = (t.trace as { asked: { correct: string } }).asked.correct.split(',');
+    // Around G3 (55): from a few notes under it to a few over, never in octave 2.
+    for (const n of notes) {
+      expect(midi(n)).toBeGreaterThanOrEqual(midi('D3'));
+      expect(midi(n)).toBeLessThanOrEqual(midi('E4'));
+    }
+  }
+});

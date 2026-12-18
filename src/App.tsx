@@ -49,11 +49,10 @@ import Settings, {
   DEFAULT_VOICE_RANGE,
   FEEDBACK_TIMING_DELAY_MS,
   SettingsState,
-  VOICE_RANGE_BASE_OCTAVE,
   VOICE_RANGE_NOTES,
   homeNote,
 } from './routes/Settings';
-import { climbLadder, humToNote, ladderCents, ladderLine, matchPitchTarget, sungAnswerLabel } from './lib/singCoach';
+import { audibleNotes, climbLadder, humToNote, ladderCents, ladderLine, matchPitchTarget, singableHome, sungAnswerLabel, tuneForSinger } from './lib/singCoach';
 import Stats from './routes/Stats';
 import Onboarding from './routes/Onboarding';
 import Paywall, { PlanId, PaywallNotice } from './routes/Paywall';
@@ -1103,7 +1102,7 @@ export default function App() {
         if (!level.acousticKind) throw new Error(`acoustic level ${level.id} missing acousticKind`);
         if (level.acousticKind === 'match_pitch') {
           // Start on the learner's own note (from the voice check) and widen from there.
-          const target = matchPitchTarget(homeNote(settingsRef.current), totalQuestions, lastMatchTargetRef.current);
+          const target = audibleNotes([matchPitchTarget(singableHome(homeNote(settingsRef.current)), totalQuestions, lastMatchTargetRef.current)])[0];
           lastMatchTargetRef.current = target;
           itemType = 'match';
           correctAnswer = target;
@@ -1122,7 +1121,8 @@ export default function App() {
           const scale = level.sequenceScale ?? 'major';
           // In the key the primer just played. These used to be fixed in C after a scale in a
           // random key, so learners were asked to sing against the key they'd heard (Dec 2026).
-          // The tonic goes within a tritone of C in the singer's octave, to stay in their range.
+          // In the octave that suits the singer's hummed note (tuneForSinger), played where a
+          // speaker carries it; any octave counts when they sing it back.
           const keyRoot = getLessonConfig(level).establishTonality ? currentScaleRoot : (level.sequenceKeyRoot ?? 'C');
           // Home first in every key; lessons with a transpose step then climb a degree a question.
           // Counted within the key from the fresh question count (the render's `stats` is stale
@@ -1130,9 +1130,10 @@ export default function App() {
           const transposeStep = level.sequenceTransposeStep ?? 0;
           const indexInKey = totalQuestions % getLessonConfig(level).questionsPerKey;
           const startDegree = sequenceStartDegreeForQuestion(indexInKey, transposeStep);
-          const baseOctave = VOICE_RANGE_BASE_OCTAVE[settings.voiceRange ?? DEFAULT_VOICE_RANGE];
-          const keyOctave = ['F#', 'G', 'G#', 'A', 'A#', 'B'].includes(keyRoot) ? baseOctave - 1 : baseOctave;
-          const sequence = realizeDiatonicSequence(keyRoot, scale, startDegree, shape, keyOctave);
+          const sequence = tuneForSinger(
+            (octave) => realizeDiatonicSequence(keyRoot, scale, startDegree, shape, octave),
+            homeNote(settingsRef.current),
+          );
           itemType = `seq_${startDegree}`;
           correctAnswer = sequence.join(',');
           playedNotes = await audioEngine.playSequence(sequence);

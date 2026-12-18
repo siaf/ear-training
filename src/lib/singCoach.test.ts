@@ -1,9 +1,13 @@
+import { realizeDiatonicSequence } from './diatonic';
 import { describe, expect, it, vi } from 'vitest';
 import { noteNameToMidi } from './pitchDetect';
 import {
   LADDER_CENTS,
   NEW_LADDER,
   DROPOUT_GRACE_MS,
+  audibleNotes,
+  singableHome,
+  tuneForSinger,
   climbLadder,
   describeCents,
   holdCarriesOn,
@@ -165,5 +169,34 @@ describe('a sung tune with notes missed', () => {
   it('leaves every other answer alone', () => {
     expect(sungAnswerLabel('__skip__')).toBeNull();
     expect(sungAnswerLabel('C4,D4,E4')).toBeNull();
+  });
+});
+
+describe('the octave singing lessons play in', () => {
+  const pentachord = (key: string) => (octave: number) =>
+    realizeDiatonicSequence(key, 'major', 1, [0, 1, 2, 3, 4, 3, 2, 1, 0], octave);
+
+  it('folds a hum heard too high back into a voice', () => {
+    expect(singableHome('E5')).toBe('E4');
+    expect(singableHome('B4')).toBe('B3');
+    expect(singableHome('A3')).toBe('A3');
+    expect(singableHome('A4')).toBe('A4');
+  });
+
+  it('plays notes where a speaker carries them', () => {
+    expect(audibleNotes(['F#2', 'G#2', 'A#2'])).toEqual(['F#3', 'G#3', 'A#3']);
+    expect(audibleNotes(['B2'])).toEqual(['B2']);
+    expect(audibleNotes(['C6', 'D6'])).toEqual(['C5', 'D5']);
+  });
+
+  it('builds a tune around the hummed note, not two octaves under the key', () => {
+    // A "lower" voice that hummed G3 used to get B major tunes from B2.
+    expect(tuneForSinger(pentachord('B'), 'G3')[0]).toBe('B3');
+    // A low hum keeps a low tune, as long as it can be heard.
+    expect(tuneForSinger(pentachord('B'), 'A2')[0]).toBe('B2');
+    expect(tuneForSinger(pentachord('F#'), 'E2')[0]).toBe('F#3');
+    // A hum caught an octave too high doesn't send the tune up there.
+    expect(tuneForSinger(pentachord('C'), 'A4')[0]).toBe('C4');
+    expect(tuneForSinger(pentachord('C'), 'A3')[0]).toBe('C4');
   });
 });

@@ -87,14 +87,6 @@ export const VOICE_RANGE_NOTES: Record<VoiceRange, string[]> = {
   lower: ['F3', 'G3', 'A3', 'B3', 'C4', 'D4', 'E4'],
 };
 
-// Comfortable starting octave for a melodic sequence (CDCBC etc.).
-// Lower voices get the phrase one octave down so they can sing at pitch without octave-jumping.
-export const VOICE_RANGE_BASE_OCTAVE: Record<VoiceRange, number> = {
-  higher: 4,
-  mixed: 4,
-  lower: 3,
-};
-
 export const VOICE_RANGE_LABELS: Record<VoiceRange, string> = {
   higher: 'higher',
   mixed: 'mixed',

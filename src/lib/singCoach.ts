@@ -199,3 +199,53 @@ export function holdCarriesOn(
   if (cents !== null) return Math.abs(cents) <= toleranceCents;
   return holding && lastInTuneAt !== null && now - lastInTuneAt <= DROPOUT_GRACE_MS;
 }
+
+/**
+ * The home note a singing lesson builds on: the hum from the voice check, folded into the
+ * octave a hum can really be in. Hums sit near the bottom of a voice; one heard above A4 is
+ * almost always the detector catching an overtone, and asked for targets up to B5 (Dec 2026).
+ */
+export const HUM_TOP = 69; // A4
+export function singableHome(note: string): string {
+  let midi = noteNameToMidi(note);
+  while (midi > HUM_TOP) midi -= 12;
+  while (midi < HOME_MIN) midi += 12;
+  return midiToNoteName(midi);
+}
+
+/**
+ * Where notes to be sung back are played: A2 to E5. Every singing lesson accepts any octave,
+ * so a note is played where a laptop or phone speaker carries it, and sung where the voice is.
+ * Tunes once played from F#2 (92 Hz), two octaves under the key's scale; learners missed them.
+ */
+export const PLAY_LOW = 45; // A2
+export const PLAY_HIGH = 76; // E5
+
+/** The notes moved by whole octaves into PLAY_LOW..PLAY_HIGH, as far as their span allows. */
+export function audibleNotes(notes: string[]): string[] {
+  const midis = notes.map(noteNameToMidi);
+  let shift = 0;
+  while (Math.min(...midis) + shift < PLAY_LOW) shift += 12;
+  while (Math.max(...midis) + shift > PLAY_HIGH && Math.min(...midis) + shift - 12 >= PLAY_LOW) shift -= 12;
+  return midis.map((m) => midiToNoteName(m + shift));
+}
+
+/**
+ * A sung tune in the singer's octave: of the octaves the tune can be built in (`realize(octave)`
+ * gives its notes), the one whose middle is nearest a few semitones above their home note, then
+ * kept audible. It used to come from the coarse voice range, and dropped an octave in keys F# to
+ * B, so a "lower" voice got tunes on F#2–B2 whatever it had hummed.
+ */
+export function tuneForSinger(realize: (octave: number) => string[], home: string): string[] {
+  const centre = noteNameToMidi(singableHome(home)) + 4;
+  let best: string[] = realize(4);
+  let bestDistance = Infinity;
+  for (let octave = 1; octave <= 5; octave++) {
+    const notes = realize(octave);
+    const midis = notes.map(noteNameToMidi);
+    const middle = (Math.min(...midis) + Math.max(...midis)) / 2;
+    const distance = Math.abs(middle - centre);
+    if (distance < bestDistance) { best = notes; bestDistance = distance; }
+  }
+  return audibleNotes(best);
+}
