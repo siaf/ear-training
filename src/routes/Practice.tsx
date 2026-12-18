@@ -1270,7 +1270,7 @@ export default function Practice({
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <PlayIcon size={13} strokeWidth={2.5} />
                     {sound.kind === 'interval' ? `hear ${sound.label}` : sound.label}
-                    {sound.kind === 'interval' && (
+                    {'tag' in sound && (
                       <span style={{ fontSize: 11, color: 'var(--ink-3)' }}>{sound.tag === 'right' ? 'right' : 'yours'}</span>
                     )}
                   </span>

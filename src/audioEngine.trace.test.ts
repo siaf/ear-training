@@ -37,6 +37,7 @@ vi.mock('tone', () => {
 import { audioEngine, CONSONANCE_SEMIS, INTERVALS, MODES, NOTES, SEVENTH_CHORDS, TRIADS } from './audioEngine';
 import { checkTrace, traceSounds, type MusicTables, type QuestionTrace } from './lib/questionTrace';
 import { openQuestionSounds, resetSounds, setSoundPhase, takeQuestionSounds } from './lib/soundLog';
+import { CONSONANCE_CONTRAST } from './lib/feedbackSounds';
 
 const midiOf = (n: string) => {
   const m = /^([A-G]#?)(-?\d+)$/.exec(n)!;
@@ -257,5 +258,133 @@ describe('the music check', () => {
     expect(r.problems.join(' ')).toMatch(/Asked degree 1 of C major \(C\) but the note was D/);
     expect(r.problems.join(' ')).toMatch(/home chord was .*not C major/);
     expect(r.problems.join(' ')).toMatch(/The question played F#3, outside C major/);
+  });
+
+  // After a wrong answer (src/lib/feedbackSounds.ts): the right one and the one picked, in
+  // the question's key or from its note, so only the difference changes.
+  describe('after a wrong answer', () => {
+    const feedback = () => traceSounds(takeQuestionSounds()).filter((h) => h.phase === 'feedback');
+
+    it('plays the home chord, then each note where the question played it', async () => {
+      for (const tonic of NOTES) {
+        for (const scale of ['major', 'natural_minor'] as const) {
+          for (let degree = 1; degree <= 7; degree++) {
+            setSoundPhase('question'); openQuestionSounds();
+            await audioEngine.playScaleDegree(tonic, degree - 1, scale);
+            setSoundPhase('feedback');
+            const sec = await audioEngine.playDegreeInKey(tonic, degree, scale);
+            const t = trace('scale_degree', String(degree), { key: { tonic, scale } });
+            const r = checkTrace(t, TABLES);
+            expect(r.problems, `${tonic} ${scale} ${degree}`).toEqual([]);
+            const asked = t.heard.find((h) => h.phase === 'question')!.notes[0];
+            const [chord, note] = t.heard.filter((h) => h.phase === 'feedback');
+            const third = scale === 'major' ? 4 : 3;
+            const tonicMidi = midiOf(`${tonic}3`);
+            expect(chord.notes.map(midiOf), `${tonic} ${scale}`).toEqual([0, third, 7, 12].map((x) => tonicMidi + x));
+            expect(note.notes, `${tonic} ${scale} ${degree}`).toEqual([asked]);
+            expect(note.t).toBeGreaterThan(chord.t);
+            expect(sec).toBeCloseTo(1.9, 5);
+          }
+        }
+      }
+    });
+
+    it('flags a sound after the answer that leaves the key', async () => {
+      setSoundPhase('question'); openQuestionSounds();
+      await audioEngine.playScaleDegree('C', 4, 'major');
+      setSoundPhase('feedback');
+      await audioEngine.playDegreeInKey('D', 3, 'major');
+      expect(checkTrace(trace('scale_degree', '5', { key: { tonic: 'C', scale: 'major' } }), TABLES).problems.join(' '))
+        .toMatch(/After the answer it played .*F#.*, outside C major/);
+    });
+
+    it('plays a chord on the question\'s root', async () => {
+      for (const root of NOTES) {
+        for (const item of Object.keys(TRIADS) as (keyof typeof TRIADS)[]) {
+          setSoundPhase('feedback'); openQuestionSounds();
+          expect(await audioEngine.playChordFeedback(root, TRIADS[item])).toBe(1);
+          const [chord] = feedback();
+          const rootMidi = midiOf(chord.notes[0]);
+          expect(chord.notes.map((n) => midiOf(n) - rootMidi), `${root} ${item}`).toEqual(TRIADS[item]);
+          expect(chord.notes[0].replace(/\d+$/, '')).toBe(root);
+        }
+      }
+    });
+
+    it('plays the last two chords of each cadence, in the key', async () => {
+      const ending: Record<string, [number, number]> = { authentic: [7, 0], plagal: [5, 0], half: [2, 7], deceptive: [7, 9] };
+      for (const tonic of NOTES) {
+        for (const kind of ['authentic', 'plagal', 'half', 'deceptive'] as const) {
+          setSoundPhase('question'); openQuestionSounds();
+          await audioEngine.playCadence(tonic, kind, 'major');
+          setSoundPhase('feedback');
+          await audioEngine.playCadenceEnding(tonic, kind, 'major');
+          const t = trace('cadence', kind, { key: { tonic, scale: 'major' } });
+          const r = checkTrace(t, TABLES);
+          expect(r.checked).toBe(true);
+          expect(r.problems, `${tonic} ${kind}`).toEqual([]);
+          const asked = t.heard.filter((h) => h.phase === 'question').slice(-2);
+          const after = t.heard.filter((h) => h.phase === 'feedback');
+          expect(after.map((h) => h.notes), `${tonic} ${kind}`).toEqual(asked.map((h) => h.notes));
+          const roots = after.map((h) => (midiOf(h.notes[0]) - NOTES.indexOf(tonic) + 120) % 12);
+          // Each chord's lowest note is its root, in close position.
+          expect(roots, `${tonic} ${kind}`).toEqual(ending[kind]);
+        }
+      }
+    });
+
+    it('plays each mode going up from the question\'s root, over its low home note', async () => {
+      for (const root of NOTES) {
+        for (const mode of Object.keys(MODES) as (keyof typeof MODES)[]) {
+          setSoundPhase('feedback'); openQuestionSounds();
+          await audioEngine.playModeUp(root, mode);
+          const heard = feedback();
+          const low = midiOf(heard[0].notes[0]);
+          const tonic = low + 12;
+          expect(heard[0].notes[0], `${root} ${mode}`).toBe(`${root}3`);
+          expect(heard.slice(1).map((h) => midiOf(h.notes[0]) - tonic), `${root} ${mode}`).toEqual([...MODES[mode], 12]);
+        }
+      }
+    });
+
+    it('plays Smooth or Rough\'s pair note by note, then a pair of the other kind on the same note', async () => {
+      for (const [kind, other] of [['smooth', 'rough'], ['rough', 'smooth']] as const) {
+        for (const semis of CONSONANCE_SEMIS[kind]) {
+          expect(CONSONANCE_SEMIS[other], `${kind} ${semis}`).toContain(CONSONANCE_CONTRAST[semis]);
+        }
+      }
+      audioEngine.setSynthType('sine');
+      for (const root of NOTES) {
+        for (const item of ['smooth', 'rough'] as const) {
+          for (const semis of CONSONANCE_SEMIS[item]) {
+            const contrast = CONSONANCE_CONTRAST[semis];
+            setSoundPhase('question'); openQuestionSounds();
+            await audioEngine.playAcoustic('consonance', item, root, semis);
+            setSoundPhase('feedback');
+            const first = await audioEngine.playAcousticFeedback('consonance', item, root, semis, { broken: true });
+            await audioEngine.playAcousticFeedback('consonance', item === 'smooth' ? 'rough' : 'smooth', root, contrast);
+            const t = trace('acoustic', item, { root });
+            expect(checkTrace(t, TABLES).problems, `${root} ${item} ${semis}`).toEqual([]);
+            expect(first).toBeCloseTo(2.4, 5);
+            // One at a time (Tone's clock is stubbed at 0 here, so each call starts at 0).
+            const r = midiOf(`${root}4`);
+            const steps = () => feedback().map((h) => h.notes.map((n) => midiOf(n) - r));
+            openQuestionSounds();
+            await audioEngine.playAcousticFeedback('consonance', item, root, semis, { broken: true });
+            expect(steps(), `${root} ${item} ${semis}`).toEqual([[0], [semis], [0, semis]]);
+            await audioEngine.playAcousticFeedback('consonance', item === 'smooth' ? 'rough' : 'smooth', root, contrast);
+            expect(steps(), `${root} ${item} ${semis}`).toEqual([[0], [contrast]]);
+          }
+        }
+      }
+    });
+
+    it('flags a Smooth or Rough comparison that isn\'t on the question\'s note', async () => {
+      setSoundPhase('question'); openQuestionSounds();
+      await audioEngine.playAcoustic('consonance', 'smooth', 'C', 7);
+      setSoundPhase('feedback');
+      await audioEngine.playAcousticFeedback('consonance', 'rough', 'D', 6);
+      expect(checkTrace(trace('acoustic', 'smooth', { root: 'C' }), TABLES).problems.join(' ')).toMatch(/After the answer it played .*G#4/);
+    });
   });
 });

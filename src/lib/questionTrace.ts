@@ -136,6 +136,16 @@ export function checkTrace(t: QuestionTrace, m: MusicTables): { checked: boolean
     const outside = [...new Set(primer.flatMap((s) => s.notes).filter((n) => !inKey.has(pc(n)!)))];
     if (outside.length) problems.push(`The primer played ${outside.join(', ')}, outside ${t.key!.tonic} ${t.key!.scale}.`);
   }
+
+  // What played after a wrong answer (src/lib/feedbackSounds.ts) stays in the key too, in
+  // lessons about the key: the notes and chords it compares are all of it.
+  const after = pitched(t.heard, 'feedback');
+  if (after.length && scale && tonicPc !== null && (t.lesson.type === 'scale_degree' || t.lesson.type === 'cadence')) {
+    checked = true;
+    const inKey = new Set([...scale, ...(scale === m.minor ? [11] : [])].map((s) => (tonicPc + s) % 12));
+    const outside = [...new Set(after.flatMap((s) => s.notes).filter((n) => !inKey.has(pc(n)!)))];
+    if (outside.length) problems.push(`After the answer it played ${outside.join(', ')}, outside ${t.key!.tonic} ${t.key!.scale}.`);
+  }
   if (!q.length) return { checked, problems };
 
   // A tune to sing back must be in the key that was just set (the sing-a-tune lessons once
@@ -185,6 +195,11 @@ export function checkTrace(t: QuestionTrace, m: MusicTables): { checked: boolean
     } else {
       const span = Math.abs(distinct[0] - distinct[1]);
       if (!m.consonance[item].includes(span)) problems.push(`Asked ${item} but played two notes ${span} semitones apart.`);
+      // After a miss: the pair again, and a pair of the other kind on the same low note.
+      const low = Math.min(...distinct);
+      const sizes = new Set([0, ...m.consonance.smooth, ...m.consonance.rough]);
+      const stray = [...new Set(after.flatMap((s) => s.notes).filter((n) => !sizes.has(midi(n)! - low)))];
+      if (stray.length) problems.push(`After the answer it played ${stray.join(', ')}, not a smooth or rough step above ${q[0].notes[0]}.`);
     }
   } else if (type === 'scale_degree' && scale && tonicPc !== null && /^[1-7]$/.test(item)) {
     checked = true;
