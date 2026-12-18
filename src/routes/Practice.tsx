@@ -21,7 +21,7 @@ import { encodeGrid } from '../lib/rhythmPatterns';
 import { SingDifficulty, effectiveSingTolerance } from './Settings';
 import { resultLine, type SingResult } from '../lib/singCoach';
 import { phCapture } from '../lib/posthog';
-import { brokenStepLine, stabilityAnswerLabel, stabilityPrompt, stabilityStepLine, type StabilityStep } from '../lib/stabilityRamp';
+import { degreePrompt, rampAnswerLabel, rampStepLine, type StabilityStep } from '../lib/stabilityRamp';
 import { DegreeNotation, DEFAULT_DEGREE_NOTATION, formatDegree, formatDegreeText } from '../lib/degreeNotation';
 import {
   INTERLEAVE_CATEGORY_LABELS,
@@ -87,8 +87,8 @@ interface Props {
 }
 
 function answerLabel(item: string, level: CurriculumLevel, notation: DegreeNotation, step?: StabilityStep): string {
-  if (level.itemGroups && step) return stabilityAnswerLabel(item, step); // "Finished" on the first two steps
-  if (level.itemGroups) return getDisplayName(item); // "Stable", "Tonic", etc.
+  // "Stable", "Tonic", etc.; "Finished" on Stable or Unstable's first two steps.
+  if (level.itemGroups) return rampAnswerLabel(level, item, step, getDisplayName);
   if (level.type === 'scale_degree') return formatDegreeText(item, level.context, notation);
   return getDisplayName(item);
 }
@@ -716,13 +716,13 @@ export default function Practice({
                   textAlign: 'center',
                 }}
               >
-                {isPlayingScale ? 'New key — listen' : question?.rampStep && level.stabilityRamp ? stabilityPrompt(question.rampStep) : 'What did you hear?'}
+                {isPlayingScale ? 'New key — listen' : (question?.type === 'scale_degree' ? degreePrompt(level, question.rampStep) : null) ?? 'What did you hear?'}
               </div>
             )}
             {question?.rampStep && !isPlayingScale && (
               // Which step, or that it just changed. Says nothing about the answer.
               <div data-testid="lesson-step" style={{ fontSize: mobile ? 13 : 15, color: 'var(--ink-2)', textAlign: 'center', marginTop: 4 }}>
-                {(level.brokenFirst ? brokenStepLine : stabilityStepLine)(question.rampStep, question.rampMove ?? null)}
+                {rampStepLine(level, question.rampStep, question.rampMove ?? null)}
               </div>
             )}
             {noSoundHint && !showFeedback && (
@@ -1446,7 +1446,7 @@ export default function Practice({
               <div>
                 <div style={{ fontSize: 14, color: 'var(--ink-1)', fontWeight: 600 }}>drone</div>
                 <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-                  hold the root note under each question
+                  {level.noDrone ? 'off in this lesson: it would play the answer' : 'hold the root note under each question'}
                 </div>
               </div>
               <button

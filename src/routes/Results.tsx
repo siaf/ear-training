@@ -36,7 +36,7 @@ interface Props {
   /** Reached the target but not the lesson's last step, so not passed: which step, and what it plays. */
   needsLastStep?: { step: number; what: string } | null;
   /** After a second failed attempt: another lesson to try, one that doesn't need this one. */
-  detour?: { level: CurriculumLevel; onStart: () => void } | null;
+  detour?: { level: CurriculumLevel; onStart: () => void; back?: boolean } | null;
 }
 
 export interface MissedDrill {
@@ -508,7 +508,9 @@ export default function Results({
         )}
         {detour && (
           <p style={{ fontSize: 14, color: 'var(--ink-2)', lineHeight: 1.5, margin: '0 0 14px' }}>
-            This one takes a few goes for most people. You can come back to it: {detour.level.name} doesn't need it.
+            {detour.back
+              ? <>This one takes a few goes for most people. A round of {detour.level.name} first can help, then come back to it.</>
+              : <>This one takes a few goes for most people. You can come back to it: {detour.level.name} doesn't need it.</>}
           </p>
         )}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingBottom: 32 }}>
@@ -526,7 +528,7 @@ export default function Results({
           </Bean>
           {detour && (
             <Bean tone="ink" size="lg" onClick={detour.onStart}>
-              try {detour.level.name} →
+              {detour.back ? `back to ${detour.level.name} →` : `try ${detour.level.name} →`}
             </Bean>
           )}
           <Bean tone="soft" size="lg" onClick={onBackToPath}>

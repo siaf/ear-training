@@ -19,6 +19,9 @@ const lines = TEACHING_ORDER.map((id, i) => {
   const how = [
     l.stabilityRamp ? 'in 3 steps: a tune, the note alone, the note over the home chord' : '',
     l.brokenFirst ? 'in 2 steps: one note at a time then together, then together only' : '',
+    l.itemSteps ? `in ${l.itemSteps.length} steps that add notes: ${l.itemSteps.map((s) => s.line).join(', then ')}` : '',
+    l.overTonicChord && !l.stabilityRamp ? `each note over the home chord${l.clearOfChord ? ', never doubling a chord pitch' : ''}` : '',
+    l.afterHalfCadence ? 'each note after chords that stop on V (I-IV-ii-V), a new key each question, answers balanced' : '',
     l.intervalPresentation ? l.intervalPresentation : '',
     l.intervalDirection ?? '',
   ].filter(Boolean).join(', ');

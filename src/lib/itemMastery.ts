@@ -214,3 +214,24 @@ export function pickItemWithDedupe(
   // Fall through: weighted pick regardless of dedupe.
   return items[weightedRandomIndex(weights)];
 }
+
+/**
+ * Pick an answer first, each equally likely, then one of its items (pickItemWithDedupe within
+ * it). For lessons whose answers hold very different numbers of items: Is It the Tonic? has one
+ * note for "Tonic" and six for "Not Tonic", so picking among notes asked the tonic 1 time in 7,
+ * and always pressing "Not Tonic" passed (Dec 2026). An answer can come up several times in a
+ * row: holding it back after one would tell the learner what comes next.
+ */
+export function pickBalancedItem(
+  levelId: string,
+  groups: string[][],
+  recentItemTypes: string[],
+  map: MasteryMap,
+  seenThisSession: Set<string>,
+  random: () => number = Math.random,
+): string {
+  const nonEmpty = groups.filter((g) => g.length > 0);
+  if (nonEmpty.length === 0) throw new Error(`pickBalancedItem: no items for ${levelId}`);
+  const group = nonEmpty[Math.min(nonEmpty.length - 1, Math.floor(random() * nonEmpty.length))];
+  return pickItemWithDedupe(levelId, group, recentItemTypes, map, seenThisSession);
+}

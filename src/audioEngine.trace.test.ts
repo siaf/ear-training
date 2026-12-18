@@ -37,6 +37,11 @@ import { audioEngine, INTERVALS, MODES, NOTES, SEVENTH_CHORDS, TRIADS } from './
 import { checkTrace, traceSounds, type MusicTables, type QuestionTrace } from './lib/questionTrace';
 import { openQuestionSounds, resetSounds, setSoundPhase, takeQuestionSounds } from './lib/soundLog';
 
+const midiOf = (n: string) => {
+  const m = /^([A-G]#?)(-?\d+)$/.exec(n)!;
+  return 12 * (Number(m[2]) + 1) + NOTES.indexOf(m[1]);
+};
+
 const TABLES: MusicTables = { intervals: INTERVALS, triads: TRIADS, sevenths: SEVENTH_CHORDS, major: MODES.ionian, minor: MODES.aeolian };
 
 function trace(type: string, item: string, opts: Partial<QuestionTrace['asked']> & { key?: QuestionTrace['key'] } = {}): QuestionTrace {
@@ -93,13 +98,80 @@ describe('the music check', () => {
     for (const tonic of NOTES) {
       for (const scale of ['major', 'natural_minor'] as const) {
         for (let degree = 1; degree <= 7; degree++) {
-          for (const how of [{}, { overTonicChord: true, stabilityStep: 1 }, { overTonicChord: true, stabilityStep: 2 }, { overTonicChord: true, stabilityStep: 3 }] as const) {
+          for (const how of [
+            {}, { overTonicChord: true, stabilityStep: 1 }, { overTonicChord: true, stabilityStep: 2 }, { overTonicChord: true, stabilityStep: 3 },
+            { overTonicChord: true, clearOfChord: true }, { afterHalfCadence: true },
+          ] as const) {
             setSoundPhase('question'); openQuestionSounds();
             await audioEngine.playScaleDegree(tonic, degree - 1, scale, how);
             const r = checkTrace(trace('scale_degree', String(degree), { key: { tonic, scale } }), TABLES);
             expect(r.checked).toBe(true);
             expect(r.problems, `${tonic} ${scale} degree ${degree} ${JSON.stringify(how)}`).toEqual([]);
           }
+        }
+      }
+    }
+  });
+
+  it('never plays All Seven Notes\' note at a pitch the home chord already has', async () => {
+    for (const tonic of NOTES) {
+      for (const scale of ['major', 'natural_minor'] as const) {
+        for (let degree = 1; degree <= 7; degree++) {
+          setSoundPhase('question'); openQuestionSounds();
+          await audioEngine.playScaleDegree(tonic, degree - 1, scale, { overTonicChord: true, clearOfChord: true });
+          const heard = traceSounds(takeQuestionSounds());
+          const chord = heard.find((h) => h.notes.length >= 3)!.notes.map(midiOf);
+          const note = heard.filter((h) => h.notes.length === 1).at(-1)!.notes[0];
+          expect(chord, `${tonic} ${scale} degree ${degree}: ${note}`).not.toContain(midiOf(note));
+        }
+      }
+    }
+    // Before (and still in Stable or Unstable), 1 and 5 were the chord's own top note and 5th.
+    setSoundPhase('question'); openQuestionSounds();
+    await audioEngine.playScaleDegree('E', 4, 'major', { overTonicChord: true });
+    expect(traceSounds(takeQuestionSounds()).map((h) => h.notes.join('+'))).toEqual(['E3+G#3+B3+E4', 'B3']);
+    setSoundPhase('question'); openQuestionSounds();
+    await audioEngine.playScaleDegree('E', 4, 'major', { overTonicChord: true, clearOfChord: true });
+    expect(traceSounds(takeQuestionSounds()).map((h) => h.notes.join('+'))).toEqual(['E3+G#3+B3+E4', 'B4']);
+  });
+
+  it('plays chords that stop on V, then the note, for Is It the Tonic?', async () => {
+    setSoundPhase('question'); openQuestionSounds();
+    await audioEngine.playScaleDegree('E', 1, 'major', { afterHalfCadence: true });
+    const heard = traceSounds(takeQuestionSounds());
+    expect(heard.map((h) => h.notes.join('+'))).toEqual(['E4+G#4+B4', 'A4+C#5+E5', 'F#4+A4+C#5', 'B4+D#5+F#5', 'F#4']);
+    expect(heard[4].t).toBeGreaterThan(heard[3].t);
+  });
+
+  it('after a miss, plays only notes of the key, and lands where it should', async () => {
+    const inKey = (tonic: string) => new Set(MODES.ionian.map((s) => (NOTES.indexOf(tonic) + s) % 12));
+    for (const tonic of NOTES) {
+      for (let degree = 1; degree <= 7; degree++) {
+        // Is It the Tonic?: home, after the note walks there (or after V, for home itself).
+        setSoundPhase('feedback'); openQuestionSounds();
+        await audioEngine.playWayHome(tonic, degree);
+        const home = traceSounds(takeQuestionSounds());
+        const notes = home.flatMap((h) => h.notes);
+        expect(notes.filter((n) => !inKey(tonic).has(midiOf(n) % 12)), `${tonic} ${degree}`).toEqual([]);
+        expect(home.filter((h) => h.notes.length === 1).at(-1)!.notes[0], `${tonic} ${degree}`).toBe(`${tonic}4`);
+        // The walk starts where the question played the note.
+        setSoundPhase('question'); openQuestionSounds();
+        await audioEngine.playScaleDegree(tonic, degree - 1, 'major', { afterHalfCadence: true });
+        const asked = traceSounds(takeQuestionSounds()).at(-1)!.notes[0];
+        if (degree > 1) expect(home.filter((h) => h.notes.length === 1)[0].notes[0], `${tonic} ${degree}`).toBe(asked);
+
+        // All Seven Notes: an unstable note resolves; a stable one comes after the note leaning onto it.
+        for (const clear of [false, true]) {
+          setSoundPhase('question'); openQuestionSounds();
+          await audioEngine.playScaleDegree(tonic, degree - 1, 'major', { overTonicChord: true, clearOfChord: clear });
+          const question = traceSounds(takeQuestionSounds()).at(-1)!.notes[0];
+          setSoundPhase('feedback'); openQuestionSounds();
+          await audioEngine.playDegreeResolution(tonic, degree, 'major', { clear });
+          const [first, second] = traceSounds(takeQuestionSounds()).filter((h) => h.notes.length === 1).map((h) => h.notes[0]);
+          const stable = [1, 3, 5].includes(degree);
+          expect(stable ? second : first, `${tonic} ${degree} clear=${clear}`).toBe(question);
+          expect(Math.abs(midiOf(first) - midiOf(second)), `${tonic} ${degree}`).toBeLessThanOrEqual(2);
+          expect([first, second].filter((n) => !inKey(tonic).has(midiOf(n) % 12))).toEqual([]);
         }
       }
     }

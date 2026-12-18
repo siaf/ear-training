@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { resolutionDegree } from './stability';
+import { CURRICULUM } from '../curriculum';
 import {
-  nextRamp, placedSemitones, resolutionSemitones, stabilityAnswerLabel, startRamp, tuneSemitones,
+  clearPlacedSemitones, degreePrompt, nextRamp, neighbourSemitones, placedSemitones, rampAnswerLabel, rampLength, rampStepLine,
+  resolutionSemitones, stabilityAnswerLabel, startRamp, stepItems, tuneSemitones, walkHomeSemitones,
   type StabilityRamp,
 } from './stabilityRamp';
 
@@ -78,5 +80,79 @@ describe('where the notes sound', () => {
       expect([0, 4, 7, 12, -5, -8, -12]).toContain(to);
     }
     expect(resolutionSemitones(7, 8, major)).toBe(0); // B3 up to C4
+  });
+});
+
+describe('All Seven Notes, in steps that add notes', () => {
+  const all = CURRICULUM.find((l) => l.id === 'ton_stable_unstable_all')!;
+  const tonic = CURRICULUM.find((l) => l.id === 'ton_is_tonic')!;
+  const stepped = CURRICULUM.find((l) => l.id === 'ton_stable_unstable')!;
+
+  it('has three steps, and asks only the current step\'s notes', () => {
+    expect(rampLength(all)).toBe(3);
+    expect(rampLength(stepped)).toBe(3);
+    expect(rampLength(tonic)).toBeNull();
+    expect(stepItems(all, 1).slice().sort()).toEqual(['1', '3', '4', '5', '7']);
+    expect(stepItems(all, 2)).toContain('2');
+    expect(stepItems(all, 2)).not.toContain('6');
+    expect(stepItems(all, 3)).toHaveLength(7);
+    expect(stepItems(all)).toHaveLength(7); // reviews and mixed practice: every note
+    expect(stepItems(stepped, 1)).toEqual(stepped.items);
+  });
+
+  it('asks "rest or lean?" with Stable and Unstable at every step, never "finished?"', () => {
+    for (const step of [1, 2, 3] as const) {
+      expect(degreePrompt(all, step)).toBe('Does the note rest or lean?');
+      expect(rampAnswerLabel(all, 'stable', step, () => 'Stable')).toBe('Stable');
+    }
+    expect(degreePrompt(all)).toBe('Does the note rest or lean?');
+    expect(degreePrompt(stepped, 1)).toBe('Does the tune sound finished?');
+    expect(rampAnswerLabel(stepped, 'stable', 1, () => 'Stable')).toBe('Finished');
+    expect(degreePrompt(tonic)).toBe('Is the last note home?');
+  });
+
+  it('says which step, and what changed', () => {
+    expect(rampStepLine(all, 1, null)).toBe('Step 1 of 3: 1, 3 and 5 against 4 and 7');
+    expect(rampStepLine(all, 2, 'up')).toBe('Three in a row. Now every note but 6.');
+    expect(rampStepLine(all, 1, 'down')).toBe('Back to 1, 3 and 5 against 4 and 7 for a moment.');
+    expect(rampStepLine(stepped, 1, null)).toBe('Step 1 of 3');
+  });
+});
+
+describe('notes clear of the home chord', () => {
+  const major = [0, 2, 4, 5, 7, 9, 11];
+  const minor = [0, 2, 3, 5, 7, 8, 10];
+
+  it('never sounds a pitch the chord holds, and moves only the notes that did', () => {
+    for (const [scale, chord] of [[major, [-12, -8, -5, 0]], [minor, [-12, -9, -5, 0]]] as const) {
+      for (let d = 1; d <= 7; d++) expect(chord).not.toContain(clearPlacedSemitones(d, scale));
+    }
+    expect([1, 2, 3, 4, 5, 6, 7].map((d) => clearPlacedSemitones(d, major))).toEqual([12, 2, 4, 5, 7, -3, -1]);
+    expect([1, 2, 3, 4, 5, 6, 7].map((d) => placedSemitones(d, major))).toEqual([0, 2, 4, 5, -5, -3, -1]);
+  });
+
+  it('puts the note that leans onto a stable one a step from it', () => {
+    expect(neighbourSemitones(1, 12, major)).toBe(11); // 7 up to 1
+    expect(neighbourSemitones(1, 0, major)).toBe(-1);
+    expect(neighbourSemitones(3, 4, major)).toBe(5); // 4 down to 3
+    expect(neighbourSemitones(5, 7, major)).toBe(9); // 6 down to 5
+  });
+});
+
+describe('the way home', () => {
+  const major = [0, 2, 4, 5, 7, 9, 11];
+
+  it('walks by step from where the note was played to home', () => {
+    expect(walkHomeSemitones(1, major)).toEqual([0]);
+    expect(walkHomeSemitones(2, major)).toEqual([2, 0]);
+    expect(walkHomeSemitones(4, major)).toEqual([5, 4, 2, 0]);
+    expect(walkHomeSemitones(5, major)).toEqual([-5, -3, -1, 0]);
+    expect(walkHomeSemitones(7, major)).toEqual([-1, 0]);
+    for (let d = 1; d <= 7; d++) {
+      const w = walkHomeSemitones(d, major);
+      expect(w[0]).toBe(placedSemitones(d, major));
+      expect(w.at(-1)).toBe(0);
+      for (let i = 1; i < w.length; i++) expect(Math.abs(w[i] - w[i - 1])).toBeLessThanOrEqual(2);
+    }
   });
 });

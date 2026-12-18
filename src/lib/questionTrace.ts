@@ -182,6 +182,10 @@ export function checkTrace(t: QuestionTrace, m: MusicTables): { checked: boolean
     const target = singles[singles.length - 1];
     if (!target) problems.push('A note-in-the-key question played no single note.');
     else if (pc(target.notes[0]) !== want) problems.push(`Asked degree ${item} of ${t.key!.tonic} ${t.key!.scale} (${pcName(want)}) but the note was ${target.notes[0]}.`);
+    // Everything the question played stays in the key: the chords before or under the note too.
+    const inKey = new Set([...scale, ...(scale === m.minor ? [11] : [])].map((s) => (tonicPc + s) % 12));
+    const outside = [...new Set(q.flatMap((s) => s.notes).filter((n) => !inKey.has(pc(n)!)))];
+    if (outside.length) problems.push(`The question played ${outside.join(', ')}, outside ${t.key!.tonic} ${t.key!.scale}.`);
     const chord = q.find((s) => s.notes.length >= 3);
     if (chord) {
       const third = t.key!.scale === 'natural_minor' ? 3 : 4;

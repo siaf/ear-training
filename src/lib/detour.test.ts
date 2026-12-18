@@ -20,6 +20,18 @@ describe('pickDetour', () => {
     expect(pickDetour(level, CURRICULUM, ['found_higher_lower'], 2, false)?.id).toBe('found_consonance');
   });
 
+  it('sends a learner stuck on All Seven Notes back to the stepped Stable or Unstable', () => {
+    const all = CURRICULUM.find((l) => l.id === 'ton_stable_unstable_all')!;
+    const done = [...BEFORE, 'ton_stable_unstable'];
+    expect(pickDetour(all, CURRICULUM, done, 2, false)?.id).toBe('ton_stable_unstable');
+    expect(pickDetour(all, CURRICULUM, done, 1, false)).toBeNull();
+    expect(pickDetour(all, CURRICULUM, [...done, 'ton_stable_unstable_all'], 3, false)).toBeNull();
+  });
+
+  it('offers a lesson already done only if this one builds on it', () => {
+    expect(pickDetour(level, CURRICULUM, [...BEFORE, 'int_harmonic_5ths_octaves'], 2, false)).toBeNull();
+  });
+
   it('names only lessons that exist and are free', () => {
     for (const l of CURRICULUM.filter((x) => x.detour)) {
       const d = CURRICULUM.find((x) => x.id === l.detour);
