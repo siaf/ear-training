@@ -64,6 +64,8 @@ export interface MusicTables {
   sevenths: Record<string, number[]>;
   major: readonly number[];
   minor: readonly number[];
+  /** Smooth or Rough's intervals, in semitones. */
+  consonance?: { smooth: readonly number[]; rough: readonly number[] };
 }
 
 const MAX_SOUNDS = 150;
@@ -174,6 +176,15 @@ export function checkTrace(t: QuestionTrace, m: MusicTables): { checked: boolean
     const pcs = chord.notes.map((n) => pc(n)!);
     if (rootPc !== null && !sameSet(pcs, formula.map((f) => (rootPc + f) % 12))) {
       problems.push(`Asked ${t.asked.root} ${item} but played ${chord.notes.join('+')}.`);
+    }
+  } else if (type === 'acoustic' && m.consonance && (item === 'smooth' || item === 'rough')) {
+    checked = true;
+    const distinct = [...new Set(q.flatMap((s) => s.notes.map((n) => midi(n)!)))];
+    if (distinct.length !== 2) {
+      problems.push(`A smooth-or-rough question played ${distinct.length} different pitches (${[...new Set(q.flatMap((s) => s.notes))].join(', ')}).`);
+    } else {
+      const span = Math.abs(distinct[0] - distinct[1]);
+      if (!m.consonance[item].includes(span)) problems.push(`Asked ${item} but played two notes ${span} semitones apart.`);
     }
   } else if (type === 'scale_degree' && scale && tonicPc !== null && /^[1-7]$/.test(item)) {
     checked = true;

@@ -99,3 +99,29 @@ test('a minor-key lesson names its key minor', async ({ page }) => {
   await pastIntro(page);
   await expect(page.getByText(/^in [A-G]#? minor$/)).toBeVisible({ timeout: 20_000 });
 });
+
+// Smooth or Rough played two sine tones until Dec 2026. A sine has no harmonics, so a tritone
+// sounded smooth and a minor 3rd rough-ish, and learners were marked wrong for hearing it right.
+// Its trace names the two notes and an instrument with harmonics, and checks their distance.
+test('Smooth or Rough plays two named notes on an instrument with harmonics', async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await openApp(page, '/?start=found_consonance');
+  await pastIntro(page);
+
+  await expect(page.getByRole('button', { name: 'Smooth', exact: true })).toBeEnabled({ timeout: 20_000 });
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'Smooth', exact: true }).click();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(700);
+  if (await page.getByText(/That was|actually/).first().isVisible().catch(() => false)) await page.keyboard.press('Enter');
+  await expect.poll(async () => (await events(page)).filter((e) => e.event === 'question_trace').length, { timeout: 20_000 }).toBe(1);
+  const e = (await events(page)).find((x) => x.event === 'question_trace')!;
+  const t = e.trace as { asked: { item: string }; heard: { phase: string; notes: string[]; instrument: string }[]; check: { checked: boolean; problems: string[] } };
+  const q = t.heard.filter((h) => h.phase === 'question');
+  expect(q).toHaveLength(2);
+  expect(q.flatMap((h) => h.notes).every((n) => /^[A-G]#?\d$/.test(n))).toBe(true);
+  expect(['piano', 'harmonic synth (smooth or rough)']).toContain(q[0].instrument);
+  expect(t.check).toEqual({ checked: true, problems: [] });
+  expect(e.text).toContain(`(on ${q[0].instrument})`);
+  expect(e.text).toMatch(/two notes \d+ semitones apart, together/);
+});

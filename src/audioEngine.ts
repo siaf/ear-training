@@ -26,6 +26,12 @@ export const INTERVALS = {
   octave: 12,
 };
 
+// Smooth or Rough (found_consonance): the intervals each answer plays, in semitones.
+export const CONSONANCE_SEMIS = {
+  smooth: [3, 4, 7, 9, 12], // m3, M3, P5, M6, octave
+  rough: [1, 2, 6, 11], // m2, M2, tritone, M7
+};
+
 // Triad chord formulas (semitones from root)
 export const TRIADS = {
   major: [0, 4, 7],
@@ -228,6 +234,7 @@ class AudioEngine {
   private playbackSpeed: number = 1; // 1 = normal, 0.5 = slow, 2 = fast
   private isPlaying: boolean = false;
   private acousticSynth: Tone.PolySynth | null = null;
+  private harmonicSynth: Tone.PolySynth | null = null;
   private feedbackSynth: Tone.PolySynth | null = null;
   private percSynth: Tone.MembraneSynth | null = null;
   private percAccentSynth: Tone.MembraneSynth | null = null;
@@ -623,6 +630,28 @@ class AudioEngine {
     return this.acousticSynth;
   }
 
+  /**
+   * Smooth or Rough's sound: two notes whose harmonics can clash. The learner's instrument
+   * when it's a recorded one that has downloaded; otherwise a synth with a full set of
+   * harmonics. Never a sine or the triangle stand-in: with (nearly) pure tones a tritone or a
+   * major 7th sounds smooth and a minor 3rd rough-ish, because roughness then comes only from
+   * the two fundamentals being close (Plomp & Levelt 1965), so learners were marked wrong for
+   * hearing correctly (Dec 2026 traces: minor 3rd 33% right, tritone 60%).
+   */
+  private consonanceVoice(): Tone.PolySynth | Tone.Sampler {
+    const voice = this.ensureVoice();
+    if (voice instanceof Tone.Sampler && voice.loaded) return voice;
+    if (!this.harmonicSynth) {
+      this.harmonicSynth = tapInstrument(new Tone.PolySynth(Tone.Synth, {
+        // A sawtooth's first eight harmonics, at 1/n: bright enough to clash, softer than a saw.
+        oscillator: { type: 'custom', partials: [1, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 6, 1 / 7, 1 / 8] },
+        envelope: { attack: 0.03, decay: 0.4, sustain: 0.6, release: 0.5 },
+        volume: -12,
+      }).toDestination(), 'harmonic synth (smooth or rough)');
+    }
+    return this.harmonicSynth;
+  }
+
   async playAcoustic(
     kind: Exclude<AcousticKind, 'match_pitch' | 'sing_sequence' | 'sing_tonic'>,
     correctAnswer: string,
@@ -669,14 +698,16 @@ class AudioEngine {
       }
       case 'consonance': {
         // Harmonic. smooth = consonant interval, rough = dissonant. Frozen per question.
-        const smooth = [3, 4, 7, 9, 12]; // m3, M3, P5, M6, octave
-        const rough = [1, 2, 6, 11]; // m2, M2, tritone, M7
-        const pool = correctAnswer === 'smooth' ? smooth : rough;
+        // On notes with harmonics (consonanceVoice), not the sine the other drills use.
+        const pool = correctAnswer === 'smooth' ? CONSONANCE_SEMIS.smooth : CONSONANCE_SEMIS.rough;
         const semis = frozenSemis ?? pool[Math.floor(Math.random() * pool.length)];
         const dur = this.getAdjustedTime(2);
-        synth.triggerAttackRelease(rootFreq, dur, now);
-        synth.triggerAttackRelease(rootFreq * semiToRatio(semis), dur, now);
-        return { notes: [rootLabel, `${rootLabel}+${semis}st`], semis };
+        const rootMidi = 12 * (octave + 1) + NOTES.indexOf(rootNote);
+        const pair = [rootLabel, midiToNote(rootMidi + semis).label];
+        const voice = this.consonanceVoice();
+        voice.triggerAttackRelease(pair[0], dur, now);
+        voice.triggerAttackRelease(pair[1], dur, now);
+        return { notes: pair, semis };
       }
     }
   }

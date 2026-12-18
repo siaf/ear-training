@@ -91,7 +91,7 @@ That's 16 sets (strings, short strings, horn, trumpet, flute, pizzicato, drums, 
 
 Keep these as synths on purpose:
 
-- **Foundations "acoustic" drills** (`playAcoustic`: same or different, higher or lower, by a few cents): a pure sine makes small pitch differences unambiguous.
+- **Foundations "acoustic" drills** (`playAcoustic`: same or different, higher or lower, by a few cents): a pure sine makes small pitch differences unambiguous. Not Smooth or Rough: it plays on the learner's instrument (or a synth with harmonics while samples load), because two sine tones have no harmonics to clash, so a sine tritone sounds smooth.
 - **Answer feedback blips** (`getFeedbackSynth`): these are UI sounds, not music.
 - **The range test's sweep**: a glide between pitches can't be played from single-note recordings.
 
