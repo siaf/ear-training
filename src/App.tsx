@@ -654,11 +654,18 @@ export default function App() {
         singDifficulty: (p.singDifficulty as SettingsState['singDifficulty']) ?? curr.singDifficulty,
       });
       const withCloudLevels = (curr: string[]) => Array.from(new Set([...curr, ...p.completedLevels]));
+      // A singing link on a new device makes anyone look new until they sign in. If their
+      // account brings listening lessons finished elsewhere, they're a returning learner: the
+      // link's "singing first" goes (one chosen in onboarding or Settings stays).
+      const fromElsewhere = p.completedLevels.filter((id) => !completedLevelsRef.current.includes(id));
+      const returning = fromElsewhere.some((id) => { const l = CURRICULUM.find((x) => x.id === id); return l && !isSingOnlyLevel(l); });
+      const dropLinkSinging = (curr: SettingsState): SettingsState =>
+        returning && curr.singingFirst && curr.singingFirstFrom === 'link' ? { ...curr, singingFirst: false, singingFirstFrom: undefined } : curr;
       // Update the refs now rather than on the next render: the sync pushes straight
       // after this, and stale refs would overwrite the cloud with this device's older state.
-      settingsRef.current = withCloudSettings(settingsRef.current);
+      settingsRef.current = dropLinkSinging(withCloudSettings(settingsRef.current));
       completedLevelsRef.current = withCloudLevels(completedLevelsRef.current);
-      setSettings(withCloudSettings);
+      setSettings((curr) => dropLinkSinging(withCloudSettings(curr)));
       setCompletedLevels(withCloudLevels);
       if (p.hasEverPracticed) {
         hasEverPracticedRef.current = true;
@@ -2008,7 +2015,7 @@ export default function App() {
   function preferSinging(source: 'onboarding' | 'link') {
     if (settingsRef.current.skipSinging || settingsRef.current.singingFirst) return;
     phCapture('singing_first', { source });
-    setSettings((s) => ({ ...s, singingFirst: true }));
+    setSettings((s) => ({ ...s, singingFirst: true, singingFirstFrom: source }));
   }
 
   // For someone who can't or won't sing right now. Nothing else depends on the voice

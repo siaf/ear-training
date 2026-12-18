@@ -30,6 +30,7 @@ export interface SettingsState {
   singDifficulty?: SingDifficulty; // User-level tolerance adjustment. Undefined = 'standard'.
   skipSinging?: boolean; // Leave singing lessons out of "next lesson". Per device: you might sing at home but not on a train.
   singingFirst?: boolean; // Came to sing: "continue" and "next lesson" offer singing lessons first (curriculum.ts PathPrefs).
+  singingFirstFrom?: 'link' | 'onboarding'; // How singingFirst was set, when the app set it (not the learner in Settings).
   degreeNotation?: DegreeNotation; // How scale-degree answers are labeled. Undefined = 'roman'.
   feedbackTiming?: FeedbackTiming; // Defaults to 'immediate'. Daily Review forces 'delayed_short'.
   voiceNote?: string; // The note hummed in the voice check (e.g. "A3"): Match the Pitch starts there. Cleared when the range is picked by hand.
@@ -543,7 +544,7 @@ export default function Settings({
                       key={label}
                       tone={Boolean(settings.skipSinging) === skip && Boolean(settings.singingFirst) === first ? 'ink' : 'soft'}
                       size="sm"
-                      onClick={() => onChange({ ...settings, skipSinging: skip, singingFirst: first })}
+                      onClick={() => onChange({ ...settings, skipSinging: skip, singingFirst: first, singingFirstFrom: undefined })}
                     >
                       {label}
                     </Bean>

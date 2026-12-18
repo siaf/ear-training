@@ -430,3 +430,30 @@ test('Google sign-in stops with a message when Supabase answers that it is down'
   await expect(page.getByText(/temporarily unavailable/i)).toBeVisible();
   expect(page.url()).not.toContain('/auth/v1/authorize');
 });
+
+// A singing link on a new device makes a returning learner look new until they sign in.
+// "Singing first" from a link goes once their account shows listening lessons done elsewhere.
+async function cloudProfile(page: import('@playwright/test').Page, completed: string[]) {
+  await page.route(/^http:\/\/localhost:5199\/rest\/v1\/profiles/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { user_id: E2E_USER.id, completed_levels: completed, synth: 'piano', playback_speed: 1, drone: false, auto_play: true, has_ever_practiced: true, mastery: {} } })
+      : route.fulfill({ json: [] }));
+}
+const singingSettings = (page: import('@playwright/test').Page) =>
+  page.evaluate(() => { const s = JSON.parse(localStorage.getItem('fifths.v1') ?? '{}').settings ?? {}; return { first: s.singingFirst, from: s.singingFirstFrom }; });
+
+test('a returning learner opening a singing link on a new device is not switched to singing first', async ({ page }) => {
+  await signedIn(page);
+  await cloudProfile(page, ['found_higher_lower', 'found_same_diff', 'ton_stable_unstable']);
+  await openApp(page, `${ACCOUNTS_APP}/?start=voice_match_pitch`);
+  await expect.poll(() => singingSettings(page)).toEqual({ first: false });
+});
+
+test('a new singer who signs in keeps singing first', async ({ page }) => {
+  await signedIn(page);
+  await cloudProfile(page, ['voice_match_pitch']);
+  await openApp(page, `${ACCOUNTS_APP}/?start=voice_match_pitch`);
+  await expect.poll(() => singingSettings(page)).toEqual({ first: true, from: 'link' });
+  await page.waitForTimeout(1500); // after the account's progress has arrived
+  expect(await singingSettings(page)).toEqual({ first: true, from: 'link' });
+});
