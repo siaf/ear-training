@@ -2,6 +2,7 @@ import * as Tone from 'tone';
 import type { AcousticKind } from './types';
 import { startPitchDetect, type ListenHandle, type PitchListener } from './lib/pitchDetect';
 import { midiToNote } from './lib/pitch';
+import { voiceLead } from './lib/voiceLeading';
 import { resolutionDegree } from './lib/stability';
 import { clearPlacedSemitones, neighbourSemitones, placedSemitones, resolutionSemitones, tuneSemitones, walkHomeSemitones, type StabilityStep } from './lib/stabilityRamp';
 import { audioSessionForListening, audioSessionForPlayback } from './lib/audioSession';
@@ -1284,7 +1285,7 @@ class AudioEngine {
     return notes;
   }
 
-  /** The four chords of a cadence, each in octave 4. */
+  /** The four chords of a cadence, voice-led around E4 with the root in the bass. */
   private cadenceChords(
     keyRoot: string,
     cadenceType: 'authentic' | 'plagal' | 'half' | 'deceptive',
@@ -1323,7 +1324,11 @@ class AudioEngine {
         qualities = [degQuality(0), degQuality(3), 'maj', degQuality(5)];
         break;
     }
-    return degrees.map((d, i) => this.buildDegreeChord(keyRoot, d, qualities[i], 4));
+    // Voiced as a pianist would: root in the bass, upper notes moving to the nearest note of
+    // the next chord (src/lib/voiceLeading.ts), not every chord from octave 4.
+    const plain = degrees.map((d, i) => this.buildDegreeChord(keyRoot, d, qualities[i], 4));
+    const pcs = plain.map((chord) => chord.map((n) => NOTES.indexOf(n.replace(/-?\d+$/, ''))));
+    return voiceLead(pcs).map((chord) => chord.map((m) => midiToNote(m).label));
   }
 
   // ---------------------------------------------------------------

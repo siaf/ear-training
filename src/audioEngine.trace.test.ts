@@ -140,7 +140,8 @@ describe('the music check', () => {
     setSoundPhase('question'); openQuestionSounds();
     await audioEngine.playScaleDegree('E', 1, 'major', { afterHalfCadence: true });
     const heard = traceSounds(takeQuestionSounds());
-    expect(heard.map((h) => h.notes.join('+'))).toEqual(['E4+G#4+B4', 'A4+C#5+E5', 'F#4+A4+C#5', 'B4+D#5+F#5', 'F#4']);
+    // Voice-led (src/lib/voiceLeading.ts): the root in the bass, the upper notes moving by step.
+    expect(heard.map((h) => h.notes.join('+'))).toEqual(['E3+E4+G#4+B4', 'A2+E4+A4+C#5', 'F#2+F#4+A4+C#5', 'B2+F#4+B4+D#5', 'F#4']);
     expect(heard[4].t).toBeGreaterThan(heard[3].t);
   });
 

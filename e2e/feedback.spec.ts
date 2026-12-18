@@ -193,8 +193,11 @@ test('Is It the Tonic? plays chords that stop on V before the note, and a miss w
   const q = (await shown(page))!;
   expect(q.keyRoot).toBe('B');
   expect(q.item).toBe('7');
-  // I, IV, ii and V, then the note: A#4, a semitone under home.
-  expect(q.played).toEqual(['B4', 'D#5', 'F#5', 'E4', 'G#4', 'B4', 'C#4', 'E4', 'G#4', 'F#4', 'A#4', 'C#5', 'A#4']);
+  // I, IV, ii and V, voice-led with the root in the bass (they used to leap from B4 down to
+  // E4), then the note: A#4, a semitone under home.
+  expect(q.played).toEqual([
+    'B2', 'B3', 'D#4', 'F#4', 'E3', 'B3', 'E4', 'G#4', 'C#3', 'C#4', 'E4', 'G#4', 'F#3', 'C#4', 'F#4', 'A#4', 'A#4',
+  ]);
 
   await tonic.click();
   await page.keyboard.press('Enter');
