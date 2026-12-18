@@ -123,11 +123,17 @@ describe('notes clear of the home chord', () => {
   const major = [0, 2, 4, 5, 7, 9, 11];
   const minor = [0, 2, 3, 5, 7, 8, 10];
 
-  it('never sounds a pitch the chord holds, and moves only the notes that did', () => {
+  it('never sounds a pitch the chord holds, and puts every note above the chord', () => {
     for (const [scale, chord] of [[major, [-12, -8, -5, 0]], [minor, [-12, -9, -5, 0]]] as const) {
-      for (let d = 1; d <= 7; d++) expect(chord).not.toContain(clearPlacedSemitones(d, scale));
+      for (let d = 1; d <= 7; d++) {
+        const at = clearPlacedSemitones(d, scale);
+        expect(chord).not.toContain(at);
+        // Above the chord's top note and within an octave of it, for stable and unstable alike.
+        expect(at).toBeGreaterThan(0);
+        expect(at).toBeLessThanOrEqual(12);
+      }
     }
-    expect([1, 2, 3, 4, 5, 6, 7].map((d) => clearPlacedSemitones(d, major))).toEqual([12, 2, 4, 5, 7, -3, -1]);
+    expect([1, 2, 3, 4, 5, 6, 7].map((d) => clearPlacedSemitones(d, major))).toEqual([12, 2, 4, 5, 7, 9, 11]);
     expect([1, 2, 3, 4, 5, 6, 7].map((d) => placedSemitones(d, major))).toEqual([0, 2, 4, 5, -5, -3, -1]);
   });
 

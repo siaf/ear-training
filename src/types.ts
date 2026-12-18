@@ -203,7 +203,7 @@ export interface CurriculumLevel {
   itemGroups?: Record<string, string[]>; // Bucket items into answer groups, e.g. { stable: ['1','3','5'], unstable: ['2','4','6','7'] }
   overTonicChord?: boolean; // scale_degree lessons: hold the home chord under each note, and after a wrong answer play the note resolving (src/lib/stability.ts).
   stabilityRamp?: boolean; // With overTonicChord: start on tunes, then the note alone, then over the chord (src/lib/stabilityRamp.ts). Passing needs the last step.
-  clearOfChord?: boolean; // With overTonicChord: a note that would double a pitch of the chord goes up an octave, so it sounds as a new note (src/lib/stabilityRamp.ts).
+  clearOfChord?: boolean; // With overTonicChord: every note in the octave above the chord (2–7 above the tonic, 1 at the octave), so none doubles a chord pitch and none sits lower than the rest (src/lib/stabilityRamp.ts).
   itemSteps?: { items: string[]; line: string }[]; // Lessons in steps by note: each step asks its own items, three right moves up, two wrong back (src/lib/stabilityRamp.ts). Passing needs the last step.
   afterHalfCadence?: boolean; // scale_degree lessons: every question plays chords that stop on V (I–IV–ii–V), then the note, so the key is set each time. After a miss the note walks home.
   balanceGroups?: boolean; // With itemGroups: ask each answer equally often, however many items it has (Is It the Tonic?: tonic half the time).

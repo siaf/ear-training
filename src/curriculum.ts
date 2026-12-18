@@ -521,8 +521,8 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
         // src/lib/stabilityRamp.ts): 1, 3 and 5 against 4 and 7 (a semitone from a chord note,
         // the two learners hear best), then 2, then 6. Passes only from the last step. No tune
         // steps: a tune ending on 5 (7-6-5) sounds unfinished, though 5 rests over the home
-        // chord. 1 and 5 sound an octave clear of the chord's own notes (clearOfChord): struck
-        // on the chord's top note and 5th, nothing new sounded and learners got 5 right 41%.
+        // chord. Every note sounds in the octave above the chord (clearOfChord): struck on the
+        // chord's top note and 5th, 1 and 5 added nothing new and learners got 5 right 41%.
         items: ['1', '2', '3', '4', '5', '6', '7'],
         itemGroups: {
           stable: ['1', '3', '5'],

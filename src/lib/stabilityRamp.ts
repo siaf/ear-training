@@ -144,15 +144,15 @@ export function placedSemitones(degree: number, scale: readonly number[]): numbe
 }
 
 /**
- * Like placedSemitones, but never on a pitch the home chord holds (1-3-5 and the octave, just
- * below the tonic, see playTonicChordUnder): such a note goes up an octave, so it's heard as a
- * new note on top instead of the chord's own note struck again. In major, 1 sounds an octave
- * above home and 5 a 5th above it; the rest stay where placedSemitones puts them.
+ * Every degree in the octave above the home chord (which ends on the tonic, see
+ * playTonicChordUnder): 2 to 7 above the tonic, and 1 at the octave. So no note is the chord's
+ * own pitch struck again (a stable note would add nothing new), and where a note sits says
+ * nothing about the answer: with 6 and 7 placed below the chord's top note, as placedSemitones
+ * puts them, "under the top" would always have meant unstable.
  */
 export function clearPlacedSemitones(degree: number, scale: readonly number[]): number {
-  const at = placedSemitones(degree, scale);
-  const chord = [0, scale[2], 7, 12].map((s) => s - 12);
-  return chord.includes(at) ? at + 12 : at;
+  const s = semis(degree, scale);
+  return s === 0 ? 12 : s;
 }
 
 /** The note that leans onto a stable degree (7 onto 1, 4 onto 3, 6 onto 5), or null for an unstable one. */
