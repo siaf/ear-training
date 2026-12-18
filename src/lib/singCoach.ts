@@ -249,3 +249,18 @@ export function tuneForSinger(realize: (octave: number) => string[], home: strin
   }
   return audibleNotes(best);
 }
+
+/**
+ * Find Home's home note: near the learner's hum (2 below to 5 above, where a voice is easy),
+ * a different key from the last question's. It came from the coarse voice range's list until
+ * 2026-12-18, so it ignored the voice check.
+ */
+export function findHomeTarget(home: string, previous: string | null, rand = Math.random): string {
+  const base = noteNameToMidi(singableHome(home));
+  const choices: string[] = [];
+  for (let s = -2; s <= 5; s++) {
+    const name = midiToNoteName(base + s);
+    if (name.replace(/-?\d+$/, '') !== previous?.replace(/-?\d+$/, '')) choices.push(name);
+  }
+  return choices[Math.floor(rand() * choices.length) % choices.length];
+}

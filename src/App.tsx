@@ -46,13 +46,11 @@ import PracticeRoute from './routes/Practice';
 import Results from './routes/Results';
 import Settings, {
   DEFAULT_FEEDBACK_TIMING,
-  DEFAULT_VOICE_RANGE,
   FEEDBACK_TIMING_DELAY_MS,
   SettingsState,
-  VOICE_RANGE_NOTES,
   homeNote,
 } from './routes/Settings';
-import { audibleNotes, climbLadder, humToNote, ladderCents, ladderLine, matchPitchTarget, singableHome, sungAnswerLabel, tuneForSinger } from './lib/singCoach';
+import { audibleNotes, climbLadder, findHomeTarget, humToNote, ladderCents, ladderLine, matchPitchTarget, singableHome, sungAnswerLabel, tuneForSinger } from './lib/singCoach';
 import Stats from './routes/Stats';
 import Onboarding from './routes/Onboarding';
 import Paywall, { PlanId, PaywallNotice } from './routes/Paywall';
@@ -1115,10 +1113,10 @@ export default function App() {
           correctAnswer = target;
           playedNotes = await audioEngine.playNote(target, 1.2);
         } else if (level.acousticKind === 'sing_tonic') {
-          // A new key each question, with its home note in the singer's range. The chords
-          // end on V, which doesn't contain the home note, so the answer is never played.
-          const vocalNotes = VOICE_RANGE_NOTES[settings.voiceRange ?? DEFAULT_VOICE_RANGE];
-          const home = vocalNotes[Math.floor(Math.random() * vocalNotes.length)];
+          // A new key each question, its home note near the learner's hum (findHomeTarget). The
+          // chords end on V, which doesn't contain the home note, so the answer is never played.
+          const home = findHomeTarget(homeNote(settingsRef.current), lastMatchTargetRef.current);
+          lastMatchTargetRef.current = home;
           rootNote = home.replace(/\d+$/, '');
           itemType = 'match';
           correctAnswer = home;

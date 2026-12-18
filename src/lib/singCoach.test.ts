@@ -6,6 +6,7 @@ import {
   NEW_LADDER,
   DROPOUT_GRACE_MS,
   audibleNotes,
+  findHomeTarget,
   singableHome,
   tuneForSinger,
   climbLadder,
@@ -198,5 +199,20 @@ describe('the octave singing lessons play in', () => {
     // A hum caught an octave too high doesn't send the tune up there.
     expect(tuneForSinger(pentachord('C'), 'A4')[0]).toBe('C4');
     expect(tuneForSinger(pentachord('C'), 'A3')[0]).toBe('C4');
+  });
+});
+
+describe("Find Home's home note", () => {
+  const all = (home: string, previous: string | null) =>
+    new Set(Array.from({ length: 40 }, (_, i) => findHomeTarget(home, previous, () => i / 40)));
+
+  it('sits near the hum, in a new key each question', () => {
+    const notes = all('A3', 'C4');
+    expect([...notes].sort()).toEqual(['A#3', 'A3', 'B3', 'C#4', 'D4', 'G#3', 'G3'].sort());
+    expect(notes.has('C4')).toBe(false);
+  });
+
+  it('builds on a hum heard too high an octave down', () => {
+    expect([...all('E5', null)].every((n) => /[34]$/.test(n))).toBe(true);
   });
 });
