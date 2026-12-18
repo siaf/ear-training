@@ -18,11 +18,14 @@ const LOCAL_PROFILE: ProfileSnapshot = {
   mastery: {},
 };
 
+// Each session its own start time: the store keeps one session per lesson and start time.
+let nextStart = 1000;
 function localSession(id: string) {
+  const startedAt = (nextStart += 10_000);
   return {
     id,
-    endedAt: 2000,
-    startedAt: 1000,
+    endedAt: startedAt + 1000,
+    startedAt,
     levelId: 'found_higher_lower',
     segmentId: 'foundations',
     totalQuestions: 8,
