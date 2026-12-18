@@ -1,10 +1,46 @@
 {
  "rows": [
   {
-   "item": "Sung tunes start on home, in the primer key",
-   "why": "Live 17 Dec 18:43 UTC (deploy/app/2026-12-17-8982b43), after the in-key deploy of 05:13 UTC: tunes start on the home note; only the later Up the Scale lessons climb a note a question. First 22 h: Pentachord (Major) traces all start on home in the primer key, sung an octave below the primer (B2, F#2 for some keys). One Mac learner restarted it 6 times in 10 min at 42%, singing 100–160 cents off. Check: Step Up and Pentachord accuracy and skips, sing_attempt skipped share, scale_degree_minor accuracy, check_ok stays true.",
-   "baseline": "7 days to 17 Dec: Step Up 38% over 17 synced runs (one learner skipped 19 of 22); Pentachord 10% for one learner; scale_degree_minor 55% over 4 runs",
-   "since": "2026-12-17"
+   "item": "Sung tunes: note time counts only while the mic listens",
+   "why": "Live 18 Dec (deploy/app/2026-12-18-5a9c59e). Each note of a sung tune got 6 s from when the question appeared, while the mic was muted for the tune (about 5.6 s for 9 notes, over 6 s for 15), so in-tune singers failed by one note. Now only listening time counts. Check: sing_attempt outcome for kind=sequence (matched vs missed), hits = notes-1 share, Pentachord and Sing the Scale passes, traces now read \"Sang n of m notes\" instead of Skip.",
+   "baseline": "Since 13 Dec: 30 of 36 failed Pentachord and 15 of 19 failed Step Up attempts missed exactly one note; nobody had passed Sing the Scale",
+   "since": "2026-12-18"
+  },
+  {
+   "item": "Match the Pitch and Find Home hold through dropouts",
+   "why": "Live 18 Dec (deploy/app/2026-12-18-5a9c59e). A held note now survives up to 250 ms of the detector losing the voice; before, one lost frame restarted the hold. Check: sing_attempt breaks_dropout and best_hold_ms vs in_tune_ms, Match the Pitch matched share and quits.",
+   "baseline": "One learner in tune 10–57 s per note matched 2 of 10 in 80 min (56–312 dropouts per question); Match the Pitch 92% of questions right overall",
+   "since": "2026-12-18"
+  },
+  {
+   "item": "Singers kept on singing lessons",
+   "why": "Live 18 Dec (deploy/app/2026-12-18-5a9c59e). Learners who pick \"sing in tune\" or arrive new on a singing lesson by link get singing lessons first from Continue and Next lesson (settings.singingFirst, PostHog singing_first). Check: lessons per singing-first learner in their first 7 days, Find Home to Step Up, second-day returns.",
+   "baseline": "Singing-first learners: 7.9 lessons in first 7 days (week of 23 Nov) fell to 2.8; of 165 sent by the sing-in-tune post, 94 finished Match the Pitch, 30 Find Home, 5 Step Up, 5 came back another day",
+   "since": "2026-12-18"
+  },
+  {
+   "item": "All Seven Notes in steps, notes above the chord",
+   "why": "Live 18 Dec (deploy/app/2026-12-18-5a9c59e). Three steps (1, 3, 5 vs 4 and 7; then 2; then all), notes in the octave above the home chord, prompt \"Does the note rest or lean?\", detour to Stable or Unstable. Check: pass per attempt, lesson_step reaching step 3, degree 5 accuracy, same note right after a miss.",
+   "baseline": "23% of attempts passed (7 learners); degree 5 right 41%; right after a miss 56%",
+   "since": "2026-12-18"
+  },
+  {
+   "item": "Is It the Tonic: home half the time, chords every question",
+   "why": "Live 18 Dec (deploy/app/2026-12-18-5a9c59e). Chords that stop on V before every note, tonic asked about half the time, the note walks home after a miss, drone off. Check: pass per attempt, Tonic presses right, accuracy on 2.",
+   "baseline": "33% of attempts passed; tonic 1 question in 7; Tonic pressed 40% of the time, 21% of those right; 2 called home 48%",
+   "since": "2026-12-18"
+  },
+  {
+   "item": "Smooth or Rough on piano, not sine",
+   "why": "Live 18 Dec (deploy/app/2026-12-18-5a9c59e). Plays on the learner instrument (piano) or a synth with harmonics, never a sine. Check: accuracy by interval (m3, M6, tritone), pass per attempt, quits.",
+   "baseline": "m3 33%, M6 45%, tritone 60% right; 53% of attempts passed; 4 of 11 learners never passed",
+   "since": "2026-12-18"
+  },
+  {
+   "item": "Session counts after the double-finish fix",
+   "why": "Live 18 Dec (deploy/app/2026-12-18-5a9c59e). Back from the results screen recorded the lesson twice (Supabase sessions and session_completed). Fixed. Check: duplicate sessions rows (same user, level, started_at) stop growing.",
+   "baseline": "22 duplicate rows of 2,062 across 10 learners, as of 18 Dec",
+   "since": "2026-12-18"
   },
   {
    "item": "Harmonic 4ths & 5ths quits",
