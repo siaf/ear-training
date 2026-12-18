@@ -29,15 +29,16 @@ vi.mock('tone', () => {
     start: async () => {},
     context: { state: 'running', resume: async () => {} },
     now: () => 0,
+    Frequency: () => ({ toFrequency: () => 440 }),
     Transport: { cancel() {} },
   };
 });
 
-import { audioEngine, INTERVALS, MODES, NOTES, SEVENTH_CHORDS, TRIADS } from './audioEngine';
+import { audioEngine, CONSONANCE_SEMIS, INTERVALS, MODES, NOTES, SEVENTH_CHORDS, TRIADS } from './audioEngine';
 import { checkTrace, traceSounds, type MusicTables, type QuestionTrace } from './lib/questionTrace';
 import { openQuestionSounds, resetSounds, setSoundPhase, takeQuestionSounds } from './lib/soundLog';
 
-const TABLES: MusicTables = { intervals: INTERVALS, triads: TRIADS, sevenths: SEVENTH_CHORDS, major: MODES.ionian, minor: MODES.aeolian };
+const TABLES: MusicTables = { intervals: INTERVALS, triads: TRIADS, sevenths: SEVENTH_CHORDS, major: MODES.ionian, minor: MODES.aeolian, consonance: CONSONANCE_SEMIS };
 
 function trace(type: string, item: string, opts: Partial<QuestionTrace['asked']> & { key?: QuestionTrace['key'] } = {}): QuestionTrace {
   const heard = traceSounds(takeQuestionSounds());
@@ -146,6 +147,35 @@ describe('the music check', () => {
     openQuestionSounds();
     expect(checkTrace(trace('scale_degree', '', { key: { tonic: 'C', scale: 'natural_minor' } }), TABLES).problems.join(' '))
       .toMatch(/primer played E4, A4, outside C natural_minor/);
+  });
+
+  // Smooth or Rough on sine tones taught the wrong thing: a sine tritone isn't rough and a
+  // sine minor 3rd around middle C is (Dec 2026). Its notes need harmonics.
+  it('plays Smooth or Rough at the size asked, on notes with harmonics', async () => {
+    for (const [synth, instrument] of [['sine', 'harmonic synth (smooth or rough)'], ['piano', 'piano']] as const) {
+      audioEngine.setSynthType(synth);
+      for (const root of NOTES) {
+        for (const item of ['smooth', 'rough'] as const) {
+          for (const semis of CONSONANCE_SEMIS[item]) {
+            setSoundPhase('question'); openQuestionSounds();
+            const played = await audioEngine.playAcoustic('consonance', item, root, semis);
+            const t = trace('acoustic', item, { root });
+            const r = checkTrace(t, TABLES);
+            expect(r.checked, `${synth} ${root} ${item} ${semis}`).toBe(true);
+            expect(r.problems, `${synth} ${root} ${item} ${semis}`).toEqual([]);
+            expect(t.heard.map((h) => h.instrument), `${synth} ${root} ${item} ${semis}`).toEqual([instrument, instrument]);
+            expect(t.heard.flatMap((h) => h.notes)).toEqual(played.notes);
+          }
+        }
+      }
+    }
+    audioEngine.setSynthType('sine');
+  });
+
+  it('flags a Smooth or Rough question that played the other kind of interval', async () => {
+    setSoundPhase('question'); openQuestionSounds();
+    await audioEngine.playAcoustic('consonance', 'rough', 'C', 7);
+    expect(checkTrace(trace('acoustic', 'rough', { root: 'C' }), TABLES).problems.join(' ')).toMatch(/Asked rough but played two notes 7 semitones apart/);
   });
 
   it('catches a question played in the wrong key', async () => {

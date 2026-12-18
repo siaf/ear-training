@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { audioEngine, INTERVALS, TRIADS, SEVENTH_CHORDS, MODES, SynthType } from './audioEngine';
+import { audioEngine, INTERVALS, TRIADS, SEVENTH_CHORDS, MODES, CONSONANCE_SEMIS, SynthType } from './audioEngine';
 import { CURRICULUM, DEFAULT_PATH, PATHS, getCurrentLevel, getNextLessonAfter, canUnlockNextLevel, getDisplayName, isPathId, isProLesson, isSingOnlyLevel, pathOfLevel } from './curriculum';
 import { buildVisualQuestion } from './notation/questions';
 import { AnalyticsEngine } from './analytics';
@@ -303,7 +303,7 @@ function savePersisted(p: Persisted) {
   }
 }
 
-const MUSIC_TABLES: MusicTables = { intervals: INTERVALS, triads: TRIADS, sevenths: SEVENTH_CHORDS, major: MODES.ionian, minor: MODES.aeolian };
+const MUSIC_TABLES: MusicTables = { intervals: INTERVALS, triads: TRIADS, sevenths: SEVENTH_CHORDS, major: MODES.ionian, minor: MODES.aeolian, consonance: CONSONANCE_SEMIS };
 
 /** What a question's answer buttons said, for its trace. */
 function traceOptionLabel(item: string, level: CurriculumLevel, q: Question, notation: DegreeNotation): string {

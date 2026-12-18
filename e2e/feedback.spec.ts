@@ -44,7 +44,8 @@ test('Stable or Unstable starts with a tune, and a miss resolves the note', asyn
   const degree = degrees[degrees.length - 1];
   await page.getByRole('button', { name: degree === '1' ? 'Not finished' : 'Finished', exact: true }).click();
   await page.keyboard.press('Enter');
-  await expect(page.getByText(/That was/)).toBeVisible();
+  // A single note is named by number ("That was 2"), not as a chord ("That was ii").
+  await expect(page.getByText(new RegExp(`^That was ${degree}[.,]`))).toBeVisible();
   const hear = page.getByRole('button', { name: degree === '1' ? /hear it rest/ : /hear it resolve/ });
   await expect(hear).toBeVisible();
 

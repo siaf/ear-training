@@ -1,6 +1,18 @@
 import { Answer, SessionStats, WeaknessReport, ScaleDegreeWeakness, ConfusionPair, IntervalWeakness } from './types';
 import { getDisplayName } from './curriculum';
 
+/**
+ * A question's root as a degree of the key: a Roman numeral when a chord is built on it
+ * ("triads from IV"), a number when it's a single note ("intervals from 4").
+ */
+function degreeName(degree: number, questionType: string): string {
+  const chord = questionType === 'triad' || questionType === 'seventh_chord';
+  const names = chord
+    ? ['I (Root)', 'ii', 'iii', 'IV', 'V (Dominant)', 'vi', 'vii°']
+    : ['1 (home)', '2', '3', '4', '5', '6', '7'];
+  return names[degree];
+}
+
 export class AnalyticsEngine {
   private answers: Answer[] = [];
 
@@ -91,8 +103,7 @@ export class AnalyticsEngine {
 
     this.answers.forEach(answer => {
       if (answer.scaleDegree !== undefined) {
-        const degreeNames = ['I (Root)', 'ii', 'iii', 'IV', 'V (Dominant)', 'vi', 'vii°'];
-        const key = `${degreeNames[answer.scaleDegree]}_${answer.questionType}`;
+        const key = `${answer.scaleDegree}_${answer.questionType}`;
         const stats = degreeStats.get(key) || { 
           attempts: 0, 
           correct: 0, 
@@ -112,8 +123,7 @@ export class AnalyticsEngine {
     const reports: ScaleDegreeWeakness[] = [];
     degreeStats.forEach((stats) => {
       const accuracy = (stats.correct / stats.attempts) * 100;
-      const degreeNames = ['I (Root)', 'ii', 'iii', 'IV', 'V (Dominant)', 'vi', 'vii°'];
-      const context = `${stats.questionType}s from ${degreeNames[stats.degree]}`;
+      const context = `${stats.questionType}s from ${degreeName(stats.degree, stats.questionType)}`;
       
       reports.push({
         degree: stats.degree,
