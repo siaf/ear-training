@@ -701,12 +701,14 @@ export default function App() {
 
   /* ---------- Session control ---------- */
 
+  const sessionEndedRef = useRef(false);
   const startSession = useCallback(
     async (levelId: string, opts: { deferAudio?: boolean } = {}) => {
       // Without a user gesture (deep link on page load) the audio context can't
       // start yet; the lesson intro's continue tap starts it instead.
       if (!opts.deferAudio) await audioEngine.initialize();
       analytics.clearAnswers();
+      sessionEndedRef.current = false;
       setSelectedLevelId(levelId);
       setCurrentQuestion(null);
       setSelectedAnswer(null);
@@ -1412,6 +1414,11 @@ export default function App() {
   }, [currentQuestion, currentLevel, currentScaleRoot]);
 
   const endSession = useCallback(() => {
+    // Once per lesson. The browser's Back from the results screen shows the finished lesson
+    // again, whose effect would end it a second time: until 2026-12-18 that recorded (and
+    // synced) the session twice and sent session_completed twice.
+    if (sessionEndedRef.current) { setRoute('path'); return; }
+    sessionEndedRef.current = true;
     closeQuestionTrace();
     setSoundPhase('other');
     const finalStats = analytics.getSessionStats();

@@ -170,3 +170,22 @@ test('earlier in the day, nothing about Pro interrupts the results', async ({ pa
   await expect(page.getByRole('button', { name: 'repeat lesson' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'What Pro adds' })).toBeHidden();
 });
+
+// The browser's Back from the results screen showed the finished lesson again, which ended it
+// a second time: the session was saved and synced twice, and session_completed sent twice.
+test('going back from the results does not finish the lesson twice', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await failIntervalLesson(page);
+  const completed = () => page.evaluate(() =>
+    (window as unknown as { __fifthsEvents: { event: string }[] }).__fifthsEvents.filter((e) => e.event === 'session_completed').length);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('fifths.sessions.v1') ?? '[]').length);
+  expect(await completed()).toBe(1);
+  expect(await saved()).toBe(1);
+
+  await page.goBack();
+  await page.waitForTimeout(2000);
+  expect(await completed()).toBe(1);
+  expect(await saved()).toBe(1);
+  await expect(page).toHaveURL(/\/path/); // the lesson is over, so Back leads to the path
+});
