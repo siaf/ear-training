@@ -86,6 +86,8 @@ export interface Question {
   timestamp: number;
   context?: ScaleDegreeContext; // For scale degree questions
   overTonicChord?: boolean; // Scale degree played over the home chord (from the lesson), so Replay sounds the same
+  clearOfChord?: boolean; // With overTonicChord: the note never doubles a pitch of the chord (from the lesson)
+  afterHalfCadence?: boolean; // Scale degree played after chords that stop on V (from the lesson), so Replay sounds the same
   rampStep?: 1 | 2 | 3; // Lessons in steps (src/lib/stabilityRamp.ts): which step asked it, so Replay, feedback and the labels match
   rampMove?: 'up' | 'down'; // The step changed just before this question
   intervalDirection?: IntervalDirection; // For interval questions
@@ -201,7 +203,12 @@ export interface CurriculumLevel {
   itemGroups?: Record<string, string[]>; // Bucket items into answer groups, e.g. { stable: ['1','3','5'], unstable: ['2','4','6','7'] }
   overTonicChord?: boolean; // scale_degree lessons: hold the home chord under each note, and after a wrong answer play the note resolving (src/lib/stability.ts).
   stabilityRamp?: boolean; // With overTonicChord: start on tunes, then the note alone, then over the chord (src/lib/stabilityRamp.ts). Passing needs the last step.
-  detour?: string; // A lesson to offer instead after a second failed attempt, one that doesn't need this one.
+  clearOfChord?: boolean; // With overTonicChord: a note that would double a pitch of the chord goes up an octave, so it sounds as a new note (src/lib/stabilityRamp.ts).
+  itemSteps?: { items: string[]; line: string }[]; // Lessons in steps by note: each step asks its own items, three right moves up, two wrong back (src/lib/stabilityRamp.ts). Passing needs the last step.
+  afterHalfCadence?: boolean; // scale_degree lessons: every question plays chords that stop on V (I–IV–ii–V), then the note, so the key is set each time. After a miss the note walks home.
+  balanceGroups?: boolean; // With itemGroups: ask each answer equally often, however many items it has (Is It the Tonic?: tonic half the time).
+  noDrone?: boolean; // The drone setting stays silent in this lesson: it holds the tonic, which would give the answer away.
+  detour?: string; // A lesson to offer instead after a second failed attempt, one that doesn't need this one. If the learner has done it already, it's offered as a round of practice before trying again.
   brokenFirst?: boolean; // Harmonic intervals in two steps: first one note, the other, then both; then together only (src/lib/stabilityRamp.ts). Passing needs step 2.
   responseModes?: ResponseMode[]; // Allowed response modes for prompts in this level. Defaults to ['select']. e.g. ['sing'] = pure sing-back, ['select','sing'] = mixed.
   singProbability?: number; // When responseModes includes both, probability (0..1) that a prompt is sing-mode. Defaults to 0.5.

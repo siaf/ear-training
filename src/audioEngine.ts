@@ -3,7 +3,7 @@ import type { AcousticKind } from './types';
 import { startPitchDetect, type ListenHandle, type PitchListener } from './lib/pitchDetect';
 import { midiToNote } from './lib/pitch';
 import { resolutionDegree } from './lib/stability';
-import { placedSemitones, resolutionSemitones, tuneSemitones, type StabilityStep } from './lib/stabilityRamp';
+import { clearPlacedSemitones, neighbourSemitones, placedSemitones, resolutionSemitones, tuneSemitones, walkHomeSemitones, type StabilityStep } from './lib/stabilityRamp';
 import { audioSessionForListening, audioSessionForPlayback } from './lib/audioSession';
 import { recordSound } from './lib/soundLog';
 
@@ -944,34 +944,81 @@ class AudioEngine {
   }
 
   /**
-   * After a stable/unstable answer: the note again over the home chord, then, if it's
-   * unstable, the note it leans to (2→1, 4→3, 6→5, 7→1 above). Same octave as the question.
+   * After a stable/unstable answer, over the home chord and where the question placed the note:
+   * an unstable note, then the note it leans to (2→1, 4→3, 6→5, 7→1 above); a stable one after
+   * the note that leans onto it (7→1, 4→3, 6→5), since the note alone sounds just like the
+   * question did. `clear`: the lesson keeps its notes off the chord's pitches (clearPlacedSemitones).
    * Returns how long it lasts, in seconds.
    */
-  async playDegreeResolution(rootNote: string, degree: number, context: 'major' | 'natural_minor'): Promise<number> {
+  async playDegreeResolution(rootNote: string, degree: number, context: 'major' | 'natural_minor', opts: { clear?: boolean } = {}): Promise<number> {
     await this.initialize();
     const scale = context === 'natural_minor' ? MODES.aeolian : MODES.ionian;
     const tonicMidi = 60 + NOTES.indexOf(rootNote);
     const minor = context === 'natural_minor';
     const now = Tone.now();
     const hold = this.getAdjustedTime(1.1);
-    // Where the question placed it (src/lib/stabilityRamp.ts), so the note sounds the same.
-    const from = midiToNote(tonicMidi + placedSemitones(degree, scale)).label;
-    const target = resolutionDegree(degree);
-    if (target === null) {
-      const long = this.getAdjustedTime(2);
-      this.playTonicChordUnder(rootNote, minor, long, now);
-      this.synth.triggerAttackRelease(from, long, now);
-      this.markPlayback(long);
-      return long;
-    }
-    const to = midiToNote(tonicMidi + resolutionSemitones(degree, target, scale)).label;
     const rest = this.getAdjustedTime(1.6);
+    const at = (opts.clear ? clearPlacedSemitones : placedSemitones)(degree, scale);
+    const target = resolutionDegree(degree);
+    const [first, second] = target === null
+      ? [neighbourSemitones(degree, at, scale), at]
+      : [at, at + resolutionSemitones(degree, target, scale) - placedSemitones(degree, scale)];
     this.playTonicChordUnder(rootNote, minor, hold + rest, now);
-    this.synth.triggerAttackRelease(from, hold, now);
-    this.synth.triggerAttackRelease(to, rest, now + hold);
+    this.synth.triggerAttackRelease(midiToNote(tonicMidi + first).label, hold, now);
+    this.synth.triggerAttackRelease(midiToNote(tonicMidi + second).label, rest, now + hold);
     this.markPlayback(hold + rest);
     return hold + rest;
+  }
+
+  /**
+   * Is It the Tonic?: chords that stop on V (I–IV–ii–V, as Find Home plays them), then the note,
+   * placed near home (placedSemitones). The chords set the key on every question, and leave
+   * the ear waiting for home without playing it last. Returns the notes played.
+   */
+  async playNoteAfterHalfCadence(rootNote: string, degree: number): Promise<string[]> {
+    await this.initialize();
+    const chords = this.cadenceChords(rootNote, 'half', 'major');
+    const note = midiToNote(60 + NOTES.indexOf(rootNote) + placedSemitones(degree, MODES.ionian)).label;
+    console.log(`🎵 Playing scale degree ${degree} in major, after a half cadence`);
+    const now = Tone.now();
+    const step = this.getAdjustedTime(0.75);
+    chords.forEach((c, i) => this.synth.triggerAttackRelease(c, step * 0.95, now + i * step));
+    const enter = chords.length * step + this.getAdjustedTime(0.35);
+    const hold = this.getAdjustedTime(1.6);
+    this.synth.triggerAttackRelease(note, hold, now + enter);
+    this.markPlayback(enter + hold);
+    return [...chords.flat(), note];
+  }
+
+  /**
+   * Is It the Tonic?, after a miss: a note that isn't home walks there by step from where the
+   * question placed it (walkHomeSemitones), and home sounds with the home chord under it. Home
+   * itself is played after V, so it's heard landing. Returns how long it lasts, in seconds.
+   */
+  async playWayHome(rootNote: string, degree: number): Promise<number> {
+    await this.initialize();
+    const tonicMidi = 60 + NOTES.indexOf(rootNote);
+    const now = Tone.now();
+    const each = this.getAdjustedTime(0.45);
+    const last = this.getAdjustedTime(1.6);
+    if (degree === 1) {
+      const v = this.buildDegreeChord(rootNote, 4, 'maj', 3);
+      const lead = this.getAdjustedTime(0.9);
+      this.synth.triggerAttackRelease(v, lead * 0.95, now, 0.5);
+      this.playTonicChordUnder(rootNote, false, last, now + lead);
+      this.synth.triggerAttackRelease(midiToNote(tonicMidi).label, last, now + lead);
+      this.markPlayback(lead + last);
+      return lead + last;
+    }
+    const walk = walkHomeSemitones(degree, MODES.ionian);
+    walk.forEach((s, i) => {
+      const isHome = i === walk.length - 1;
+      this.synth.triggerAttackRelease(midiToNote(tonicMidi + s).label, isHome ? last : each * 0.9, now + i * each);
+    });
+    const home = (walk.length - 1) * each;
+    this.playTonicChordUnder(rootNote, false, last, now + home);
+    this.markPlayback(home + last);
+    return home + last;
   }
 
   /**
@@ -979,7 +1026,7 @@ class AudioEngine {
    * 1, the home chord then a three-note tune stepping down to the note; 2, the home chord then
    * the note alone; 3, the note entering over the held home chord. Returns the notes played.
    */
-  async playStabilityQuestion(rootNote: string, degree: number, minor: boolean, step: StabilityStep): Promise<string[]> {
+  async playStabilityQuestion(rootNote: string, degree: number, minor: boolean, step: StabilityStep, clear = false): Promise<string[]> {
     await this.initialize();
     const scale = minor ? MODES.aeolian : MODES.ionian;
     const tonicMidi = 60 + NOTES.indexOf(rootNote);
@@ -988,10 +1035,10 @@ class AudioEngine {
     const now = Tone.now();
     if (step === 3) {
       // The note comes in after the chord, so it's heard as a note: 1 melts into the
-      // chord's top note, 7 rubs a semitone under it.
+      // chord's top note (or, `clear`, sounds an octave above it), 7 rubs a semitone under it.
       const enter = this.getAdjustedTime(0.4);
       const hold = this.getAdjustedTime(1.8);
-      const note = at(placedSemitones(degree, scale));
+      const note = at((clear ? clearPlacedSemitones : placedSemitones)(degree, scale));
       this.playTonicChordUnder(rootNote, minor, enter + hold, now);
       this.synth.triggerAttackRelease(note, hold, now + enter);
       this.markPlayback(enter + hold);
@@ -1017,11 +1064,12 @@ class AudioEngine {
     rootNote: string,
     degree: number, // 0-6 for scale degrees 1-7
     context: 'major' | 'natural_minor' | 'major_triads' | 'minor_triads' | 'major_7ths' | 'minor_7ths',
-    opts: { overTonicChord?: boolean; stabilityStep?: StabilityStep } = {},
+    opts: { overTonicChord?: boolean; stabilityStep?: StabilityStep; clearOfChord?: boolean; afterHalfCadence?: boolean } = {},
   ): Promise<string[]> {
     if (opts.overTonicChord && (context === 'major' || context === 'natural_minor')) {
-      return this.playStabilityQuestion(rootNote, degree + 1, context === 'natural_minor', opts.stabilityStep ?? 3);
+      return this.playStabilityQuestion(rootNote, degree + 1, context === 'natural_minor', opts.stabilityStep ?? 3, opts.clearOfChord);
     }
+    if (opts.afterHalfCadence && context === 'major') return this.playNoteAfterHalfCadence(rootNote, degree + 1);
     await this.initialize();
 
     const octave = 4;
@@ -1230,6 +1278,18 @@ class AudioEngine {
     mode: 'major' | 'minor' = 'major',
   ): Promise<string[]> {
     await this.initialize();
+    const chords = this.cadenceChords(keyRoot, cadenceType, mode);
+    const { notes } = await this.playChordSequence(chords, 0.75);
+    console.log(`🎼 Cadence ${cadenceType} in ${keyRoot} ${mode}`);
+    return notes;
+  }
+
+  /** The four chords of a cadence, each in octave 4. */
+  private cadenceChords(
+    keyRoot: string,
+    cadenceType: 'authentic' | 'plagal' | 'half' | 'deceptive',
+    mode: 'major' | 'minor' = 'major',
+  ): string[][] {
     // Major-key cadences. (Minor-key variant uses lowercase qualities by degree.)
     const M = mode === 'major';
     const degQuality = (deg: number, override?: 'maj' | 'min' | 'dim' | 'aug'): 'maj' | 'min' | 'dim' | 'aug' => {
@@ -1263,10 +1323,7 @@ class AudioEngine {
         qualities = [degQuality(0), degQuality(3), 'maj', degQuality(5)];
         break;
     }
-    const chords = degrees.map((d, i) => this.buildDegreeChord(keyRoot, d, qualities[i], 4));
-    const { notes } = await this.playChordSequence(chords, 0.75);
-    console.log(`🎼 Cadence ${cadenceType} in ${keyRoot} ${mode}`);
-    return notes;
+    return degrees.map((d, i) => this.buildDegreeChord(keyRoot, d, qualities[i], 4));
   }
 
   // ---------------------------------------------------------------

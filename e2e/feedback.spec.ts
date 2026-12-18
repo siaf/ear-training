@@ -46,7 +46,8 @@ test('Stable or Unstable starts with a tune, and a miss resolves the note', asyn
   await page.keyboard.press('Enter');
   // A single note is named by number ("That was 2"), not as a chord ("That was ii").
   await expect(page.getByText(new RegExp(`^That was ${degree}[.,]`))).toBeVisible();
-  const hear = page.getByRole('button', { name: degree === '1' ? /hear it rest/ : /hear it resolve/ });
+  // A stable note comes after the note that leans onto it (7 onto 1); an unstable one resolves.
+  const hear = page.getByRole('button', { name: degree === '1' ? /hear .+ lean onto / : /hear it resolve/ });
   await expect(hear).toBeVisible();
 
   // It plays by itself once, and again on the button.
@@ -122,6 +123,124 @@ test('Stable or Unstable passes only from the last step', async ({ page }) => {
   await expect(page.getByText('reach step 3', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/To pass, reach step 3/)).toBeVisible();
   await expect(page.getByRole('button', { name: /next lesson/ })).toHaveCount(0);
+});
+
+type ShownQuestion = { id: string; item: string; played: string[]; step: number | null; keyRoot: string } | null;
+const shown = (page: Page) => page.evaluate(() => (window as unknown as { __fifthsQuestion: ShownQuestion }).__fifthsQuestion);
+
+// All Seven Notes adds notes step by step, every note over the home chord (src/lib/stabilityRamp.ts).
+test('All Seven Notes starts with 1, 3 and 5 against 4 and 7, then adds 2', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
+  await openApp(page, '/?start=ton_stable_unstable_all');
+  await pastIntro(page);
+
+  await expect(page.getByTestId('lesson-step')).toHaveText('Step 1 of 3: 1, 3 and 5 against 4 and 7', { timeout: 20_000 });
+  await expect(page.getByText('Does the note rest or lean?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finished', exact: true })).toHaveCount(0);
+
+  let last = '';
+  for (let i = 0; i < 3; i++) {
+    await expect.poll(async () => (await shown(page))?.id ?? last, { timeout: 20_000 }).not.toBe(last);
+    const q = (await shown(page))!;
+    last = q.id;
+    expect(['1', '3', '4', '5', '7']).toContain(q.item);
+    expect(q.step).toBe(1);
+    const stable = page.getByRole('button', { name: 'Stable', exact: true });
+    await expect(stable).toBeEnabled({ timeout: 20_000 });
+    await page.getByRole('button', { name: ['1', '3', '5'].includes(q.item) ? 'Stable' : 'Unstable', exact: true }).click();
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.getByTestId('lesson-step')).toHaveText('Three in a row. Now every note but 6.', { timeout: 20_000 });
+  await expect.poll(async () => (await shown(page))?.step, { timeout: 20_000 }).toBe(2);
+  expect(['1', '2', '3', '4', '5', '7']).toContain((await shown(page))!.item);
+  const steps = await page.evaluate(() => (window as unknown as { __fifthsEvents: { event: string; level_id: string; from: number; to: number }[] }).__fifthsEvents
+    .filter((e) => e.event === 'lesson_step').map((e) => [e.level_id, e.from, e.to]));
+  expect(steps).toEqual([['ton_stable_unstable_all', 1, 2]]);
+});
+
+test('All Seven Notes plays home an octave clear of the chord, and a miss plays 7 leaning onto it', async ({ page }) => {
+  // Math.random pinned: the key is C and the first note asked is 1.
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await openApp(page, '/?start=ton_stable_unstable_all');
+  await pastIntro(page);
+
+  const unstable = page.getByRole('button', { name: 'Unstable', exact: true });
+  await expect(unstable).toBeEnabled({ timeout: 20_000 });
+  const q = (await shown(page))!;
+  expect([q.keyRoot, q.item]).toEqual(['C', '1']);
+  expect(q.played).toEqual(['C5']); // over C3+E3+G3+C4: it used to be C4, the chord's own top note
+
+  await unstable.click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/That was .+, a note of the home chord, so it rests\./)).toBeVisible();
+  const hear = page.getByRole('button', { name: /hear .+ lean onto / });
+  await expect(hear).toBeVisible();
+  const afterAnswer = await started(page);
+  await expect.poll(() => started(page), { timeout: 5_000 }).toBeGreaterThan(afterAnswer + 5); // chord, 7, then 1
+});
+
+// Is It the Tonic? sets the key before every note with chords that stop on V.
+test('Is It the Tonic? plays chords that stop on V before the note, and a miss walks it home', async ({ page }) => {
+  // Math.random pinned high: the key is B and the answer is "Not Tonic" (7).
+  await page.addInitScript(() => { Math.random = () => 0.99; });
+  await openApp(page, '/?start=ton_is_tonic');
+  await pastIntro(page);
+
+  const tonic = page.getByRole('button', { name: /^tonic$/i });
+  await expect(tonic).toBeEnabled({ timeout: 20_000 });
+  await expect(page.getByText('Is the last note home?')).toBeVisible();
+  const q = (await shown(page))!;
+  expect(q.keyRoot).toBe('B');
+  expect(q.item).toBe('7');
+  // I, IV, ii and V, then the note: A#4, a semitone under home.
+  expect(q.played).toEqual(['B4', 'D#5', 'F#5', 'E4', 'G#4', 'B4', 'C#4', 'E4', 'G#4', 'F#4', 'A#4', 'C#5', 'A#4']);
+
+  await tonic.click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('That was', { exact: false })).toContainText('not home');
+  const hear = page.getByRole('button', { name: /hear the way home/ });
+  await expect(hear).toBeVisible();
+  const afterAnswer = await started(page);
+  await expect.poll(() => started(page), { timeout: 5_000 }).toBeGreaterThan(afterAnswer + 4); // A#4, B4 and the home chord
+});
+
+test('Is It the Tonic? asks home itself, and a miss plays V landing on it', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await openApp(page, '/?start=ton_is_tonic');
+  await pastIntro(page);
+
+  const notTonic = page.getByRole('button', { name: /^not tonic$/i });
+  await expect(notTonic).toBeEnabled({ timeout: 20_000 });
+  expect((await shown(page))!.item).toBe('1');
+  await notTonic.click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/That was .+, home: the chords were waiting for it\./)).toBeVisible();
+  await expect(page.getByRole('button', { name: /hear it land/ })).toBeVisible();
+});
+
+test('the drone stays silent in Is It the Tonic?, where it would play the answer', async ({ page }) => {
+  test.setTimeout(60_000);
+  let droneOn = 0;
+  page.on('console', (m) => { if (m.text().includes('Drone ON')) droneOn++; });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('fifths.v1')) return;
+    localStorage.setItem('fifths.v1', JSON.stringify({ hasOnboarded: true, hasEverPracticed: true, completedLevels: [], settings: { drone: true } }));
+  });
+  // The setting works: All Seven Notes holds the drone.
+  await openApp(page, '/?start=ton_stable_unstable_all');
+  await pastIntro(page);
+  await expect(page.getByRole('button', { name: 'Stable', exact: true })).toBeEnabled({ timeout: 20_000 });
+  await expect.poll(() => droneOn).toBeGreaterThan(0);
+
+  droneOn = 0;
+  await page.goto('/?start=ton_is_tonic');
+  await pastIntro(page);
+  await expect(page.getByRole('button', { name: /^tonic$/i })).toBeEnabled({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  expect(droneOn).toBe(0);
+  await page.getByLabel('Practice settings').click();
+  await expect(page.getByText('off in this lesson: it would play the answer')).toBeVisible();
 });
 
 // Harmonic 4ths and 5ths start with the notes one at a time, then together (src/lib/stabilityRamp.ts).

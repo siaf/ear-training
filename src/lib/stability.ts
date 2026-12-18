@@ -20,7 +20,16 @@ export function degreeSemitones(degree: number, scale: readonly number[]): numbe
  */
 export function stabilityExplanation(degree: number, label: (d: number) => string): string {
   const target = resolutionDegree(degree);
+  // The exception learners trip on (41% right, Dec 2026): 5 leads home in a progression.
+  if (degree === 5) return `That was ${label(5)}. Over the home chord it rests, even though it can lead home.`;
   if (target === null) return `That was ${label(degree)}, a note of the home chord, so it rests.`;
   const dir = target > degree ? 'up' : 'down';
   return `That was ${label(degree)}. It leans ${dir} to ${label(target === 8 ? 1 : target)}.`;
+}
+
+/** Is It the Tonic?, after a wrong answer: what the note was, and where home is. */
+export function tonicExplanation(degree: number, label: (d: number) => string): string {
+  if (degree === 1) return `That was ${label(1)}, home: the chords were waiting for it.`;
+  if (degree === 3 || degree === 5) return `That was ${label(degree)}. It rests in the home chord, but home is ${label(1)}.`;
+  return `That was ${label(degree)}, not home. Hear it step home to ${label(1)}.`;
 }

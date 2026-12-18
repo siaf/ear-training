@@ -517,15 +517,25 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
         name: 'Stable or Unstable: All Seven Notes',
         type: 'scale_degree',
         context: 'major',
+        // Every note over the home chord, in three steps that add notes (itemSteps,
+        // src/lib/stabilityRamp.ts): 1, 3 and 5 against 4 and 7 (a semitone from a chord note,
+        // the two learners hear best), then 2, then 6. Passes only from the last step. No tune
+        // steps: a tune ending on 5 (7-6-5) sounds unfinished, though 5 rests over the home
+        // chord. 1 and 5 sound an octave clear of the chord's own notes (clearOfChord): struck
+        // on the chord's top note and 5th, nothing new sounded and learners got 5 right 41%.
         items: ['1', '2', '3', '4', '5', '6', '7'],
         itemGroups: {
           stable: ['1', '3', '5'],
           unstable: ['2', '4', '6', '7'],
         },
         overTonicChord: true,
-        // No tune steps here: a tune ending on 5 (7-6-5) sounds unfinished, though 5 rests
-        // over the home chord, so "finished or not?" would teach the wrong answer.
-        detour: 'ton_is_tonic',
+        clearOfChord: true,
+        itemSteps: [
+          { items: ['1', '3', '4', '5', '7'], line: '1, 3 and 5 against 4 and 7' },
+          { items: ['1', '2', '3', '4', '5', '7'], line: 'every note but 6' },
+          { items: ['1', '2', '3', '4', '5', '6', '7'], line: 'all seven notes' },
+        ],
+        detour: 'ton_stable_unstable',
         unlockRequirement: 75,
         description: 'All seven notes of the key: which rest and which lean?',
         segmentId: 'tonality',
@@ -535,13 +545,13 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
         intro: [
           {
             idea: '3 and 5 rest too.',
-            purpose: "They're the other two notes of the home chord, so they blend with it just like 1 does. 4 and 6 sit between them and lean: 4 down to 3, 6 down to 5.",
-            expectation: 'Same question, now with all seven notes over the home chord.',
+            purpose: "They're the other two notes of the home chord, so they blend with it just like 1 does. The others lean: 4 down to 3, 6 down to 5, 2 down to 1, 7 up to 1.",
+            expectation: 'First 1, 3 and 5 against 4 and 7, the notes a half step from the chord. Then 2 joins in, then 6.',
           },
           {
             idea: '5 is stable, even though it can lead home.',
             purpose: 'In a chord progression 5 often moves to 1, but over the home chord it is part of the chord and sits still. Judge each note against the chord you hear.',
-            expectation: 'Tap stable or unstable.',
+            expectation: "Each note plays over the home chord: does it rest or lean? Miss one and you'll hear the difference.",
           },
         ],
       },
@@ -550,27 +560,37 @@ export const CURRICULUM_SEGMENTS: CurriculumSegment[] = [
         name: 'Is It the Tonic?',
         type: 'scale_degree',
         context: 'major',
+        // Every question plays chords that stop on V (I–IV–ii–V, as Find Home does, where
+        // learners sing home 96% right), then one note, in a new key each time: is it home?
+        // It used to play a scale every four questions and then lone notes, 1 of them in 7 the
+        // tonic, so always pressing "Not Tonic" passed and learners passed 33% (Dec 2026). Now
+        // the tonic comes up half the time (balanceGroups), a miss plays the way home, and the
+        // drone stays off (it holds the answer).
         items: ['1', '2', '3', '4', '5', '6', '7'],
         itemGroups: {
           tonic: ['1'],
           not_tonic: ['2', '3', '4', '5', '6', '7'],
         },
+        afterHalfCadence: true,
+        balanceGroups: true,
+        noDrone: true,
+        primerKind: 'none',
         unlockRequirement: 80,
-        description: 'After the scale, decide if the note is the tonic',
+        description: 'Chords that stop short of home, then a note: is it home?',
         segmentId: 'tonality',
         prerequisites: ['ton_stable_unstable'],
         maxQuestions: 12,
-        questionsPerKey: 4,
+        questionsPerKey: 1,
         intro: [
           {
             idea: 'One note in every key feels like home — the tonic.',
             purpose: "Stable notes (1, 3, 5) all rest, but only one is *the* home. Picking it out is the next-step refinement of stable/unstable hearing.",
-            expectation: "You'll hear the scale first, then a single note from it.",
+            expectation: "You'll hear a few chords that stop short of home, then a single note, in a new key each time.",
           },
           {
             idea: 'Your job: is that note home, or somewhere else?',
             purpose: "Honing this one decision — tonic or not — trains the most important anchor your inner ear will ever have.",
-            expectation: 'Tap tonic or not tonic.',
+            expectation: "Tap tonic or not tonic. Miss one and you'll hear the way home.",
           },
         ],
       },

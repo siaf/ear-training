@@ -10,7 +10,7 @@ import * as Sentry from '@sentry/react';
 import { openQuestionSounds, resetSounds, setSoundPhase, takeQuestionSounds } from './lib/soundLog';
 import { answerAfterSound, checkTrace, renderTrace, traceSounds, type MusicTables, type QuestionTrace } from './lib/questionTrace';
 import { clearTraces, queueTrace } from './lib/traceStore';
-import { stabilityAnswerLabel, stabilityPrompt } from './lib/stabilityRamp';
+import { degreePrompt, rampAnswerLabel, rampLength, stepItems } from './lib/stabilityRamp';
 import { nextRamp, startRamp, type StabilityRamp, type StabilityStep } from './lib/stabilityRamp';
 import { DEFAULT_DEGREE_NOTATION, formatDegreeText, type DegreeNotation } from './lib/degreeNotation';
 import { filterDiatonicItems } from './scaleContext';
@@ -24,6 +24,7 @@ import {
   loadMastery,
   saveMastery,
   recordAnswer as recordMasteryAnswer,
+  pickBalancedItem,
   pickItemWithDedupe,
   type MasteryMap,
 } from './lib/itemMastery';
@@ -238,7 +239,8 @@ function getLessonConfig(level: CurriculumLevel): LessonConfig {
   // so a single key block doesn't compound the repetition feel.
   const sizedQpK = effectiveItemCount <= 2 ? 3 : 5;
   const questionsPerKey = level.questionsPerKey ?? sizedQpK;
-  const keyHeard = resolvePrimerKind(level) !== 'none' || SELF_KEYED_TYPES.has(level.type);
+  // Is It the Tonic? plays chords that set the key on every question, with no primer.
+  const keyHeard = resolvePrimerKind(level) !== 'none' || SELF_KEYED_TYPES.has(level.type) || !!level.afterHalfCadence;
   return { establishTonality: true, keyHeard, maxQuestions, questionsPerKey };
 }
 
@@ -309,8 +311,7 @@ const MUSIC_TABLES: MusicTables = { intervals: INTERVALS, triads: TRIADS, sevent
 function traceOptionLabel(item: string, level: CurriculumLevel, q: Question, notation: DegreeNotation): string {
   const sung = sungAnswerLabel(item);
   if (sung) return sung;
-  if (level.itemGroups && q.rampStep) return stabilityAnswerLabel(item, q.rampStep);
-  if (level.itemGroups) return getDisplayName(item);
+  if (level.itemGroups) return rampAnswerLabel(level, item, q.rampStep, getDisplayName);
   if (level.type === 'scale_degree') return formatDegreeText(item, level.context, notation);
   return getDisplayName(item);
 }
@@ -603,17 +604,18 @@ export default function App() {
   }, [settings.synth, settings.playbackSpeed]);
 
   // Drone follows setting + current scale root. It pauses while the learner sings: the
-  // mic would hear the drone's steady tonic and credit it as their note.
+  // mic would hear the drone's steady tonic and credit it as their note. Lessons that ask
+  // for home (noDrone) never get it: it would be holding the answer.
   const singingNow = currentQuestion?.responseMode === 'sing';
   useEffect(() => {
-    if (route === 'practice' && settings.drone && !singingNow && !isVisualLevel(currentLevel)) {
+    if (route === 'practice' && settings.drone && !singingNow && !isVisualLevel(currentLevel) && !currentLevel.noDrone) {
       audioEngine.toggleDrone(currentScaleRoot, true);
       return () => {
         audioEngine.toggleDrone(currentScaleRoot, false);
       };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route, settings.drone, currentScaleRoot, singingNow, currentLevel.type]);
+  }, [route, settings.drone, currentScaleRoot, singingNow, currentLevel.type, currentLevel.noDrone]);
 
   // Unlock all lessons (Ctrl/Cmd + K): local dev, or the owner signed in online.
   useEffect(() => {
@@ -723,7 +725,8 @@ export default function App() {
       setRoute('practice');
       cancelStreakReminder().catch(() => {});
       const level = CURRICULUM.find((l) => l.id === levelId);
-      rampRef.current = level?.stabilityRamp ? startRamp(3) : level?.brokenFirst ? startRamp(2) : null;
+      const steps = level ? rampLength(level) : null;
+      rampRef.current = steps ? startRamp(steps) : null;
       resetSounds();
       traceSessionRef.current = '';
       traceIndexRef.current = 0;
@@ -928,9 +931,9 @@ export default function App() {
       mode: reviewSessionRef.current ? 'review' : interleaveSessionRef.current?.kind ?? 'lesson',
       index: open.index,
       key,
-      step: q.rampStep ? { at: q.rampStep, of: level.stabilityRamp ? 3 : 2, ...(q.rampMove ? { moved: q.rampMove } : {}) } : null,
+      step: q.rampStep ? { at: q.rampStep, of: rampLength(level) ?? 3, ...(q.rampMove ? { moved: q.rampMove } : {}) } : null,
       asked: {
-        prompt: q.visual?.prompt ?? (q.rampStep && level.stabilityRamp ? stabilityPrompt(q.rampStep) : q.responseMode === 'sing' ? 'Sing the note back' : 'What did you hear?'),
+        prompt: q.visual?.prompt ?? (q.type === 'scale_degree' ? degreePrompt(level, q.rampStep) : null) ?? (q.responseMode === 'sing' ? 'Sing the note back' : 'What did you hear?'),
         options: options.map(label),
         item: q.itemType,
         root: q.rootNote,
@@ -1017,7 +1020,7 @@ export default function App() {
         ? is.queue[is.cursor].item
         : null;
     // Lessons in steps ask at the learner's current step; reviews and mixed practice ask the last one.
-    if ((level.stabilityRamp || level.brokenFirst) && rampRef.current && !rs && !is) {
+    if (rampLength(level) && rampRef.current && !rs && !is) {
       rampStep = rampRef.current.step;
       rampMove = rampMoveRef.current ?? undefined;
       rampMoveRef.current = null;
@@ -1071,12 +1074,24 @@ export default function App() {
     }
 
     if (level.type === 'scale_degree') {
-      const randomDegree = pickItem(level.items);
+      // Lessons that add notes step by step ask only the current step's (itemSteps). Lessons
+      // that balance their answers pick the answer first, then a note for it, so "Not Tonic"
+      // (six notes of seven) is asked no more often than "Tonic".
+      const items = stepItems(level, rampStep);
+      const randomDegree = forcedItem === null && level.balanceGroups && level.itemGroups
+        ? pickBalancedItem(level.id, Object.values(level.itemGroups), recentItemTypesRef.current, masteryRef.current, seenThisSessionRef.current)
+        : pickItem(items);
       itemType = randomDegree;
       correctAnswer = resolveGroupedAnswer(randomDegree, level.itemGroups);
       rootNote = currentScaleRoot;
       try {
-        playedNotes = await audioEngine.playScaleDegree(currentScaleRoot, parseInt(randomDegree) - 1, level.context!, { overTonicChord: level.overTonicChord, stabilityStep: rampStep });
+        playedNotes = await audioEngine.playScaleDegree(currentScaleRoot, parseInt(randomDegree) - 1, level.context!, {
+          overTonicChord: level.overTonicChord,
+          // Only Stable or Unstable's steps change how the note is played; the others change which notes.
+          stabilityStep: level.stabilityRamp ? rampStep : undefined,
+          clearOfChord: level.clearOfChord,
+          afterHalfCadence: level.afterHalfCadence,
+        });
       } catch (err) {
         console.error('playScaleDegree error:', err);
       }
@@ -1352,6 +1367,8 @@ export default function App() {
       timestamp: Date.now(),
       context: level.context,
       overTonicChord: level.overTonicChord,
+      clearOfChord: level.clearOfChord,
+      afterHalfCadence: level.afterHalfCadence,
       ...(rampStep ? { rampStep, rampMove } : {}),
       intervalDirection: level.intervalDirection,
       intervalPresentation: level.intervalPresentation,
@@ -1652,7 +1669,12 @@ export default function App() {
           await audioEngine.playMelody(currentQuestion.rootNote, currentQuestion.melodySteps ?? [], currentQuestion.melodyScale ?? 'major');
           break;
         case 'scale_degree':
-          await audioEngine.playScaleDegree(currentQuestion.rootNote, parseInt(currentQuestion.itemType) - 1, currentQuestion.context!, { overTonicChord: currentQuestion.overTonicChord, stabilityStep: currentQuestion.rampStep });
+          await audioEngine.playScaleDegree(currentQuestion.rootNote, parseInt(currentQuestion.itemType) - 1, currentQuestion.context!, {
+            overTonicChord: currentQuestion.overTonicChord,
+            stabilityStep: currentLevel.stabilityRamp ? currentQuestion.rampStep : undefined,
+            clearOfChord: currentQuestion.clearOfChord,
+            afterHalfCadence: currentQuestion.afterHalfCadence,
+          });
           break;
         case 'interval':
           await audioEngine.playInterval(
@@ -1778,7 +1800,8 @@ export default function App() {
     if (sound.kind === 'interval') {
       return audioEngine.playInterval(q.rootNote, sound.item as keyof typeof INTERVALS, q.intervalDirection || 'ascending', q.intervalPresentation || 'melodic', { broken: q.rampStep === 1 && q.intervalPresentation === 'harmonic' });
     }
-    return audioEngine.playDegreeResolution(q.rootNote, parseInt(q.itemType, 10), q.context === 'natural_minor' ? 'natural_minor' : 'major');
+    if (sound.kind === 'home') return audioEngine.playWayHome(q.rootNote, parseInt(q.itemType, 10));
+    return audioEngine.playDegreeResolution(q.rootNote, parseInt(q.itemType, 10), q.context === 'natural_minor' ? 'natural_minor' : 'major', { clear: q.clearOfChord });
   };
 
   /** Plays a wrong answer's sounds once, one after another, after the buzz. */
@@ -2200,10 +2223,11 @@ export default function App() {
           canUnlock={passedHere}
           needsLastStep={needsLastStep && rampResult ? {
             step: rampResult.last,
-            what: currentLevel.brokenFirst ? 'both notes together' : 'the note over the home chord',
+            what: currentLevel.brokenFirst ? 'both notes together' : currentLevel.itemSteps?.[currentLevel.itemSteps.length - 1]?.line ?? 'the note over the home chord',
           } : null}
           detour={detourLevel && {
             level: detourLevel,
+            back: completedLevels.includes(detourLevel.id),
             onStart: () => {
               phCapture('detour_clicked', { level_id: currentLevel.id, to: detourLevel.id, accuracy: stats.accuracy });
               signInFirst(() => { void startSession(detourLevel.id); }, 'detour');

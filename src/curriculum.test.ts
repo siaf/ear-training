@@ -152,6 +152,50 @@ describe('lesson fixes', () => {
     expect(oneAnswer.map((l) => l.id)).toEqual([]);
   });
 
+  it('never lets one answer, pressed every time, pass a lesson', () => {
+    // Is It the Tonic? asked the tonic 1 time in 7, so "Not Tonic" every time scored 86% (Dec 2026).
+    const passable = CURRICULUM.filter((l) => l.itemGroups).filter((l) => {
+      const groups = Object.values(l.itemGroups!);
+      const asked = l.itemSteps?.[l.itemSteps.length - 1]?.items ?? l.items;
+      const share = l.balanceGroups
+        ? 1 / groups.length
+        : Math.max(...groups.map((g) => g.filter((i) => asked.includes(i)).length)) / asked.length;
+      return share * 100 >= l.unlockRequirement;
+    });
+    expect(passable.map((l) => l.id)).toEqual([]);
+  });
+
+  it('adds notes step by step in lessons taught that way, ending on all of them', () => {
+    for (const l of CURRICULUM.filter((x) => x.itemSteps)) {
+      const steps = l.itemSteps!;
+      expect([2, 3], l.id).toContain(steps.length);
+      expect(steps.slice(-1)[0]!.items.slice().sort(), l.id).toEqual(l.items.slice().sort());
+      for (let i = 1; i < steps.length; i++) {
+        expect(steps[i].items.length, l.id).toBeGreaterThan(steps[i - 1].items.length);
+        for (const item of steps[i - 1].items) expect(steps[i].items, l.id).toContain(item);
+      }
+      // Each step can be answered both ways.
+      for (const step of steps) {
+        for (const members of Object.values(l.itemGroups!)) expect(step.items.some((i) => members.includes(i)), l.id).toBe(true);
+      }
+    }
+  });
+
+  it('teaches All Seven Notes from the semitone neighbours up, and sends a stuck learner back to the stepped lesson', () => {
+    const all = level('ton_stable_unstable_all');
+    expect(all.itemSteps!.map((s) => s.items.slice().sort().join(''))).toEqual(['13457', '123457', '1234567']);
+    expect(all.clearOfChord).toBe(true);
+    expect(all.detour).toBe('ton_stable_unstable');
+    expect(all.prerequisites).toContain('ton_stable_unstable');
+  });
+
+  it('sets the key before every Is It the Tonic? note, and keeps the drone out of it', () => {
+    const tonic = level('ton_is_tonic');
+    expect(tonic.afterHalfCadence).toBe(true);
+    expect(tonic.balanceGroups).toBe(true);
+    expect(tonic.noDrone).toBe(true);
+  });
+
   it('teaches the octave before the mixed-interval lessons ask it', () => {
     const taughtBefore = TEACHING_ORDER.slice(0, TEACHING_ORDER.indexOf('int_all_harmonic'))
       .map((id) => level(id))

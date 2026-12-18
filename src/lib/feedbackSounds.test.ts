@@ -49,6 +49,10 @@ describe('stable and unstable notes', () => {
     expect(stabilityExplanation(4, String)).toBe('That was 4. It leans down to 3.');
     expect(stabilityExplanation(5, String)).toMatch(/rests/);
   });
+
+  it('says 5 rests over the home chord even though it can lead home', () => {
+    expect(stabilityExplanation(5, String)).toBe('That was 5. Over the home chord it rests, even though it can lead home.');
+  });
 });
 
 describe('sounds after a wrong answer', () => {
@@ -70,5 +74,23 @@ describe('sounds after a wrong answer', () => {
     const plan = feedbackPlan({ ...note, overTonicChord: true }, 'stable', opts)!;
     expect(plan.sounds).toEqual([{ kind: 'resolve', label: 'hear it resolve' }]);
     expect(plan.explain).toBe('That was 7. It leans up to 1.');
+  });
+
+  it('plays the note that leans onto a stable note, instead of the question again', () => {
+    const note = q({ type: 'scale_degree', itemType: '5', correctAnswer: 'stable', context: 'major', overTonicChord: true });
+    expect(feedbackPlan(note, 'unstable', opts)!.sounds).toEqual([{ kind: 'resolve', label: 'hear 6 lean onto 5' }]);
+    expect(feedbackPlan({ ...note, itemType: '1' }, 'unstable', opts)!.sounds).toEqual([{ kind: 'resolve', label: 'hear 7 lean onto 1' }]);
+  });
+
+  it('walks a note home after a miss in Is It the Tonic?, and says why', () => {
+    const note = q({ type: 'scale_degree', itemType: '2', correctAnswer: 'not_tonic', context: 'major', afterHalfCadence: true });
+    expect(feedbackPlan(note, 'tonic', opts)).toEqual({
+      sounds: [{ kind: 'home', label: 'hear the way home' }],
+      explain: 'That was 2, not home. Hear it step home to 1.',
+    });
+    expect(feedbackPlan({ ...note, itemType: '5' }, 'tonic', opts)!.explain).toBe('That was 5. It rests in the home chord, but home is 1.');
+    const home = feedbackPlan({ ...note, itemType: '1', correctAnswer: 'tonic' }, 'not_tonic', opts)!;
+    expect(home.sounds).toEqual([{ kind: 'home', label: 'hear it land' }]);
+    expect(home.explain).toMatch(/home/);
   });
 });

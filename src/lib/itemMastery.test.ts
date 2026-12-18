@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import {
   recordAnswer,
   getItemWeight,
+  pickBalancedItem,
   pickItemWithDedupe,
   weightedRandomIndex,
   type MasteryMap,
@@ -130,5 +131,29 @@ describe('pickItemWithDedupe', () => {
 
   it('returns the only item when items.length === 1', () => {
     expect(pickItemWithDedupe('lvl', ['only'], [], {}, new Set())).toBe('only');
+  });
+});
+
+describe('pickBalancedItem', () => {
+  const groups = [['1'], ['2', '3', '4', '5', '6', '7']];
+
+  it('asks each answer about equally often, however many notes it has', () => {
+    let tonic = 0;
+    const recent: string[] = [];
+    for (let i = 0; i < 4000; i++) {
+      const item = pickBalancedItem('ton_is_tonic', groups, recent, {}, new Set());
+      if (item === '1') tonic++;
+      recent.push(item);
+      if (recent.length > 3) recent.shift();
+    }
+    expect(tonic / 4000).toBeGreaterThan(0.45);
+    expect(tonic / 4000).toBeLessThan(0.55);
+  });
+
+  it('can ask the same answer again straight away, so the last one says nothing about the next', () => {
+    expect(pickBalancedItem('ton_is_tonic', groups, ['1'], {}, new Set(), () => 0)).toBe('1');
+    const notTonic = pickBalancedItem('ton_is_tonic', groups, ['5'], {}, new Set(), () => 0.99);
+    expect(notTonic).not.toBe('1');
+    expect(notTonic).not.toBe('5'); // within an answer, still no note twice in a row
   });
 });
