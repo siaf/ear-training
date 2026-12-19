@@ -41,6 +41,17 @@ export function recordSound(e: Omit<SoundEvent, 'phase'>): void {
   bucket.push({ ...e, phase });
 }
 
+/**
+ * The engine cut its sound at audio-clock `at` (AudioEngine.cutPlayback, when the learner
+ * moves on): notes that hadn't started never sounded, and ones still sounding stopped there.
+ * `carriesOn`: instruments the cut leaves alone (the drone, the rhythm drums).
+ */
+export function recordCut(at: number, carriesOn: (instrument: string) => boolean): void {
+  current = current
+    .filter((e) => carriesOn(e.instrument) || e.at < at)
+    .map((e) => (!carriesOn(e.instrument) && (e.dur === null || e.at + e.dur > at) ? { ...e, dur: Math.max(0, at - e.at) } : e));
+}
+
 /** A new question starts: it takes the primer played just before it. */
 export function openQuestionSounds(): void {
   current = next;

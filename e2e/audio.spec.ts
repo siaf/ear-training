@@ -115,3 +115,66 @@ test('the mic waits for a piano note to stop ringing, not just for it to end', a
   expect(state.ringing).toEqual({ playing: false, micBlocked: true });
   expect(state.later).toBe(false);
 });
+
+// "Next" or a tap on another sound after a wrong answer cuts what's playing (cutPlayback):
+// the notes sounding fade, and notes already handed to the instrument for later never start.
+// A synth (PolySynth) keeps those on timers of Tone's own that releaseAll doesn't reach, so
+// they used to play over the next question; a sampler's start silent and are stopped.
+for (const instrument of ['sine', 'piano'] as const) {
+  test(`a cut silences the note sounding and the one queued after it (${instrument})`, async ({ page }) => {
+    // A level meter on everything going to the speakers (the fixture then mutes it).
+    await page.addInitScript(() => {
+      const w = window as unknown as { __meter?: AnalyserNode };
+      const connect = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => unknown;
+      AudioNode.prototype.connect = function (this: AudioNode, target: unknown, ...rest: unknown[]) {
+        if (target instanceof AudioDestinationNode && this !== w.__meter) {
+          if (!w.__meter) {
+            w.__meter = target.context.createAnalyser();
+            w.__meter.fftSize = 2048;
+            connect.call(w.__meter, target);
+          }
+          connect.call(this, w.__meter);
+        }
+        return connect.call(this, target, ...rest);
+      } as typeof AudioNode.prototype.connect;
+    });
+    await openEngine(page);
+    await page.evaluate(async (type) => {
+      const { audioEngine } = await import('/src/audioEngine.ts');
+      audioEngine.setSynthType(type);
+    }, instrument);
+    if (instrument === 'piano') {
+      // Wait for the samples, so the piano plays rather than the synth standing in for it.
+      await expect.poll(async () => {
+        await page.evaluate(async () => { (await import('/src/audioEngine.ts')).audioEngine.playNote('C4', 0.05); });
+        return (await sounds(page)).sample;
+      }).toBeGreaterThan(0);
+    }
+    await page.waitForTimeout(2500); // quiet
+    const r = await page.evaluate(async () => {
+      const { audioEngine } = await import('/src/audioEngine.ts');
+      const w = window as unknown as { __meter: AnalyserNode; __sounds: { synth: number; sample: number } };
+      const buf = new Float32Array(w.__meter.fftSize);
+      const levels: { t: number; peak: number }[] = [];
+      const id = window.setInterval(() => {
+        w.__meter.getFloatTimeDomainData(buf);
+        levels.push({ t: performance.now(), peak: Math.max(...buf.map(Math.abs)) });
+      }, 15);
+      await audioEngine.playInterval('C', 'perfect_5th', 'ascending', 'melodic'); // the 5th 0.5 s after C
+      await new Promise((r) => setTimeout(r, 250));
+      const cutAt = performance.now();
+      audioEngine.cutPlayback();
+      const count = () => w.__sounds.synth + w.__sounds.sample;
+      const atCut = count();
+      await new Promise((r) => setTimeout(r, 1300));
+      window.clearInterval(id);
+      const peak = (from: number, to: number) => Math.max(0, ...levels.filter((l) => l.t >= cutAt + from && l.t < cutAt + to).map((l) => l.peak));
+      // Before the cut, C sounding; from 0.3 s after it (look-ahead, fade and the meter's
+      // 46 ms window), nothing: the 5th was due at 0.25 s and C would ring on for 2 s.
+      return { before: peak(-200, 0), after: peak(300, 1300), laterStarts: count() - atCut };
+    });
+    expect(r.before).toBeGreaterThan(0.02);
+    expect(r.after).toBeLessThan(0.002);
+    expect(r.laterStarts).toBe(0);
+  });
+}

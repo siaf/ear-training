@@ -1805,17 +1805,24 @@ export default function App() {
 
   // After a wrong answer: hear the difference, not just read it (src/lib/feedbackSounds.ts).
   // Each sound starts after the one before it has finished (the engine says how long each
-  // lasts), on timers, so "next" or a tap on a sound button cuts the rest short. A tap while
-  // one is still sounding waits for it, so two never sound over each other.
+  // lasts), on timers. "Next", leaving, or a tap on a sound button stops them: the timers for
+  // sounds not yet started, and the engine cuts the one sounding (cutPlayback), so the next
+  // question and the tapped sound start straight away. Until 2026-12-18 notes already handed
+  // to the engine couldn't be stopped, so the next question waited for them.
   const feedbackSoundTimersRef = useRef<number[]>([]);
   const feedbackRunRef = useRef(0);
-  const feedbackBusyUntilRef = useRef(0);
+  // Until when feedback may still be sounding (performance.now() time); Infinity while queued.
+  const feedbackUntilRef = useRef(0);
   const cancelFeedbackSounds = useCallback(() => {
     for (const t of feedbackSoundTimersRef.current) window.clearTimeout(t);
     feedbackSoundTimersRef.current = [];
     feedbackRunRef.current += 1;
+    const sounding = performance.now() < feedbackUntilRef.current;
+    feedbackUntilRef.current = 0;
+    if (sounding) audioEngine.cutPlayback();
+    return sounding;
   }, []);
-  useEffect(() => cancelFeedbackSounds, [cancelFeedbackSounds]);
+  useEffect(() => () => { cancelFeedbackSounds(); }, [cancelFeedbackSounds]);
 
   const planFeedback = (q: Question, answer: string | null) =>
     feedbackPlan(q, answer, {
@@ -1853,20 +1860,29 @@ export default function App() {
 
   /** Plays `sounds` one after another, the first after `delayMs`. */
   const playFeedbackSounds = (q: Question, sounds: FeedbackSound[], delayMs: number) => {
-    cancelFeedbackSounds();
+    // A sound cut short fades for a moment; start after it rather than over it.
+    const wait = cancelFeedbackSounds() ? Math.max(delayMs, 120) : delayMs;
     const run = feedbackRunRef.current;
     const gapSec = 0.4 / (settings.playbackSpeed || 1);
+    feedbackUntilRef.current = Number.POSITIVE_INFINITY;
     const playFrom = (i: number) => {
       if (run !== feedbackRunRef.current || i >= sounds.length) return;
       playFeedbackSound(q, sounds[i])
         .then((sec) => {
-          feedbackBusyUntilRef.current = performance.now() + sec * 1000;
-          if (run !== feedbackRunRef.current || i + 1 >= sounds.length) return;
+          if (run !== feedbackRunRef.current) return;
+          if (i + 1 >= sounds.length) {
+            // The last one: it may ring on for its instrument's release after it ends.
+            feedbackUntilRef.current = performance.now() + (sec + 2) * 1000;
+            return;
+          }
           feedbackSoundTimersRef.current.push(window.setTimeout(() => playFrom(i + 1), (sec + gapSec) * 1000));
         })
-        .catch((err) => console.warn('feedback sound', err));
+        .catch((err) => {
+          console.warn('feedback sound', err);
+          if (run === feedbackRunRef.current) feedbackUntilRef.current = 0;
+        });
     };
-    feedbackSoundTimersRef.current.push(window.setTimeout(() => playFrom(0), delayMs));
+    feedbackSoundTimersRef.current.push(window.setTimeout(() => playFrom(0), wait));
   };
 
   /** Plays a wrong answer's sounds once, one after another, after the buzz. */
@@ -2228,9 +2244,8 @@ export default function App() {
         feedbackSounds={feedback?.sounds}
         feedbackExplain={feedback?.explain}
         onPlayFeedbackSound={(sound) => {
-          // After the sound still playing, if any: tapping used to start one over the other.
-          const wait = feedbackBusyUntilRef.current - performance.now();
-          if (currentQuestion) playFeedbackSounds(currentQuestion, [sound], wait > 0 ? wait + 150 : 0);
+          // Stops whatever feedback is sounding, then plays this one.
+          if (currentQuestion) playFeedbackSounds(currentQuestion, [sound], 0);
         }}
         onAnswer={handleAnswer}
         onPick={handlePick}

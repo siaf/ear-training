@@ -6,7 +6,7 @@ import { voiceLead } from './lib/voiceLeading';
 import { resolutionDegree } from './lib/stability';
 import { clearPlacedSemitones, neighbourSemitones, placedSemitones, resolutionSemitones, tuneSemitones, walkHomeSemitones, type StabilityStep } from './lib/stabilityRamp';
 import { audioSessionForListening, audioSessionForPlayback } from './lib/audioSession';
-import { recordSound } from './lib/soundLog';
+import { recordCut, recordSound } from './lib/soundLog';
 
 // Note frequencies and intervals
 export const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -187,6 +187,87 @@ function noteNames(notes: unknown): string[] {
   const list = Array.isArray(notes) ? notes : [notes];
   return list.map((n) => (typeof n === 'number' ? `${Math.round(n)}Hz` : String(n)));
 }
+// Bumped by AudioEngine.cutPlayback: a note a PolySynth queued before the cut never starts.
+let cutGeneration = 0;
+
+/**
+ * Lets AudioEngine.cutPlayback stop an instrument's notes, including ones handed over for later.
+ * A PolySynth keeps a later note on a timer of Tone's own (PolySynth._scheduleEvent), which
+ * releaseAll can't reach: the timer now drops its note if the engine has cut since it was set.
+ * A Sampler forgets a note's sound as soon as it's given a length (triggerAttackRelease), so
+ * releaseAll can't reach those either: it now keeps them in `__sounding` until they end.
+ */
+type CuttableSource = { fadeOut: unknown; stop(time?: number): unknown; onended: (s: unknown) => void };
+function makeCuttable(inst: unknown): void {
+  if (inst instanceof Tone.Sampler) {
+    const sampler = inst as unknown as {
+      triggerAttack: (...a: unknown[]) => unknown;
+      _activeSources?: Map<number, CuttableSource[]>;
+      __sounding?: Set<CuttableSource>;
+    };
+    const sounding = new Set<CuttableSource>();
+    sampler.__sounding = sounding;
+    const attack = sampler.triggerAttack.bind(inst);
+    sampler.triggerAttack = (...args: unknown[]) => {
+      const out = attack(...args);
+      sampler._activeSources?.forEach((list) => list.forEach((src) => {
+        if (sounding.has(src)) return;
+        sounding.add(src);
+        const ended = src.onended;
+        src.onended = (s) => { sounding.delete(src); ended?.(s); };
+      }));
+      return out;
+    };
+    return;
+  }
+  const p = inst as {
+    _scheduleEvent?: (type: string, notes: unknown, time: number, velocity?: number) => void;
+    now?: () => number;
+    disposed?: boolean;
+    context?: { setTimeout(fn: () => void, sec: number): number };
+  };
+  if (typeof p._scheduleEvent !== 'function' || typeof p.now !== 'function' || !p.context) return;
+  const run = p._scheduleEvent.bind(inst);
+  const later = p.context.setTimeout.bind(p.context);
+  const schedule = (type: string, notes: unknown, time: number, velocity?: number): void => {
+    const wait = time - p.now!();
+    if (wait <= 0) { run(type, notes, time, velocity); return; }
+    const gen = cutGeneration;
+    later(() => {
+      if (!p.disposed && gen === cutGeneration) schedule(type, notes, time, velocity);
+    }, wait);
+  };
+  p._scheduleEvent = schedule;
+}
+
+const CUT_FADE_SEC = 0.05;
+// Instruments cutPlayback leaves alone, by their names in tapInstrument.
+const CARRIES_ON = new Set(['drone', 'sing guide tone', 'drum', 'drum (accent)', 'click']);
+
+/** Releases every note of a PolySynth or Sampler at `at`, over CUT_FADE_SEC. */
+function fadeOut(inst: unknown, at: number): void {
+  if (!inst) return;
+  if (inst instanceof Tone.Sampler) {
+    // Each note is a buffer source that fades over the sampler's release (up to a second);
+    // shorten that first. A note due later fades before it starts, so it's never heard.
+    const sounding = (inst as unknown as { __sounding?: Set<CuttableSource> }).__sounding;
+    for (const src of sounding ?? []) {
+      src.fadeOut = CUT_FADE_SEC;
+      src.stop(at);
+    }
+    sounding?.clear();
+    inst.releaseAll(at);
+    return;
+  }
+  if (inst instanceof Tone.PolySynth) {
+    // The envelope reads its release when the release starts, so put it back straight after.
+    const release = (inst.get() as { envelope?: { release?: unknown } }).envelope?.release;
+    inst.set({ envelope: { release: CUT_FADE_SEC } } as never);
+    inst.releaseAll(at);
+    if (release !== undefined) inst.set({ envelope: { release } } as never);
+  }
+}
+
 function tapInstrument<T>(inst: T, instrument: string): T {
   const i = inst as unknown as {
     __traced?: boolean;
@@ -195,6 +276,7 @@ function tapInstrument<T>(inst: T, instrument: string): T {
   };
   if (!i || i.__traced) return inst;
   i.__traced = true;
+  makeCuttable(inst);
   const now = () => { try { return Tone.now(); } catch { return 0; } };
   // Tone's triggerAttackRelease starts the note through triggerAttack: record it once.
   let inside = false;
@@ -476,6 +558,33 @@ class AudioEngine {
 
   getIsPlaying(): boolean {
     return this.isPlaying;
+  }
+
+  /**
+   * Silences the instruments now, without a click: what's sounding fades out in CUT_FADE_SEC
+   * and nothing queued starts. "Next" after a wrong answer used to wait for the sounds after
+   * it to finish, since notes already handed to Tone couldn't be stopped. The drone and the
+   * rhythm drums carry on. Returns the audio-clock time the cut takes effect.
+   */
+  cutPlayback(): number {
+    cutGeneration += 1;
+    let at = 0;
+    try { at = Tone.now(); } catch { return 0; }
+    // Tone.now() is ahead of the speakers by the look-ahead, so every note a synth has already
+    // started has begun by `at`: a release before its attack would leave it held on.
+    const instruments = new Set<unknown>([
+      this.voice, this.fallbackVoice, ...this.samplerCache.values(),
+      this.acousticSynth, this.harmonicSynth, this.feedbackSynth,
+    ]);
+    for (const inst of instruments) {
+      try { fadeOut(inst, at); } catch (err) { console.warn('[audio] cut', err); }
+    }
+    this.isPlaying = false;
+    const quiet = performance.now() + Math.max(0, at - Tone.immediate() + CUT_FADE_SEC) * 1000 + 30;
+    this.playbackEndsAt = Math.min(this.playbackEndsAt, quiet);
+    this.micQuietAt = Math.min(this.micQuietAt, quiet);
+    recordCut(at, (instrument) => CARRIES_ON.has(instrument));
+    return at;
   }
 
   private getNoteFromSemitones(rootNote: string, semitones: number): string {

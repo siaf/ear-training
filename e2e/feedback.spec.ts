@@ -420,34 +420,69 @@ for (const c of FEEDBACK_CASES) {
   });
 }
 
-// A tap on a "hear" button while a sound is still playing waits for it: the two used to
-// sound over each other (a major and a minor 3rd 0.2 s apart in learners' traces).
-test('a sound tapped during the automatic comparison waits for the one playing', async ({ page }) => {
-  test.setTimeout(60_000);
+// "Next", or a tap on a "hear" button, stops the comparison playing: the notes sounding fade
+// and the ones queued never start (AudioEngine.cutPlayback). Until 2026-12-18 they couldn't be
+// stopped once handed to the engine, so a tap waited for the sound playing and "next" waited
+// up to 2.5 s for the next question.
+const INTERVAL_LESSON = ['/?start=int_melodic_4ths_5ths_asc', ['found_higher_lower', 'found_same_diff', 'found_beating', 'found_consonance', 'int_harmonic_5ths_octaves', 'int_harmonic_4ths_5ths']] as const;
+
+/**
+ * Misses the first question, then runs `act` in the page the moment the right interval's first
+ * note starts (its second follows 0.5 s later; from the test's side a click can take longer).
+ * Returns the question, how many sounds had started just before `act`, and when (page clock).
+ */
+async function missThenAtFirstNote(page: Page, act: 'tap yours' | 'next'): Promise<{ q: Asked & { id: string }; before: number; at: number }> {
   await page.addInitScript(() => { (window as unknown as { __fifthsEvents: unknown[] }).__fifthsEvents = []; });
-  await openApp(page, '/?start=int_melodic_4ths_5ths_asc', ['found_higher_lower', 'found_same_diff', 'found_beating', 'found_consonance', 'int_harmonic_5ths_octaves', 'int_harmonic_4ths_5ths']);
+  await openApp(page, INTERVAL_LESSON[0], [...INTERVAL_LESSON[1]]);
   await pastIntro(page);
   await expect(page.getByLabel('Replay')).toBeEnabled({ timeout: 30_000 });
-  const q = (await shown(page)) as unknown as Asked;
+  const q = (await shown(page)) as unknown as Asked & { id: string };
   const wrong = q.options.find((o) => o !== q.correct)!;
   await page.keyboard.press(String(q.options.indexOf(wrong) + 1));
-  await page.keyboard.press('Enter');
+  // Answer from inside the page, then watch for the first sound due 0.5 s or more after it:
+  // the comparison (the wrong-answer sound comes first). A synth note is handed over about
+  // 0.1 s before it sounds, so this acts well before the second note is.
+  const { before, at } = await page.evaluate((act) => new Promise<{ before: number; at: number }>((resolve) => {
+    const w = window as unknown as { __sounds: { synth: number; sample: number }; __soundTimes: number[] };
+    const from = w.__soundTimes.length;
+    const answeredAt = performance.now();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const id = window.setInterval(() => {
+      if (!w.__soundTimes.slice(from).some((t) => t >= answeredAt + 500)) return;
+      window.clearInterval(id);
+      const now = w.__sounds.synth + w.__sounds.sample;
+      if (act === 'next') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      else [...document.querySelectorAll('button')].find((b) => /yours$/.test((b.getAttribute('aria-label') ?? b.textContent ?? '').trim()))!.click();
+      resolve({ before: now, at: performance.now() });
+    }, 2);
+  }), act);
+  return { q, before, at };
+}
 
-  // While the right interval plays (from 0.6 s after the answer, for 2.5 s), ask for yours.
-  const yours = page.getByRole('button', { name: /yours$/ });
-  await expect(yours).toBeVisible();
-  await page.waitForTimeout(1200);
-  await yours.click();
-  await page.waitForTimeout(4000);
-  await page.keyboard.press('Enter');
+test('a sound tapped during the comparison plays at once, and the rest of the one playing never does', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { before } = await missThenAtFirstNote(page, 'tap yours');
+  await page.waitForTimeout(2000);
+  const after = await sounds(page);
+  // Yours, both notes, straight away (the cut itself is tested in audio.spec.ts).
+  expect(after.synth + after.sample - before).toBe(2);
+  expect(after.sample).toBeGreaterThan(0);
+});
+
+test('"next" after a miss starts the next question straight away, and the trace keeps only what was heard', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { q, at } = await missThenAtFirstNote(page, 'next');
+  await expect.poll(async () => ((await shown(page)) as unknown as { id: string } | null)?.id ?? q.id, { intervals: [20], timeout: 5_000 }).not.toBe(q.id);
+  const waited = (await page.evaluate(() => performance.now())) - at;
+  expect(waited).toBeLessThan(1200); // it waited 2–3 s for the right interval to finish
 
   type Ev = { event: string; trace: { heard: (Heard & { t: number; dur: number })[] } };
   const traceOf = async () => (await page.evaluate(() => (window as unknown as { __fifthsEvents: Ev[] }).__fifthsEvents))
     .find((e) => e.event === 'question_trace');
   await expect.poll(async () => !!(await traceOf()), { timeout: 30_000 }).toBe(true);
-  const after = (await traceOf())!.trace.heard.filter((h) => h.phase === 'feedback' && h.instrument !== 'chime');
-  // The right interval's two notes, then yours: its first note only once the right one has finished.
-  expect(after.length).toBe(4);
-  const rightEnds = Math.max(after[0].t + after[0].dur, after[1].t + after[1].dur);
-  expect(after[2].t).toBeGreaterThanOrEqual(rightEnds - 0.05);
+  const heard = (await traceOf())!.trace.heard.filter((h) => h.phase === 'feedback' && h.instrument !== 'chime');
+  // At most the right interval's first note, cut short (or not at all, if the cut came before
+  // it sounded); never its second.
+  expect(heard.length).toBeLessThanOrEqual(1);
+  for (const h of heard) expect(h.dur).toBeLessThan(0.6);
 });
