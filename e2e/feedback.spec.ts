@@ -486,3 +486,43 @@ test('"next" after a miss starts the next question straight away, and the trace 
   expect(heard.length).toBeLessThanOrEqual(1);
   for (const h of heard) expect(h.dur).toBeLessThan(0.6);
 });
+
+// The last question used to end the lesson the moment it was answered: a last miss showed and
+// played nothing, and the Enter meant as "next" landed on the results screen (Dec 2026).
+test('a missed last question shows and plays its feedback, and "next" then opens the results', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await openApp(page, '/?start=int_harmonic_5ths_octaves', ['found_higher_lower', 'found_same_diff', 'found_beating', 'found_consonance']);
+  await pastIntro(page);
+
+  const counter = page.getByText(/^\d+\/\d+$/);
+  await expect(counter).toBeVisible({ timeout: 20_000 });
+  const total = Number((await counter.textContent())!.split('/')[1]);
+  const idNow = async () => ((await shown(page)) as unknown as { id: string } | null)?.id ?? null;
+  let lastId: string | null = null;
+  const nextQuestion = async () => {
+    await expect.poll(idNow, { timeout: 30_000 }).not.toBe(lastId);
+    await expect(page.getByLabel('Replay')).toBeEnabled({ timeout: 30_000 });
+    lastId = await idNow();
+    return (await shown(page)) as unknown as Asked;
+  };
+  for (let n = 1; n < total; n++) {
+    const q = await nextQuestion();
+    await page.keyboard.press(String(q.options.indexOf(q.correct) + 1));
+    await page.keyboard.press('Enter');
+    await expect(counter).toHaveText(`${n}/${total}`);
+  }
+
+  const q = await nextQuestion();
+  const before = await started(page);
+  await page.keyboard.press(String(q.options.indexOf(q.options.find((o) => o !== q.correct)!) + 1));
+  await page.keyboard.press('Enter');
+  await expect(counter).toHaveText(`${total}/${total}`);
+  await expect(page.getByRole('button', { name: /hear Perfect 5th/ })).toBeVisible();
+  await expect.poll(() => started(page)).toBeGreaterThan(before + 1); // the buzz, then the comparison
+  await page.waitForTimeout(1000);
+  await expect(page).toHaveURL(/practice/);
+
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/results/);
+});

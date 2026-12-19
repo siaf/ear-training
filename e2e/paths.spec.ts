@@ -49,7 +49,7 @@ test('a reading lesson can be finished by reading the staff', async ({ page }) =
     expect(p % 2).toBe(0); // a lines-only lesson
     const letter = LETTERS[noteAtPosition(p, clef).letter];
     await page.getByRole('button', { name: letter, exact: true }).click();
-    if (q === 10) break; // the last answer goes straight to the results
+    if (q === 10) break; // the results follow the last answer's "nice!"
     await expect(page.getByText('nice!')).toBeVisible();
     await expect(page.getByText(`${q}/10`)).toBeVisible();
     await expect(page.getByText('nice!')).toBeHidden(); // the next question is up

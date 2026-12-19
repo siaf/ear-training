@@ -410,7 +410,12 @@ export default function App() {
   usePopStateRoute(setRouteState);
 
   // On first render, make sure URL reflects the route we picked (for Landing/onboarding flows).
+  // Once: a second run (React's development mode) would put back the first route over the
+  // lesson a link has just started.
+  const firstUrlSyncedRef = useRef(false);
   useEffect(() => {
+    if (firstUrlSyncedRef.current) return;
+    firstUrlSyncedRef.current = true;
     syncUrl(route, true, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -824,8 +829,12 @@ export default function App() {
     [signInFirst, startSession, proActive, rememberPath, coursePreview],
   );
 
+  // Once per page: React's development mode runs mount effects twice, which started the
+  // lesson (and sent deep_link_start and session_started) twice in dev and the browser tests.
+  const deepLinkHandledRef = useRef(false);
   useEffect(() => {
-    if (!deepLinkStart) return;
+    if (!deepLinkStart || deepLinkHandledRef.current) return;
+    deepLinkHandledRef.current = true;
     setHasOnboarded(true);
     phCapture('deep_link_start', { level_id: deepLinkStart, shared: sharedFrom });
     // Someone new arriving on a singing lesson (the sing-in-tune post sends most) came to sing.
@@ -1593,6 +1602,12 @@ export default function App() {
         return;
       }
 
+      // The last question gets its feedback like any other: the lesson ends once it's closed
+      // (Next, or the pause after a right answer). Until 2026-12-18 it ended the moment the
+      // last answer was in, so a last wrong answer showed and played nothing, and the Enter
+      // meant as "next" landed on the results screen.
+      if (currentQuestion || isPlayingScale) return;
+
       // Queue-driven sessions (review / interleave) end when the queue is exhausted,
       // not at maxQuestions.
       const reviewExhausted = reviewSession !== null && reviewSession.cursor >= reviewSession.queue.length;
@@ -1602,8 +1617,6 @@ export default function App() {
         endSession();
         return;
       }
-
-      if (currentQuestion || isPlayingScale) return;
 
       // Key changes only happen for tonal lessons.
       if (establishTonality) {
